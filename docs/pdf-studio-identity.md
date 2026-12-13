@@ -310,6 +310,31 @@ PIB, superficie…) y repartirlos por la porción visible inventaría cifras.
   rotularse si su texto cabe entero y no pisa un marcador; nunca se inventa una
   etiqueta para una feature que no toca el marco.
 
+### 5.6 Antimeridiano y mapas oceánicos/polares
+
+Un mapa de puntos del Pacífico no puede encuadrarse con la caja «plana» de sus
+longitudes: una isla en 179,4° y otra en −179,6° darían un rectángulo de 359°
+y la hoja mostraría el mundo entero. El estudio trabaja con intervalos
+desenvueltos (170 → 190) y aplica la misma regla al encuadre, al selector de
+zona y al filtrado de datos.
+
+- `compactLonBox` calcula el arco circular mínimo que contiene todas las
+  longitudes y solo compacta si cruza ±180 y el arco es claramente menor que
+  la caja plana; un mapa realmente mundial conserva −180 → 180.
+- Un encuadre o una vista con el mapa dado la vuelta (`west > east`, p. ej.
+  170 → −170) se normaliza con `lonBoundsFromWestEast` y cada feature se
+  desplaza ±360 hasta la copia que toca el marco (`intersectsWrapped`).
+- Los anillos se desenvuelven vértice a vértice (`unwrapRingLons`) y los
+  puntos sueltos se pintan en la copia más cercana al centro de la vista, así
+  que una isla no arrastra una línea de un borde al otro.
+- La latitud se recorta al límite de Mercator (±85,05°): un punto en el polo
+  produce un encuadre válido en vez de una hoja en blanco o con `NaN`.
+- En una vista mundial, `screenWrapCopies` añade solo las copias que tocan el
+  marco para que la mitad de una geometría partida por ±180 no desaparezca.
+- Regresión: `tests/predeploy/pdf-antimeridian.spec.js` (franja del Pacífico,
+  Fiyi partida, vista con wrap en editor y visor público, selector cerca del
+  borde y puntos polares).
+
 ## 6. Tono de los textos
 
 - Español base y traducción inglesa con `tr('es','en')`; ningún texto visible
