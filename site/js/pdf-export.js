@@ -395,11 +395,96 @@
     else if (t === 'LineString') cb(c);
     else if (t === 'MultiLineString') c.forEach(function (l) { cb(l); });
   }
+  // ── Longitudes y antimeridiano ──
+  // Las coordenadas del GeoJSON están en [-180, 180], pero un encuadre, una
+  // región o un conjunto de puntos del Pacífico puede cruzar ±180. Si se toma
+  // el mínimo y el máximo «planos», una isla en 179 y otra en -179 producen un
+  // rectángulo de casi 360°: el selector y la hoja acaban mostrando el mundo
+  // entero. Para evitarlo se trabaja con intervalos desenvueltos: un intervalo
+  // puede terminar por encima de 180 (p. ej. 170 → 190) y cada longitud se
+  // desplaza ±360 hasta caer dentro de la vista.
+  var FULL_TURN = 360;
+  function wrapLon(lon) {
+    var l = Number(lon);
+    if (!isFinite(l)) return l;
+    return ((l + 180) % FULL_TURN + FULL_TURN) % FULL_TURN - 180;
+  }
+  // Representación de `lon` más cercana a `ref`: permite que un punto en -179
+  // aparezca a la derecha de un encuadre 170..190 en lugar de fuera del marco.
+  function wrapLonNear(lon, ref) {
+    var l = wrapLon(lon);
+    if (!isFinite(l) || !isFinite(ref)) return l;
+    var d = l - ref;
+    if (d > 180) l -= FULL_TURN;
+    else if (d < -180) l += FULL_TURN;
+    return l;
+  }
+  // Arco mínimo (circular) que contiene todas las longitudes: descarta el hueco
+  // más grande y devuelve el intervalo complementario, ya desenvuelto.
+  function smallestLonArc(values) {
+    var vals = [];
+    for (var i = 0; i < values.length; i++) {
+      var v = wrapLon(values[i]);
+      if (isFinite(v)) vals.push(v);
+    }
+    if (!vals.length) return null;
+    vals.sort(function (a, b) { return a - b; });
+    var n = vals.length;
+    var bestGap = vals[0] + FULL_TURN - vals[n - 1], bestIdx = n - 1;
+    for (var j = 1; j < n; j++) {
+      var gap = vals[j] - vals[j - 1];
+      if (gap > bestGap) { bestGap = gap; bestIdx = j - 1; }
+    }
+    var min = vals[0], max = vals[n - 1];
+    if (bestGap > 0) {
+      min = vals[(bestIdx + 1) % n];
+      max = vals[bestIdx];
+      if (max < min) max += FULL_TURN;
+    }
+    if (min > 180) { min -= FULL_TURN; max -= FULL_TURN; }
+    return { min: min, max: max, span: max - min, gap: bestGap };
+  }
+  // Solo se compacta cuando la caja plana cruza el antimeridiano y el arco es
+  // claramente menor. Un mapa mundial (con longitudes repartidas por todo el
+  // círculo) conserva su encuadre de -180 a 180.
+  function compactLonBox(minX, maxX, values) {
+    var naive = maxX - minX;
+    if (!(naive > 180) || !values || values.length < 2) return { min: minX, max: maxX };
+    var arc = smallestLonArc(values);
+    if (!arc || !(arc.span > 0) || arc.span > 180) return { min: minX, max: maxX };
+    if (!(arc.span < naive - 1)) return { min: minX, max: maxX };
+    return { min: arc.min, max: arc.max };
+  }
+  // Convierte el rectángulo geográfico que devuelve Leaflet/MapLibre
+  // ({west,east}) en un intervalo de longitud válido y desenvuelto. Cuando la
+  // vista da la vuelta al mapa, `east` puede ser menor que `west` (p. ej.
+  // 170 → -170) o quedar fuera de ±180.
+  function lonBoundsFromWestEast(west, east) {
+    var w = Number(west), e = Number(east);
+    if (!isFinite(w) || !isFinite(e)) return null;
+    var span = e - w;
+    if (!(span > 0)) span += FULL_TURN;
+    if (!(span > 0)) span = FULL_TURN;
+    if (span >= FULL_TURN - 0.5) return { minX: -180, maxX: 180 };
+    var minX = wrapLon(w);
+    return { minX: minX, maxX: minX + span };
+  }
+  function shiftBoundsNear(b, ref) {
+    var center = (b.minX + b.maxX) / 2;
+    var k = Math.round((ref - center) / FULL_TURN);
+    if (!k) return b;
+    return {
+      minX: b.minX + k * FULL_TURN, maxX: b.maxX + k * FULL_TURN,
+      minY: b.minY, maxY: b.maxY
+    };
+  }
   function bounds(geo) {
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var lons = [];
     function add(x, y) {
       if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return;
       if (x < minX) minX = x; if (x > maxX) maxX = x;
+      lons.push(x);
       var m = mercY(y); if (m < minY) minY = m; if (m > maxY) maxY = m;
     }
     (geo.features || []).forEach(function (f) {
@@ -409,7 +494,8 @@
       else forEachRing(g, function (r) { for (var i = 0; i < r.length; i++) add(r[i][0], r[i][1]); });
     });
     if (minX === Infinity) return null;
-    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+    var lon = compactLonBox(minX, maxX, lons);
+    return { minX: lon.min, maxX: lon.max, minY: minY, maxY: maxY };
   }
   function validBounds(b) {
     return !!(b && isFinite(b.minX) && isFinite(b.maxX) && isFinite(b.minY) && isFinite(b.maxY) &&
@@ -419,23 +505,37 @@
     var g = f && f.geometry;
     if (!g) return null;
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var lons = [];
     function add(x, y) {
       if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return;
       if (x < minX) minX = x; if (x > maxX) maxX = x;
+      lons.push(x);
       var m = mercY(y); if (m < minY) minY = m; if (m > maxY) maxY = m;
     }
     if (g.type === 'Point') add(g.coordinates[0], g.coordinates[1]);
     else if (g.type === 'MultiPoint') g.coordinates.forEach(function (c) { add(c[0], c[1]); });
     else forEachRing(g, function (r) { for (var i = 0; i < r.length; i++) add(r[i][0], r[i][1]); });
     if (minX === Infinity) return null;
-    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+    var lon = compactLonBox(minX, maxX, lons);
+    return { minX: lon.min, maxX: lon.max, minY: minY, maxY: maxY };
   }
   function intersects(a, b) {
     return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
   }
+  // Intersección teniendo en cuenta que una feature puede estar al otro lado
+  // del antimeridiano: se desplaza ±360 hasta la copia más cercana al marco.
+  function intersectsWrapped(a, b) {
+    if (intersects(a, b)) return true;
+    if (!validBounds(a) || !validBounds(b)) return false;
+    return intersects(shiftBoundsNear(a, (b.minX + b.maxX) / 2), b);
+  }
   function containsBounds(outer, inner) {
     return outer.minX <= inner.minX && outer.maxX >= inner.maxX &&
       outer.minY <= inner.minY && outer.maxY >= inner.maxY;
+  }
+  function containsBoundsWrapped(outer, inner) {
+    if (containsBounds(outer, inner)) return true;
+    return containsBounds(outer, shiftBoundsNear(inner, (outer.minX + outer.maxX) / 2));
   }
   // Criterio de datos en el borde del encuadre: una feature entra en la
   // leyenda, la tabla, los KPIs y las etiquetas si su caja toca el marco,
@@ -449,14 +549,14 @@
     if (!validBounds(viewBounds)) return feats;
     return feats.filter(function (f) {
       var fb = featureBounds(f);
-      return fb && intersects(fb, viewBounds);
+      return fb && intersectsWrapped(fb, viewBounds);
     });
   }
   function crossingCount(feats, viewBounds) {
     if (!validBounds(viewBounds)) return 0;
     return (feats || []).reduce(function (n, f) {
       var fb = featureBounds(f);
-      return n + ((fb && intersects(fb, viewBounds) && !containsBounds(viewBounds, fb)) ? 1 : 0);
+      return n + ((fb && intersectsWrapped(fb, viewBounds) && !containsBoundsWrapped(viewBounds, fb)) ? 1 : 0);
     }, 0);
   }
   // Un único punto (o una geometría de área nula) produce minX === maxX y
@@ -476,8 +576,9 @@
       out.minY = cy - MIN_SPAN / 2;
       out.maxY = cy + MIN_SPAN / 2;
     }
-    out.minX = Math.max(-180, out.minX);
-    out.maxX = Math.min(180, out.maxX);
+    // La longitud no se recorta a ±180: una región que cruza el antimeridiano
+    // se representa desenvuelta (170 → 190) y recortarla la convertiría en una
+    // franja distinta. La latitud ya vive en el límite de Mercator (±85°).
     out.minY = Math.max(-180, out.minY);
     out.maxY = Math.min(180, out.maxY);
     return validBounds(out) ? out : b;
@@ -758,7 +859,11 @@
       if (!b) return null;
       var w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
       if (![w, e, s, n].every(function (v) { return isFinite(v); })) return null;
-      var out = { minX: w, maxX: e, minY: mercY(s), maxY: mercY(n) };
+      // Leaflet devuelve `west > east` cuando la vista da la vuelta al mapa
+      // (p. ej. 170 → -170); se normaliza a un intervalo desenvuelto.
+      var lon = lonBoundsFromWestEast(w, e);
+      if (!lon) return null;
+      var out = { minX: lon.minX, maxX: lon.maxX, minY: mercY(s), maxY: mercY(n) };
       return validBounds(out) ? out : null;
     } catch (e) { return null; }
   }
@@ -771,8 +876,10 @@
       var raw = (typeof pub.viewBounds === 'function') ? pub.viewBounds() : pub.viewBounds;
       if (validBounds(raw)) return raw;
       if (!raw) return null;
+      var lon = lonBoundsFromWestEast(raw.west, raw.east);
+      if (!lon) return null;
       var out = {
-        minX: Number(raw.west), maxX: Number(raw.east),
+        minX: lon.minX, maxX: lon.maxX,
         minY: mercY(Number(raw.south)), maxY: mercY(Number(raw.north))
       };
       return validBounds(out) ? out : null;
@@ -788,8 +895,12 @@
     var s = cover ? Math.max(rect.w / spanX, rect.h / spanY) : Math.min(rect.w / spanX, rect.h / spanY);
     var mw = spanX * s, mh = spanY * s;
     var ox = rect.x + (rect.w - mw) / 2, oy = rect.y + (rect.h - mh) / 2;
+    // Longitud central de la vista: los puntos sueltos se pintan en la copia
+    // (lon, lon ± 360) más cercana a ella. `tx` es lineal y espera una longitud
+    // ya desenvuelta; los anillos lo hacen con `unwrapRingLons`.
+    var lonCenter = (b.minX + b.maxX) / 2;
     return {
-      s: s, ox: ox, oy: oy, minX: b.minX, maxY: b.maxY,
+      s: s, ox: ox, oy: oy, minX: b.minX, maxX: b.maxX, maxY: b.maxY, lonCenter: lonCenter,
       tx: function (lon) { return ox + (lon - b.minX) * s; },
       ty: function (m) { return oy + (b.maxY - m) * s; }
     };
@@ -879,14 +990,44 @@
     return a / 2;
   }
 
+  // Desenvuelve las longitudes de un anillo completo: cada vértice se mantiene
+  // continuo respecto al anterior (179 → -179 se convierte en 179 → 181) y el
+  // anillo entero se traslada al turno de 360° más cercano al centro de la
+  // vista. Así una isla del Pacífico no arrastra una línea de un borde al otro.
+  function unwrapRingLons(ring, center) {
+    var lons = [], ref = null, min = Infinity, max = -Infinity;
+    for (var i = 0; i < (ring || []).length; i++) {
+      var c = ring[i];
+      if (!c || typeof c[0] !== 'number' || !isFinite(c[0])) { lons.push(NaN); continue; }
+      var lon = wrapLon(c[0]);
+      if (ref != null) lon = wrapLonNear(lon, ref);
+      ref = lon;
+      lons.push(lon);
+      if (lon < min) min = lon;
+      if (lon > max) max = lon;
+    }
+    if (min === Infinity) return null;
+    var shift = (max - min > 180) ? 0
+      : Math.round((center - (min + max) / 2) / FULL_TURN) * FULL_TURN;
+    if (shift) {
+      for (var j = 0; j < lons.length; j++) if (isFinite(lons[j])) lons[j] += shift;
+      min += shift; max += shift;
+    }
+    return { lons: lons, min: min, max: max };
+  }
+
   // Proyecta un anillo y colapsa vértices consecutivos que caen en el mismo
   // píxel de la hoja antes de simplificar.
   function projectRing(ring, p, isRing) {
     var out = [];
+    var unwrapped = unwrapRingLons(ring, p.lonCenter);
+    if (!unwrapped) return out;
     for (var i = 0; i < (ring || []).length; i++) {
       var c = ring[i];
       if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
-      var x = p.tx(c[0]), y = p.ty(mercY(c[1]));
+      var lon = unwrapped.lons[i];
+      if (!isFinite(lon)) continue;
+      var x = p.tx(lon), y = p.ty(mercY(c[1]));
       if (!isFinite(x) || !isFinite(y)) continue;
       var prev = out[out.length - 1];
       if (prev && Math.abs(prev[0] - x) < 0.05 && Math.abs(prev[1] - y) < 0.05) continue;
@@ -896,6 +1037,29 @@
       var first = out[0], last = out[out.length - 1];
       if (Math.abs(first[0] - last[0]) < 0.05 && Math.abs(first[1] - last[1]) < 0.05) out.pop();
     }
+    return out;
+  }
+
+  // Copias de un trazado ya proyectado desplazadas un turno completo (±360°).
+  // En una vista mundial la mitad de una geometría que cruza el antimeridiano
+  // cae en el borde opuesto; solo se añaden las copias que tocan el marco para
+  // no duplicar trabajo en los mapas regionales.
+  function screenWrapCopies(points, p, rect) {
+    var spanPx = FULL_TURN * p.s;
+    if (!(spanPx > 0) || !points || points.length < 2) return [];
+    var minX = Infinity, maxX = -Infinity;
+    for (var i = 0; i < points.length; i++) {
+      if (points[i][0] < minX) minX = points[i][0];
+      if (points[i][0] > maxX) maxX = points[i][0];
+    }
+    var out = [];
+    [-1, 1].forEach(function (k) {
+      var dx = k * spanPx;
+      if (minX + dx > rect.x + rect.w || maxX + dx < rect.x) return;
+      var copy = [];
+      for (var j = 0; j < points.length; j++) copy.push([points[j][0] + dx, points[j][1]]);
+      out.push(copy);
+    });
     return out;
   }
 
@@ -1011,7 +1175,10 @@
 
     if (opts.graticule !== false) {
       var grat = '';
-      for (var lon = -180; lon <= 180; lon += 30) {
+      // La retícula recorre el intervalo visible (puede cruzar 180): se empieza
+      // en el primer múltiplo de 30° dentro del encuadre.
+      var lonStart = Math.ceil(b.minX / 30) * 30;
+      for (var lon = lonStart; lon <= b.maxX; lon += 30) {
         var gx = p.tx(lon);
         if (gx >= rect.x && gx <= rect.x + rect.w) grat += '<line x1="' + gx.toFixed(1) + '" y1="' + rect.y + '" x2="' + gx.toFixed(1) + '" y2="' + (rect.y + rect.h) + '"/>';
       }
@@ -1071,7 +1238,15 @@
       if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
         var rings = optimizedRings(g, p, tolerance, stats);
         stats.rings += rings.length;
-        var d = ringsToPath(rings);
+        // Una geometría que cruza el antimeridiano se dibuja en el borde
+        // opuesto cuando la vista da la vuelta al mapa.
+        var allRings = rings.slice();
+        rings.forEach(function (r) {
+          screenWrapCopies(r.pts, p, rect).forEach(function (copyPts) {
+            allRings.push({ poly: r.poly, hole: r.hole, area: r.area, pts: copyPts });
+          });
+        });
+        var d = ringsToPath(allRings);
         if (d) {
           var stroke = featureStroke(f);
           polyPieces.push({ d: d, fill: col, opacity: featureOpacity(f).toFixed(2), stroke: stroke.color, strokeWidth: stroke.width });
@@ -1083,9 +1258,12 @@
           var pts = projectRing(l, p);
           if (pts.length > 4) pts = simplifyScreen(pts, tolerance);
           if (pts.length < 2) return;
-          var dd = '';
-          for (var i = 0; i < pts.length; i++) dd += (dd ? 'L' : 'M') + pts[i][0].toFixed(1) + ' ' + pts[i][1].toFixed(1);
-          if (dd) linePieces.push({ d: dd, fill: col, width: lineW });
+          var pieces = [pts].concat(screenWrapCopies(pts, p, rect));
+          pieces.forEach(function (linePts) {
+            var dd = '';
+            for (var i = 0; i < linePts.length; i++) dd += (dd ? 'L' : 'M') + linePts[i][0].toFixed(1) + ' ' + linePts[i][1].toFixed(1);
+            if (dd) linePieces.push({ d: dd, fill: col, width: lineW });
+          });
         });
       } else if (g.type === 'Point' || g.type === 'MultiPoint') {
         // Los puntos normales de un mapa denso se rasterizan fuera del SVG.
@@ -1100,7 +1278,7 @@
         var emoji = markerEmoji(pr);
         pts.forEach(function (c) {
           if (typeof c[0] !== 'number' || typeof c[1] !== 'number') return;
-          var x = p.tx(c[0]), y = p.ty(mercY(c[1]));
+          var x = p.tx(wrapLonNear(c[0], p.lonCenter)), y = p.ty(mercY(c[1]));
           // Los puntos fuera del recorte no se pintan: el `clipPath` los
           // ocultaría igual, pero cuestan memoria y tiempo de rasterizado.
           if (!isFinite(x) || !isFinite(y)) return;
@@ -1196,10 +1374,10 @@
   function labelAnchor(g, p) {
     if (!g) return null;
     var t = g.type, c = g.coordinates;
-    if (t === 'Point' && c) return { x: p.tx(c[0]), y: p.ty(mercY(c[1])), kind: 'point' };
+    if (t === 'Point' && c) return { x: p.tx(wrapLonNear(c[0], p.lonCenter)), y: p.ty(mercY(c[1])), kind: 'point' };
     if (t === 'MultiPoint' && c && c.length) {
       var mx = 0, my = 0, mn = 0;
-      c.forEach(function (pt) { if (typeof pt[0] === 'number') { mx += p.tx(pt[0]); my += p.ty(mercY(pt[1])); mn++; } });
+      c.forEach(function (pt) { if (typeof pt[0] === 'number') { mx += p.tx(wrapLonNear(pt[0], p.lonCenter)); my += p.ty(mercY(pt[1])); mn++; } });
       return mn ? { x: mx / mn, y: my / mn, kind: 'point' } : null;
     }
     if (t === 'LineString' || t === 'MultiLineString') {
@@ -1208,7 +1386,7 @@
       lines.forEach(function (l) { if (!best || l.length > best.length) best = l; });
       if (!best || !best.length) return null;
       var mid = best[Math.floor(best.length / 2)];
-      return { x: p.tx(mid[0]), y: p.ty(mercY(mid[1])), kind: 'line', area: best.length };
+      return { x: p.tx(wrapLonNear(mid[0], p.lonCenter)), y: p.ty(mercY(mid[1])), kind: 'line', area: best.length };
     }
     if (t === 'Polygon' || t === 'MultiPolygon') {
       var rings = [];
@@ -1217,11 +1395,13 @@
       var ring = null, ringArea = -1;
       rings.forEach(function (r) { var a = ringArea2(r); if (a > ringArea) { ringArea = a; ring = r; } });
       if (!ring || !ring.length) return null;
+      var unwrapped = unwrapRingLons(ring, p.lonCenter);
+      if (!unwrapped) return null;
       var projected = [];
       for (var i = 0; i < ring.length; i++) {
         var pt = ring[i];
-        if (typeof pt[0] !== 'number') continue;
-        projected.push([p.tx(pt[0]), p.ty(mercY(pt[1]))]);
+        if (typeof pt[0] !== 'number' || !isFinite(unwrapped.lons[i])) continue;
+        projected.push([p.tx(unwrapped.lons[i]), p.ty(mercY(pt[1]))]);
       }
       if (!projected.length) return null;
       var sy = 0;
@@ -2732,7 +2912,7 @@
     var pad = 8 * scale;
     var pts = layer.coords;
     for (var i = 0; i < pts.length; i++) {
-      var x = p.tx(pts[i][0]) * scale;
+      var x = p.tx(wrapLonNear(pts[i][0], p.lonCenter)) * scale;
       var y = p.ty(mercY(pts[i][1])) * scale;
       if (!isFinite(x) || !isFinite(y)) continue;
       if (x < x0 - pad || x > x1 + pad || y < y0 - pad || y > y1 + pad) continue;
