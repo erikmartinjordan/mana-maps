@@ -522,11 +522,20 @@
   function intersects(a, b) {
     return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
   }
+  // Una feature puede tener extensión cero (un solo punto): `validBounds` la
+  // rechazaría porque exige maxX > minX, así que aquí solo se comprueba que la
+  // caja sea finita y esté ordenada.
+  function finiteBounds(b) {
+    return !!(b && isFinite(b.minX) && isFinite(b.maxX) &&
+      isFinite(b.minY) && isFinite(b.maxY) &&
+      b.maxX >= b.minX && b.maxY >= b.minY);
+  }
   // Intersección teniendo en cuenta que una feature puede estar al otro lado
   // del antimeridiano: se desplaza ±360 hasta la copia más cercana al marco.
   function intersectsWrapped(a, b) {
+    if (!a || !b) return false;
     if (intersects(a, b)) return true;
-    if (!validBounds(a) || !validBounds(b)) return false;
+    if (!finiteBounds(a) || !validBounds(b)) return false;
     return intersects(shiftBoundsNear(a, (b.minX + b.maxX) / 2), b);
   }
   function containsBounds(outer, inner) {
@@ -1170,7 +1179,12 @@
     if (!p) { out += '</g>'; return out; }
     // La descarga de mapas densos pinta los puntos sobre el canvas (ver
     // `pointOverlay`): aquí solo se reserva el encuadre para dibujarlos después.
-    if (opts.onLayout) opts.onLayout(p, rect);
+    if (opts.onLayout) {
+      opts.onLayout(p, rect);
+      // El encuadre puede estar desenvuelto (179,4 → 180,4) y no coincide con
+      // los ±180 del GeoJSON; la regresión del antimeridiano lo comprueba aquí.
+      debugPatch({ mapFrameBounds: { minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY } });
+    }
     var world = (b.maxX - b.minX) > 300;
 
     if (opts.graticule !== false) {
