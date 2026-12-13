@@ -463,7 +463,7 @@
   KPIs; hoy se incluye si intersecta. Documentarlo en el modal y aplicar el
   mismo criterio a etiquetas. Criterio: los totales del PDF son explicables.
 
-- [ ] **Antimeridiano y mapas oceánicos/polares**. Probar regiones que cruzan
+- [x] **Antimeridiano y mapas oceánicos/polares**. Probar regiones que cruzan (13-12)
   ±180, vistas con wrap y mapas de puntos en el Pacífico; evitar rectángulos
   que abarcan el mundo entero al seleccionar cerca del borde. Criterio: el
   encuadre y el filtrado de datos son correctos en esos casos.
