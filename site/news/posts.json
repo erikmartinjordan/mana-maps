@@ -1,5 +1,34 @@
 [
   {
+    "date": "2026-12-13",
+    "event": "La CNMC aprobó el 11-12-2026 las tarifas aeroportuarias de Aena para 2027: subida media del 0,45%, IMAAJ de 11,05 euros por pasajero y tarifa efectiva de 11,07 desde el 1-3-2027, primer año del DORA III (senda del 0,33%); Aena pidió el 0,54%. El informe de la CNMC publicado el 12-12-2026 cifra el superávit tarifario de 2025 en 499,8 millones (+27,6% sobre los 391,8 de 2024), con ingresos regulados de 3.217,9 millones y costes de 2.718,1; 320,6 millones de pasajeros en 2025 (+3,9%) y coste por pasajero de 8,5 euros (8,7 en 2024). Previsión de tráfico 2027: CNMC 345,8 millones (+3,6%), Aena 340, aerolíneas 348; inversiones reguladas de 1.266 millones en 2027 y base de activos de 9.770 millones. Ryanair anunció el 10-12 un +5% de actividad en España en 2027, hasta 64 millones de asientos. Datos del mapa (ACI World 2025): Madrid-Barajas 68.118.754 pasajeros (puesto 18), Barcelona-El Prat 57.483.036 (26), Atlanta 106.302.208 (1), Dubái 95.192.160 (2), Heathrow 84.482.126 (7); la red española de Aena (320,6 millones) triplica el tráfico de Atlanta y la previsión de 345,8 millones equivale a 3,25 veces.",
+    "type": "news",
+    "format": "noticia",
+    "topic": "economia",
+    "mapSlug": "airports-world",
+    "sourceUrls": [
+      "https://cnmc.es/prensa/tarifas-aena-2027-20261211",
+      "https://expansion.com/empresas/transporte/2026/12/12/aena-dispara-superavit-tarifa-record-500-millones-euros.html",
+      "https://expansion.com/empresas/transporte/2026/12/11/aena-subira-tarifas-0-45-2027-trafico-llegara-345-millones-viajeros.html",
+      "https://20minutos.es/lainformacion/economia-y-finanzas/las-tarifas-aena-subiran-un-0-45-2027-cnmc-ajusta-alza-trafico-previsto_7072134_0.html",
+      "https://elconfidencial.com/empresas/2026-12-11/tarifas-aeroportuarias-cnmc-aena-2027-1tps_4482070"
+    ],
+    "translations": {
+      "es": {
+        "slug": "aena-tasas-2027-superavit-record",
+        "url": "/news/aena-tasas-2027-superavit-record/",
+        "title": "Aena sube las tasas un 0,45% con un superávit récord",
+        "description": "La CNMC autoriza una subida media del 0,45% en 2027, hasta 11,05 euros por pasajero, con un superávit tarifario récord de 499,8 millones. El mapa sitúa la red."
+      },
+      "en": {
+        "slug": "aena-airport-charges-2027-record-surplus",
+        "url": "/en/news/aena-airport-charges-2027-record-surplus/",
+        "title": "Aena raises airport charges 0.45% on a record surplus",
+        "description": "Spain's CNMC approved a 0.45% average rise for 2027, to €11.05 per passenger, as Aena's 2025 tariff surplus hit €499.8m. The map sets the network's scale."
+      }
+    }
+  },
+  {
     "date": "2026-12-12",
     "event": "ERCOT publicó el 10-12-2026 el Data Center State and Community Impact Report y el Batch Zero Eligibility Verification Report, en respuesta al encargo del gobernador Greg Abbott del 3-8-2026 sobre grandes cargas (75 MW o más). El cuestionario se envió a 465 instalaciones de 25 MW o más y se analizaron 429 respuestas: en octubre declararon 177,4 GW de demanda agregada a la red, frente al récord histórico de 91,1 GW del 22-7-2026 (1,95 veces). Proyectan una punta bruta de 184,3 GW en 2032 (unas dos veces el récord; sumada a la carga actual, el sistema podría triplicarlo) y unos 1.100 TWh en 2032 frente a los 488 TWh de 2025. 131 GW (74 %) quieren estar conectados antes de 2029; por zonas: oeste 73 GW (41 %), sur 49 GW (28 %), norte 45 GW (25 %), Houston 10 GW (6 %); el 85 % citó la rapidez para obtener corriente; campus de unas 150.000 acres. Clientes: 286 de 429 (67 %) sin cliente final para su cómputo (61 % de la demanda), 39 (9 %) para parte y 104 (24 %) para toda; entre cargas de 75 MW o más el 35 % tiene toda la capacidad contratada, frente al 11 % de las de 25-75 MW. Autogeneración declarada: 185 GW, de los que 93 GW son respaldo (71 GW diésel) y 60 GW operación normal; baterías 51 GW con menos de dos horas; solo 51 instalaciones cubren su punta de 2032 y 14 no consumirían nada neto de la red; 118 cargas (unos 66 GW) cubrirían al menos la mitad de su punta con respaldo y serían cortables bajo SB6; 47 en respuesta a la demanda, con precio mediano de 1.500 dólares/MWh; 24 GW de generación externa contratada, 17 GW ligados a plantas nuevas. Dinero: 4 billones de dólares de inversión (37 % ligado a Texas), 150 instalaciones (35 %) esperan 214.000 millones en ayudas públicas (167.000 millones por la exención del impuesto de ventas y 42.000 millones en bonificaciones locales), de los que solo 54.000 millones (25 %) están aprobados o firmados y 95.000 millones dependen de programas aún no determinados. Batch Zero: 234 de 252 cargas (155.555 MW de 166.798 MW) cumplen criterios; 18 descalificadas. ERCOT advierte de que las cifras son declaraciones no verificadas de octubre y probablemente sobreestimadas; 55 promotores han autorizado publicar datos por condado (plazo 15-12) y habrá datos por proyecto en enero de 2027; presentación en la reunión abierta del 17-12-2026. Cálculo propio sobre el GeoJSON del mapa de parques solares (Wikipedia, «List of photovoltaic power stations», actualizada en 2026; datos del mapa del 22-11-2026; descargado el 12-12-2026): 18 plantas, 96.619 MW en total (96,6 GW); 12 en China que suman 82.664 MW (86 %); Talatan 21.000 MW y 420 km²; mayor fuera de China Mohammed bin Rashid 4.660 MW; Benban 1.650 MW; 177,4 GW equivalen a 1,84 veces los 18 parques y a 8,4 parques como Talatan; el récord de 91,1 GW cabe por debajo de los 96,6 GW.",
     "type": "news",
