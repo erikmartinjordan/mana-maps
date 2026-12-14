@@ -207,6 +207,67 @@
 
   // ── Utilidades de texto ──
   function lang() { return (typeof LANG === 'string') ? LANG : 'es'; }
+  function mapLang() {
+    // El idioma del mapa (no el del chrome) decide qué topónimo es visible.
+    // En modo público llega del documento de Firestore; en el editor coincide
+    // con el idioma de la interfaz con el que se publicó.
+    var pub = state && state.publicCtx;
+    var raw = (pub && typeof pub.lang === 'string' && pub.lang.trim()) ? pub.lang : LANG;
+    return (typeof raw === 'string' && /^en\b/i.test(raw.trim())) ? 'en' : 'es';
+  }
+  function toponymApi() {
+    return (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
+  }
+  function isLineFeature(feature) {
+    var type = feature && feature.geometry && feature.geometry.type;
+    return type === 'LineString' || type === 'MultiLineString';
+  }
+  // En un mapa en español `name` suele ser la etiqueta fuente de Natural Earth
+  // (en inglés) y no debe acabar en la hoja. Se traduce solo cuando el valor
+  // coincide con un país del diccionario: un topónimo propio o el nombre de un
+  // río no se tocan.
+  function spanishToponym(value) {
+    var api = toponymApi();
+    if (mapLang() !== 'es' || !api || typeof value !== 'string') return value;
+    var es = api.toSpanishCountryName(value);
+    return es || value;
+  }
+  function abbreviateToponym(value) {
+    var api = toponymApi();
+    if (!api || typeof api.abbreviateToponym !== 'function') return value;
+    return api.abbreviateToponym(value);
+  }
+  function normalizeName(value) {
+    if (value == null || typeof value === 'object') return '';
+    return String(value).replace(/\s+/g, ' ').trim();
+  }
+  function sourceName(props) {
+    var fields = ['name', 'Name', 'NAME'];
+    for (var i = 0; i < fields.length; i++) {
+      if (typeof props[fields[i]] === 'string' && props[fields[i]].trim()) return props[fields[i]];
+    }
+    return null;
+  }
+  // Nombre visible de un elemento: `_manaName` manda, luego `País` y, solo si
+  // no hay ninguno, la etiqueta fuente. Los mapas en español nunca pintan el
+  // `name` inglés de una coropleta.
+  function featureName(props, feature) {
+    props = props || {};
+    var visible = ['_manaName', 'País'];
+    for (var i = 0; i < visible.length; i++) {
+      var v = props[visible[i]];
+      if (typeof v === 'string' && v.trim()) {
+        var name = normalizeName(v);
+        if (mapLang() === 'es' && !isLineFeature(feature)) name = spanishToponym(name);
+        return name;
+      }
+    }
+    var source = sourceName(props);
+    if (source == null) return '';
+    var fallback = normalizeName(source);
+    if (mapLang() === 'es' && !isLineFeature(feature)) fallback = spanishToponym(fallback);
+    return fallback;
+  }
   function tr(es, en) { return lang() === 'en' ? en : es; }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1454,11 +1515,22 @@
       haloWidth: Number(st && st.haloWidth)
     };
   }
-  function labelText(props, st) {
-    var v = st && st.field ? props[st.field] : null;
+  function labelText(props, st, feature) {
+    var field = st && st.field ? String(st.field).trim() : '';
+    var v = null;
+    // «name» es la etiqueta fuente: en un mapa en español se sustituye por
+    // `_manaName`/`País`. Un campo de datos elegido por el usuario (población,
+    // año…) se respeta tal cual.
+    if (!field || /^(name|Name|NAME)$/.test(field)) v = featureName(props, feature);
+    else {
+      v = props[field];
+      if (mapLang() === 'es' && !isLineFeature(feature) && /^(_manaName|Pa[ií]s)$/.test(field)) v = spanishToponym(v);
+    }
     if (v == null || typeof v === 'object') v = props._manaName != null ? props._manaName : props.name;
     if (v == null || typeof v === 'object') return '';
-    return String(v).replace(/\s+/g, ' ').trim();
+    var text = normalizeName(v);
+    if (mapLang() === 'es' && !isLineFeature(feature)) text = abbreviateToponym(text);
+    return text;
   }
   function renderLabels(geo, p, rect, opts, reserved) {
     var max = opts.maxLabels == null ? 80 : Number(opts.maxLabels);
@@ -1471,7 +1543,7 @@
       // Con estilos declarados manda `enabled`; sin estilo se rotula con los
       // valores por defecto (como el editor hace con los mapas importados).
       if (st.declared && !st.enabled) return;
-      var name = labelText(pr, st);
+      var name = labelText(pr, st, f);
       if (!name) return;
       var anchor = labelAnchor(f.geometry, p);
       if (!anchor) return;
@@ -1679,6 +1751,13 @@
     return { kind: 'none', title: '', steps: [] };
   }
 
+  function displayName(f) {
+    var name = featureName((f && f.properties) || {}, f);
+    if (!name) return '';
+    if (mapLang() === 'es' && !isLineFeature(f)) name = abbreviateToponym(name);
+    return name;
+  }
+
   function buildRows(geo, legend, feats) {
     var rows = [];
     if (legend.kind === 'ramp') {
@@ -1686,7 +1765,7 @@
         var p = f.properties || {};
         var v = parseNum(p[legend.key]);
         if (!isFinite(v)) return;
-        rows.push({ name: p._manaName || p.name || tr('Elemento', 'Item'), value: v, color: featureColor(f) });
+        rows.push({ name: displayName(f) || tr('Elemento', 'Item'), value: v, color: featureColor(f) });
       });
       rows.sort(function (a, b) { return b.value - a.value; });
       return rows.slice(0, 6).map(function (r) {
@@ -1723,7 +1802,7 @@
       var vals = [];
       feats.forEach(function (f) {
         var v = parseNum((f.properties || {})[legend.key]);
-        if (isFinite(v) && v !== 0) vals.push({ v: v, name: (f.properties || {})._manaName || (f.properties || {}).name || '' });
+        if (isFinite(v) && v !== 0) vals.push({ v: v, name: displayName(f) });
       });
       if (vals.length) {
         vals.sort(function (a, b) { return b.v - a.v; });

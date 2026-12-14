@@ -1189,6 +1189,7 @@
       var opened = window.ManaPdfExport.openPublic({
         geo: d.geo,
         title: title,
+        lang: item.lang || 'es',
         legend: pdfLegendFor(item),
         source: item.dataSource || '',
         date: item.dataDate || '',
