@@ -1778,23 +1778,30 @@
     return String(new Date().getFullYear());
   }
 
-  function buildContext(viewBounds) {
+  function buildContext(viewBounds, groupName) {
     var pub = state.publicCtx;
     var raw = (pub && pub.geo) ? pub.geo : ((typeof getEnrichedGeoJSON === 'function') ? getEnrichedGeoJSON() : null);
     var clean = sanitizeGeo(raw);
     var geo = clean.geo;
     var allFeats = geo.features;
     var frameActive = validBounds(viewBounds);
+    // Cuando el área es una capa, el mapa, la leyenda, la tabla y las KPIs
+    // usan solo sus features. Antes se filtraba únicamente por el rectángulo
+    // de la capa y las capas vecinas que cabían dentro se colaban.
+    var layerFeats = groupName
+      ? allFeats.filter(function (f) { return groupNameOf(f) === groupName; })
+      : allFeats;
     // Regla única (ver `featuresInFrame`): si la caja de la feature toca el
     // marco, cuenta entera aunque parte quede fuera del recorte.
-    var feats = featuresInFrame(allFeats, viewBounds);
+    var feats = featuresInFrame(layerFeats, viewBounds);
     var crossing = crossingCount(feats, viewBounds);
-    var contentForMeta = feats.length ? feats : allFeats;
-    var legend = buildLegend(geo, feats, pub && pub.legend);
+    var contentForMeta = feats.length ? feats : layerFeats;
+    var mapGeo = { type: 'FeatureCollection', features: layerFeats };
+    var legend = buildLegend(mapGeo, feats, pub && pub.legend);
     var title = (pub && pub.title) || ((typeof getProjectName === 'function') ? getProjectName() : tr('Mapa sin título', 'Untitled map'));
     if (!title || !String(title).trim()) title = tr('Mapa sin título', 'Untitled map');
-    var stats = buildStats(geo, legend, feats);
-    var rows = buildRows(geo, legend, feats);
+    var stats = buildStats(mapGeo, legend, feats);
+    var rows = buildRows(mapGeo, legend, feats);
     // En modo público la fuente y la fecha viven en el documento de Firestore,
     // no en las propiedades de cada feature: se aceptan tal cual las del doc.
     var source = (pub && pub.source) ? String(pub.source).slice(0, 180) : extractSource(contentForMeta);
@@ -1802,7 +1809,7 @@
     var subtitle = legend.kind === 'ramp'
       ? legend.title + ' · ' + stats.count + ' ' + tr('elementos', 'items')
       : stats.count + ' ' + tr('elementos', 'items') + ' · ' + date;
-    var visibleGeo = { type: 'FeatureCollection', features: allFeats };
+    var visibleGeo = mapGeo;
     var b = validBounds(viewBounds) ? viewBounds : fitBounds(bounds(visibleGeo));
     var world = !!(b && (b.maxX - b.minX) > 300);
     var labelsEnabled = feats.some(function (f) {
@@ -3551,7 +3558,7 @@
   }
   function isCancelled(cancelled) { return typeof cancelled === 'function' && !!cancelled(); }
   function rebuildContextForFrame() {
-    state.ctx = buildContext(frameBounds());
+    state.ctx = buildContext(frameBounds(), state.frame === 'group' ? state.group : null);
     state.cache = {};
   }
   // Reajusta la zona al marco de la plantilla vigente. Parte siempre de la

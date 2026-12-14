@@ -101,6 +101,30 @@ test('the layer menu frames only the chosen layer', async ({ page }) => {
   await expect.poll(async () => (await previewSvg(page)).includes('Islas')).toBe(true);
 });
 
+test('a layer exports only its own features even when they share bounds', async ({ page }) => {
+  const overlap = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { _manaName: 'Distrito', _manaColor: '#7fb3d5', Dato: '10', _manaGroupName: 'Distritos', _manaGroupId: 'distritos' },
+        geometry: { type: 'Polygon', coordinates: [[[2.0, 41.0], [2.4, 41.0], [2.4, 41.4], [2.0, 41.4], [2.0, 41.0]]] },
+      },
+      {
+        type: 'Feature',
+        properties: { _manaName: 'Biblioteca', _manaColor: '#c98474', Dato: '1', _manaGroupName: 'Bibliotecas', _manaGroupId: 'bibliotecas' },
+        geometry: { type: 'Point', coordinates: [2.2, 41.2] },
+      },
+    ],
+  };
+  await bootPdfModal(page, overlap);
+  await chooseLayer(page, 'Distritos');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Capa: Distritos');
+  await expect.poll(async () => (await previewSvg(page)).includes('Distrito')).toBe(true);
+  const svg = await previewSvg(page);
+  expect(svg).not.toContain('Biblioteca');
+});
+
 test('the layer frame survives cancelling the area picker', async ({ page }) => {
   await bootPdfModal(page, GEO);
   await chooseLayer(page, 'Islas');
