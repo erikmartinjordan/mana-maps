@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión del «criterio de datos en el borde de la región»:
 // - una feature que cruza el encuadre cuenta entera en leyenda, tabla y KPIs;
@@ -110,26 +111,31 @@ test('totals count whole features that touch the frame and drop those that do no
   expect(ctx.note).toContain('cuentan enteros');
 });
 
-test('the studio explains the border rule only while a frame is active', async ({ page }) => {
+test('the info button explains the border rule', async ({ page }) => {
   await boot(page);
   const rule = page.locator('#pdfx-frame-rule');
 
   await expect(rule).toBeHidden();
 
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
+  // La explicación vive en el icono de información, no ocupa espacio fijo.
+  await expect(rule).toBeHidden();
+  await page.locator('#pdfx-area-info').click();
   await expect(rule).toBeVisible();
   await expect(rule).toContainText('cuentan enteros en leyenda, tabla y KPIs');
   await expect(rule).toContainText('Las etiquetas siguen el mismo criterio');
 
-  await page.locator('[data-frame="fit"]').click();
+  await page.locator('#pdfx-area-info').click();
+  await expect(rule).toBeHidden();
+  await chooseArea(page, 'fit');
   await expect(rule).toBeHidden();
 });
 
 test('labels use the same frame criterion and the sheet explains the totals', async ({ page }) => {
   await boot(page);
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
 
   // La hoja rotula el elemento que cruza el borde y el que queda dentro, pero
   // nunca el que no toca el marco.

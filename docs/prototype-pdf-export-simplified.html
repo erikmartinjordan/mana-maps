@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estudio PDF · Propuesta A</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page:#070808;
+    --panel:#0e0f0f;
+    --panel-2:#080909;
+    --card:#171818;
+    --ink:#f0edf4;
+    --muted:#b9b6c0;
+    --faint:#8a8790;
+    --line:rgba(255,255,255,.10);
+    --line-strong:rgba(255,255,255,.20);
+    --control:rgba(255,255,255,.045);
+    --control-hover:rgba(255,255,255,.08);
+    --gold:#e8b86d;
+    --gold-bg:rgba(232,184,109,.14);
+    --paper:#f7f1e5;
+    --paper-2:#efe6d5;
+    --ramp-1:#dce9f7;
+    --ramp-2:#a9c9ea;
+    --ramp-3:#7aa7d8;
+    --ramp-4:#4f7fb8;
+    --ramp-5:#2f5e91;
+    --radius:10px;
+    --radius-md:12px;
+    --radius-lg:20px;
+    --sans:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --mono:"DM Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 700px at 15% -10%,rgba(232,184,109,.07),transparent 60%),
+      radial-gradient(900px 600px at 90% 10%,rgba(122,167,216,.07),transparent 55%),
+      var(--page);
+    color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+    padding:56px 40px 90px;
+  }
+  .wrap{max-width:1320px;margin:0 auto}
+  .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:34px;flex-wrap:wrap}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin:0 0 12px}
+  .intro h1{font-size:clamp(28px,3.4vw,44px);letter-spacing:-.035em;line-height:1.02;margin:0;font-weight:800}
+  .intro p{max-width:560px;margin:14px 0 0;color:var(--muted);font-size:14.5px;line-height:1.55}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);
+    border-radius:999px;background:var(--control);color:var(--muted);font-size:12px;white-space:nowrap
+  }
+  .badge i{width:7px;height:7px;border-radius:50%;background:var(--gold);display:block}
+
+  .stage{display:flex;flex-direction:column;gap:52px}
+  .state{display:flex;flex-direction:column;gap:14px}
+  .state-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .state-num{
+    font-family:var(--mono);font-size:10.5px;color:var(--gold);border:1px solid rgba(232,184,109,.35);
+    background:var(--gold-bg);border-radius:999px;padding:4px 9px;letter-spacing:.08em
+  }
+  .state-head h2{font-size:15px;letter-spacing:-.015em;margin:0;font-weight:700}
+  .state-head p{margin:0;color:var(--faint);font-size:12.5px}
+  .mock{display:flex;justify-content:center}
+
+  /* ── Panel ── */
+  .panel{
+    width:100%;max-width:1120px;display:flex;flex-direction:column;overflow:hidden;
+    background:
+      radial-gradient(120% 80% at 0% 0%,rgba(255,255,255,.04),transparent 55%),
+      linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--line);border-radius:var(--radius-lg);
+    box-shadow:0 50px 120px -45px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.04) inset;
+  }
+  .panel-head{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+    padding:19px 24px 15px;border-bottom:1px solid var(--line)
+  }
+  .panel-head h2{margin:0;font-size:18px;line-height:1.1;letter-spacing:-.025em;font-weight:800}
+  .panel-head .sub{margin:5px 0 0;color:var(--muted);font-size:12.5px;line-height:1.4}
+  .panel-head .sub b{color:var(--ink);font-weight:600}
+  .icon-btn{
+    flex:0 0 auto;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;
+    border:1px solid var(--line);background:var(--control);color:var(--faint);cursor:pointer
+  }
+  .icon-btn svg{width:14px;height:14px}
+
+  .panel-body{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:20px;padding:18px 24px}
+  .preview-wrap{
+    display:flex;align-items:center;justify-content:center;position:relative;padding:18px;
+    min-height:520px;border:1px solid rgba(255,255,255,.08);border-radius:var(--radius-lg);
+    background:
+      radial-gradient(90% 70% at 50% 18%,rgba(255,255,255,.035),transparent 70%),
+      linear-gradient(160deg,#0b0c0c,#070808);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05),inset 0 -20px 40px -30px rgba(0,0,0,.65)
+  }
+  .caption{
+    position:absolute;left:18px;bottom:16px;padding:5px 10px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(14,15,15,.9);color:var(--muted);
+    font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase
+  }
+
+  .paper{
+    width:368px;max-width:100%;aspect-ratio:210/297;background:var(--paper);color:#232017;
+    padding:22px 24px 18px;display:flex;flex-direction:column;border-radius:2px;
+    box-shadow:0 1px 1px rgba(0,0,0,.4),0 18px 38px -20px rgba(0,0,0,.7),0 40px 70px -45px rgba(0,0,0,.6)
+  }
+  .paper .p-top{display:flex;align-items:center;justify-content:space-between;font-family:var(--mono);font-size:6px;letter-spacing:.16em;text-transform:uppercase;color:#8a7b63}
+  .paper .p-top b{font-family:var(--sans);font-size:8px;letter-spacing:-.01em;color:#232017}
+  .paper h3{font-size:20px;line-height:1.06;letter-spacing:-.035em;margin:14px 0 0;font-weight:800;max-width:92%}
+  .paper .p-sub{margin:5px 0 0;font-size:7.5px;color:#7b6c55;line-height:1.35}
+  .p-map{
+    position:relative;flex:1;min-height:0;margin:14px 0 10px;border-radius:2px;overflow:hidden;
+    background-image:
+      linear-gradient(rgba(35,32,23,.05) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(35,32,23,.05) 1px,transparent 1px),
+      linear-gradient(160deg,#e4eef9,#cfe0f2);
+    background-size:34px 34px,34px 34px,auto;
+    border:1px solid rgba(35,32,23,.10)
+  }
+  .p-map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .paper.has-frame .p-map{outline:1.5px dashed var(--gold);outline-offset:3px}
+  .p-legend{display:flex;align-items:center;gap:8px;font-size:6px;color:#6c6252;font-family:var(--mono)}
+  .p-ramp{flex:1;height:6px;border-radius:2px;background:linear-gradient(90deg,var(--ramp-1),var(--ramp-2),var(--ramp-3),var(--ramp-4),var(--ramp-5))}
+  .p-table{margin-top:10px;border-top:1px solid rgba(35,32,23,.16);font-size:6.5px;color:#3a3328}
+  .p-table .tr{display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:6px;padding:4px 0;border-bottom:1px solid rgba(35,32,23,.09)}
+  .p-table .th{font-family:var(--mono);font-size:5.5px;letter-spacing:.1em;text-transform:uppercase;color:#8a7b63}
+  .p-table .bar{height:3px;border-radius:2px;background:var(--ramp-3);align-self:center}
+
+  /* ── Sidebar ── */
+  .side{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .group{display:flex;flex-direction:column;gap:8px}
+  .label-row{display:flex;align-items:center;gap:6px}
+  .label{font-size:9.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--faint)}
+  .info{width:14px;height:14px;color:var(--faint);display:grid;place-items:center;cursor:help}
+  .info svg{width:12px;height:12px}
+  .templates{display:flex;gap:6px;padding:2px 0 1px}
+  .tpl{
+    flex:0 0 56px;display:flex;flex-direction:column;gap:5px;background:none;border:0;padding:0;
+    color:var(--muted);font:inherit;text-align:left;cursor:pointer
+  }
+  .tpl .thumb{
+    width:56px;height:76px;background:var(--paper);border:1px solid var(--line);border-radius:6px;
+    padding:4px;display:flex;flex-direction:column;gap:2px;overflow:hidden;position:relative;transition:border-color .15s
+  }
+  .tpl .thumb.land{height:40px;margin:18px 0}
+  .tpl .thumb .t-title{display:block;width:62%;height:3px;border-radius:1px;background:#2b2b2b}
+  .tpl .thumb .t-map{
+    flex:1;border-radius:1px;background-color:#fbf7ee;
+    background-image:
+      radial-gradient(ellipse 18% 26% at 26% 44%,#74c476 0 99%,transparent 100%),
+      radial-gradient(ellipse 22% 30% at 47% 40%,#238b45 0 99%,transparent 100%),
+      radial-gradient(ellipse 30% 22% at 72% 45%,#41ab5d 0 99%,transparent 100%),
+      radial-gradient(ellipse 12% 18% at 60% 62%,#006d2c 0 99%,transparent 100%),
+      radial-gradient(ellipse 14% 12% at 84% 64%,#a1d99b 0 99%,transparent 100%);
+    background-repeat:no-repeat
+  }
+  .tpl .thumb .t-legend{display:block;width:56%;height:3px;border-radius:1px;background:linear-gradient(90deg,#c7e9c0,#74c476,#41ab5d,#238b45,#006d2c,#00441b)}
+  .tpl.on .thumb{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+  .tpl.on .thumb::after{
+    content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;border-radius:50%;
+    background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l2.9 2.9 6.1-6.5' fill='none' stroke='%23171719' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/8px 8px no-repeat;
+    box-shadow:0 0 0 2px var(--paper)
+  }
+  .tpl b{font-size:9.5px;font-weight:700;line-height:1.1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+  .tpl.on b{color:var(--ink)}
+  .tpl small{display:none}
+  .size-line{font-size:10.5px;color:var(--faint);font-family:var(--mono);letter-spacing:.01em}
+
+  .area{position:relative}
+  .menu-select{
+    display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:8px;
+    border:1px solid var(--line-strong);background:var(--control);color:var(--ink);font:inherit;
+    font-size:12px;font-weight:600;text-align:left;cursor:pointer
+  }
+  .menu-select .ico{width:14px;height:14px;color:var(--faint);flex:0 0 auto}
+  .menu-select span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .menu-select .chev{width:12px;height:12px;color:var(--faint);flex:0 0 auto}
+  .menu-select.open{border-color:rgba(232,184,109,.55);background:var(--gold-bg)}
+  .menu-select.open .chev{transform:rotate(180deg);color:var(--gold)}
+  .area-pop{
+    position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;padding:5px;
+    background:#171818;border:1px solid var(--line-strong);border-radius:10px;
+    box-shadow:0 26px 50px -18px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.05) inset;
+    display:flex;flex-direction:column;gap:1px
+  }
+  .pop-label{font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:7px 9px 4px}
+  .pop-item{
+    display:flex;align-items:center;gap:9px;padding:7px 9px;border:0;border-radius:6px;
+    background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer
+  }
+  .pop-item:hover{background:var(--control-hover);color:var(--ink)}
+  .pop-item .pico{width:13px;height:13px;flex:0 0 auto;color:var(--faint)}
+  .pop-item.on{background:var(--gold-bg);color:var(--ink)}
+  .pop-item.on .pico{color:var(--gold)}
+  .pop-item .tick{width:12px;height:12px;margin-left:auto;color:var(--gold);flex:0 0 auto}
+  .pop-sep{height:1px;background:var(--line);margin:4px 3px}
+
+  .checks{display:flex;flex-wrap:wrap;gap:6px}
+  .check{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:7px;
+    border:1px solid var(--line);background:var(--control);color:var(--faint);font-size:11px;font-weight:600;cursor:pointer
+  }
+  .check .box{
+    width:13px;height:13px;border-radius:4px;border:1px solid var(--line-strong);display:grid;place-items:center;flex:0 0 auto
+  }
+  .check .box svg{width:9px;height:9px;color:#171719;opacity:0}
+  .check.on{border-color:rgba(232,184,109,.5);background:var(--gold-bg);color:var(--ink)}
+  .check.on .box{background:var(--gold);border-color:var(--gold)}
+  .check.on .box svg{opacity:1}
+  .check .cico{width:12px;height:12px;opacity:.8}
+
+  .density{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+  .density .d-label{font-size:10.5px;color:var(--faint);font-weight:600}
+  .mini-select{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;
+    border:1px solid var(--line);background:var(--control);color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer
+  }
+  .mini-select svg{width:10px;height:10px;color:var(--faint)}
+
+  .more{
+    display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:9px;
+    border:1px solid var(--line);background:var(--control);color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer
+  }
+  .more .chev{margin-left:auto;width:12px;height:12px;color:var(--faint)}
+  .more .sum{margin-left:auto;color:var(--faint);font-size:10px;font-weight:500;font-family:var(--mono);letter-spacing:.01em}
+  .more .chev{margin-left:0}
+  .more .sum + .chev{margin-left:2px}
+
+  .panel-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:13px 24px;border-top:1px solid var(--line);background:rgba(255,255,255,.02)
+  }
+  .foot-meta{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--faint)}
+  .actions{display:flex;gap:9px;margin-left:auto}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;border-radius:var(--radius);
+    font:inherit;font-size:12.5px;font-weight:700;letter-spacing:-.01em;cursor:pointer;border:1px solid transparent
+  }
+  .btn svg{width:14px;height:14px}
+  .btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+  .btn.primary{background:var(--ink);border-color:var(--ink);color:#171719}
+
+  /* ── Móvil ── */
+  .phone{
+    width:390px;max-width:100%;height:780px;display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+    border-radius:34px;box-shadow:0 50px 120px -45px rgba(0,0,0,.9);position:relative
+  }
+  .phone::before{content:"";position:absolute;top:9px;left:50%;transform:translateX(-50%);width:92px;height:20px;border-radius:999px;background:#050505;z-index:2}
+  .phone-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:24px 18px 13px;border-bottom:1px solid var(--line)}
+  .phone-head h2{margin:0;font-size:17px;letter-spacing:-.025em;font-weight:800}
+  .phone-head p{margin:4px 0 0;font-size:11.5px;color:var(--muted)}
+  .phone-head p b{color:var(--ink);font-weight:600}
+  .phone-body{flex:1;min-height:0;overflow:auto;padding:14px 18px 18px;display:flex;flex-direction:column;gap:16px}
+  .phone .preview-wrap{min-height:236px;padding:12px;border-radius:16px}
+  .phone .paper{width:158px;padding:9px 10px 8px}
+  .phone .paper .p-top{font-size:3px}
+  .phone .paper .p-top b{font-size:4px}
+  .phone .paper h3{font-size:9px;margin-top:6px}
+  .phone .paper .p-sub{font-size:3.5px;margin-top:2px}
+  .phone .p-map{margin:6px 0 4px}
+  .phone .p-legend{font-size:2.6px;gap:3px}
+  .phone .p-ramp{height:3px}
+  .phone .p-table{margin-top:4px;font-size:3px}
+  .phone .p-table .tr{padding:2px 0;gap:3px}
+  .phone .p-table .th{font-size:2.5px}
+  .phone .p-table .bar{height:1.5px}
+  .phone .caption{left:12px;bottom:10px;font-size:8px;padding:4px 8px}
+  .phone .templates{gap:7px}
+  .phone .tpl{flex-basis:62px}
+  .phone .tpl .thumb{width:62px}
+  .phone-foot{padding:12px 18px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.02)}
+  .phone-foot .actions{gap:8px}
+  .phone-foot .btn{flex:1;padding:11px 12px}
+  .phone-foot .foot-meta{display:none}
+
+  .notes{
+    max-width:1120px;margin:38px auto 0;padding:22px 24px;border:1px solid var(--line);border-radius:var(--radius-md);
+    background:var(--control);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px
+  }
+  .note h3{margin:0 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .note p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+  @media (max-width:920px){
+    body{padding:34px 16px 60px}
+    .panel-body{grid-template-columns:1fr}
+    .preview-wrap{min-height:360px}
+    .notes{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <div>
+      <p class="kicker">Propuesta A · Estudio PDF</p>
+      <h1>Menos decisiones.<br>El mismo PDF.</h1>
+      <p>De cinco controles para encuadrar y tres párrafos de instrucciones a un solo menú y una línea de estado. La configuración avanzada sigue ahí, pero deja de competir con la vista previa.</p>
+    </div>
+    <span class="badge"><i></i> Diseño estático para revisión</span>
+  </header>
+
+  <main class="stage">
+
+    <!-- Estado 1: por defecto -->
+    <section class="state">
+      <div class="state-head">
+        <span class="state-num">01</span>
+        <h2>Por defecto · todo el mapa</h2>
+        <p>Dossier, leyenda y tabla activas. Etiquetas apagadas: la densidad no aparece.</p>
+      </div>
+      <div class="mock">
+        <div class="panel" role="img" aria-label="Panel de exportación PDF simplificado, estado por defecto">
+          <div class="panel-head">
+            <div>
+              <h2>Descargar PDF</h2>
+              <p class="sub"><b>Dossier</b> · A4 vertical · Todo el mapa</p>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Cerrar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+
+          <div class="panel-body">
+            <div class="preview-wrap">
+              <div class="paper">
+                <div class="p-top"><b>Maña Maps</b><span>2026 · 12</span></div>
+                <h3>Acceso a agua y saneamiento</h3>
+                <p class="p-sub">Cobertura por país · fuente OMS/UNICEF · 2024</p>
+                <div class="p-map">
+                  <svg viewBox="0 0 400 250" aria-hidden="true">
+                    <g stroke="#f7f1e5" stroke-width="1.4" stroke-linejoin="round">
+                      <path fill="#8fb8e8" d="M38 62q16-22 46-16 20 4 27 18 6 13-4 22-8 8-22 7l-9 14q-10 4-18-4-10-10-17-19-9-12-3-22Z"/>
+                      <path fill="#6f9fd8" d="M96 104q12-6 20 2 10 9 8 22l-4 18q-3 12-13 12-9 0-11-12l-4-22q-3-13 4-20Z"/>
+                      <path fill="#a9c9ea" d="M170 48q22-10 42-2 14 6 13 17-1 8-12 13l-27 10q-12 3-17-6-5-10-3-18 1-8 4-14Z"/>
+                      <path fill="#7aa7d8" d="M190 96q18-4 27 8 8 11 4 26l-7 28q-3 13-13 12-11-1-12-15l-3-30q-1-17 4-29Z"/>
+                      <path fill="#5b8ac2" d="M240 52q26-14 54-4 22 8 33 24 8 12 2 22-7 12-24 11l-21-1-17 14q-12 8-21-2-8-10-3-22 4-10 1-20-3-12-4-22Z"/>
+                      <path fill="#4f7fb8" d="M318 116q12-5 20 3 8 8 5 19l-5 17q-3 9-12 8-9-1-10-11l-3-20q-2-10 5-16Z"/>
+                      <path fill="#7aa7d8" d="M300 172q14-9 25 0 8 8 3 18l-6 13q-5 9-14 6-8-3-7-13l-3-13q-2-6 2-11Z"/>
+                    </g>
+                    <g fill="#f7f1e5" opacity=".9">
+                      <circle cx="72" cy="82" r="2.4"/><circle cx="208" cy="76" r="2.4"/><circle cx="268" cy="86" r="2.4"/><circle cx="326" cy="132" r="2.4"/>
+                    </g>
+                  </svg>
+                </div>
+                <div class="p-legend"><span>0 %</span><span class="p-ramp"></span><span>100 %</span></div>
+                <div class="p-table">
+                  <div class="tr th"><span>País</span><span>Cobertura</span><span>Total</span></div>
+                  <div class="tr"><span>Perú</span><span class="bar" style="width:74%"></span><span>82 %</span></div>
+                  <div class="tr"><span>Bolivia</span><span class="bar" style="width:52%"></span><span>64 %</span></div>
+                  <div class="tr"><span>Honduras</span><span class="bar" style="width:44%"></span><span>57 %</span></div>
+                </div>
+              </div>
+              <span class="caption">A4 · vertical</span>
+            </div>
+
+            <aside class="side">
+              <div class="group">
+                <span class="label">Formato</span>
+                <div class="templates">
+                  <button class="tpl on" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Dossier</b><small>A4</small></button>
+                  <button class="tpl" type="button"><span class="thumb land"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Atlas</b><small>A4 · H</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Ficha</b><small>A4</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Cartel</b><small>50×70</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Minimal</b><small>A4</small></button>
+                </div>
+                <span class="size-line">A4 · 210 × 297 mm</span>
+              </div>
+
+              <div class="group">
+                <div class="label-row">
+                  <span class="label">Área</span>
+                  <span class="info" title="Las etiquetas y los datos de los elementos que tocan el marco se incluyen completos; las etiquetas que quedan fuera se ocultan.">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+                  </span>
+                </div>
+                <div class="area">
+                  <button class="menu-select" type="button" aria-haspopup="menu" aria-expanded="false">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+                    <span>Todo el mapa</span>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="group">
+                <span class="label">Contenido</span>
+                <div class="checks">
+                  <label class="check on">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M4 12h10M4 18h6"/><path d="M18 4v16"/></svg>
+                    Leyenda
+                  </label>
+                  <label class="check">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-8-8 8-8z"/><circle cx="12" cy="12" r="1.4"/></svg>
+                    Etiquetas
+                  </label>
+                  <label class="check on">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+                    Tabla
+                  </label>
+                </div>
+              </div>
+
+              <button class="more" type="button">
+                Más opciones
+                <span class="sum">Vectorial · 100 %</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+            </aside>
+          </div>
+
+          <div class="panel-foot">
+            <span class="foot-meta">A4 · 2,4 MB</span>
+            <div class="actions">
+              <button class="btn ghost" type="button">Cancelar</button>
+              <button class="btn primary" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+                Descargar PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Estado 2: capa -->
+    <section class="state">
+      <div class="state-head">
+        <span class="state-num">02</span>
+        <h2>Área · una capa</h2>
+        <p>Un solo menú. «Grupo» desaparece: las capas se llaman capas, como en el editor.</p>
+      </div>
+      <div class="mock">
+        <div class="panel" role="img" aria-label="Panel de exportación PDF simplificado con una capa seleccionada">
+          <div class="panel-head">
+            <div>
+              <h2>Descargar PDF</h2>
+              <p class="sub"><b>Dossier</b> · A4 vertical · Capa: Acceso a agua y saneamiento</p>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Cerrar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+
+          <div class="panel-body">
+            <div class="preview-wrap">
+              <div class="paper has-frame">
+                <div class="p-top"><b>Maña Maps</b><span>2026 · 12</span></div>
+                <h3>Acceso a agua y saneamiento</h3>
+                <p class="p-sub">Capa «Acceso a agua y saneamiento» · fuente OMS/UNICEF · 2024</p>
+                <div class="p-map">
+                  <svg viewBox="0 0 400 250" aria-hidden="true">
+                    <g stroke="#f7f1e5" stroke-width="1.4" stroke-linejoin="round">
+                      <path fill="#c9d9ec" d="M38 62q16-22 46-16 20 4 27 18 6 13-4 22-8 8-22 7l-9 14q-10 4-18-4-10-10-17-19-9-12-3-22Z" opacity=".45"/>
+                      <path fill="#6f9fd8" d="M96 104q12-6 20 2 10 9 8 22l-4 18q-3 12-13 12-9 0-11-12l-4-22q-3-13 4-20Z"/>
+                      <path fill="#a9c9ea" d="M170 48q22-10 42-2 14 6 13 17-1 8-12 13l-27 10q-12 3-17-6-5-10-3-18 1-8 4-14Z"/>
+                      <path fill="#4f7fb8" d="M190 96q18-4 27 8 8 11 4 26l-7 28q-3 13-13 12-11-1-12-15l-3-30q-1-17 4-29Z"/>
+                      <path fill="#7aa7d8" d="M240 52q26-14 54-4 22 8 33 24 8 12 2 22-7 12-24 11l-21-1-17 14q-12 8-21-2-8-10-3-22 4-10 1-20-3-12-4-22Z"/>
+                      <path fill="#2f5e91" d="M318 116q12-5 20 3 8 8 5 19l-5 17q-3 9-12 8-9-1-10-11l-3-20q-2-10 5-16Z"/>
+                      <path fill="#c9d9ec" d="M300 172q14-9 25 0 8 8 3 18l-6 13q-5 9-14 6-8-3-7-13l-3-13q-2-6 2-11Z" opacity=".45"/>
+                    </g>
+                  </svg>
+                </div>
+                <div class="p-legend"><span>0 %</span><span class="p-ramp"></span><span>100 %</span></div>
+                <div class="p-table">
+                  <div class="tr th"><span>País</span><span>Cobertura</span><span>Total</span></div>
+                  <div class="tr"><span>Perú</span><span class="bar" style="width:74%"></span><span>82 %</span></div>
+                  <div class="tr"><span>Bolivia</span><span class="bar" style="width:52%"></span><span>64 %</span></div>
+                </div>
+              </div>
+              <span class="caption">Capa · 1</span>
+            </div>
+
+            <aside class="side">
+              <div class="group">
+                <span class="label">Formato</span>
+                <div class="templates">
+                  <button class="tpl on" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Dossier</b><small>A4</small></button>
+                  <button class="tpl" type="button"><span class="thumb land"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Atlas</b><small>A4 · H</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Ficha</b><small>A4</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Cartel</b><small>50×70</small></button>
+                  <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Minimal</b><small>A4</small></button>
+                </div>
+                <span class="size-line">A4 · 210 × 297 mm</span>
+              </div>
+
+              <div class="group">
+                <div class="label-row">
+                  <span class="label">Área</span>
+                  <span class="info" title="Las etiquetas y los datos de los elementos que tocan el marco se incluyen completos; las etiquetas que quedan fuera se ocultan.">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+                  </span>
+                </div>
+                <div class="area">
+                  <button class="menu-select open" type="button" aria-haspopup="menu" aria-expanded="true">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
+                    <span>Capa: Acceso a agua y saneamiento</span>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                  <div class="area-pop" role="menu" aria-label="Área del PDF">
+                    <button class="pop-item" type="button" role="menuitem">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+                      <span>Todo el mapa</span>
+                    </button>
+                    <button class="pop-item" type="button" role="menuitem">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                      <span>Vista actual</span>
+                    </button>
+                    <button class="pop-item" type="button" role="menuitem">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                      <span>Ajustar la vista…</span>
+                    </button>
+                    <div class="pop-sep"></div>
+                    <div class="pop-label">Capas</div>
+                    <button class="pop-item on" type="button" role="menuitemradio" aria-checked="true">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
+                      <span>Acceso a agua y saneamiento</span>
+                      <svg class="tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg>
+                    </button>
+                    <button class="pop-item" type="button" role="menuitemradio" aria-checked="false">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
+                      <span>Saneamiento</span>
+                    </button>
+                    <button class="pop-item" type="button" role="menuitemradio" aria-checked="false">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
+                      <span>Ciudades</span>
+                    </button>
+                    <div class="pop-sep"></div>
+                    <button class="pop-item" type="button" role="menuitem">
+                      <svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                      <span>Dibujar una zona…</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="group">
+                <span class="label">Contenido</span>
+                <div class="checks">
+                  <label class="check on">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M4 12h10M4 18h6"/><path d="M18 4v16"/></svg>
+                    Leyenda
+                  </label>
+                  <label class="check on">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-8-8 8-8z"/><circle cx="12" cy="12" r="1.4"/></svg>
+                    Etiquetas
+                  </label>
+                  <label class="check on">
+                    <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                    <svg class="cico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+                    Tabla
+                  </label>
+                </div>
+                <div class="density">
+                  <span class="d-label">Densidad de etiquetas</span>
+                  <button class="mini-select" type="button">Automática
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button class="more" type="button">
+                Más opciones
+                <span class="sum">Vectorial · 100 %</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+            </aside>
+          </div>
+
+          <div class="panel-foot">
+            <span class="foot-meta">A4 · 2,4 MB</span>
+            <div class="actions">
+              <button class="btn ghost" type="button">Cancelar</button>
+              <button class="btn primary" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+                Descargar PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Estado 3: móvil -->
+    <section class="state">
+      <div class="state-head">
+        <span class="state-num">03</span>
+        <h2>Móvil</h2>
+        <p>La misma jerarquía: vista previa, formato, área, contenido y acción.</p>
+      </div>
+      <div class="mock">
+        <div class="phone" role="img" aria-label="Versión móvil del panel simplificado">
+          <div class="phone-head">
+            <div>
+              <h2>Descargar PDF</h2>
+              <p><b>Dossier</b> · A4 · Todo el mapa</p>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Cerrar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <div class="phone-body">
+            <div class="preview-wrap">
+              <div class="paper">
+                <div class="p-top"><b>Maña Maps</b><span>2026</span></div>
+                <h3>Acceso a agua y saneamiento</h3>
+                <p class="p-sub">Cobertura por país · 2024</p>
+                <div class="p-map">
+                  <svg viewBox="0 0 400 250" aria-hidden="true">
+                    <g stroke="#f7f1e5" stroke-width="1.6" stroke-linejoin="round">
+                      <path fill="#8fb8e8" d="M38 62q16-22 46-16 20 4 27 18 6 13-4 22-8 8-22 7l-9 14q-10 4-18-4-10-10-17-19-9-12-3-22Z"/>
+                      <path fill="#6f9fd8" d="M96 104q12-6 20 2 10 9 8 22l-4 18q-3 12-13 12-9 0-11-12l-4-22q-3-13 4-20Z"/>
+                      <path fill="#a9c9ea" d="M170 48q22-10 42-2 14 6 13 17-1 8-12 13l-27 10q-12 3-17-6-5-10-3-18 1-8 4-14Z"/>
+                      <path fill="#7aa7d8" d="M190 96q18-4 27 8 8 11 4 26l-7 28q-3 13-13 12-11-1-12-15l-3-30q-1-17 4-29Z"/>
+                      <path fill="#5b8ac2" d="M240 52q26-14 54-4 22 8 33 24 8 12 2 22-7 12-24 11l-21-1-17 14q-12 8-21-2-8-10-3-22 4-10 1-20-3-12-4-22Z"/>
+                      <path fill="#4f7fb8" d="M318 116q12-5 20 3 8 8 5 19l-5 17q-3 9-12 8-9-1-10-11l-3-20q-2-10 5-16Z"/>
+                    </g>
+                  </svg>
+                </div>
+                <div class="p-legend"><span>0 %</span><span class="p-ramp"></span><span>100 %</span></div>
+              </div>
+              <span class="caption">A4 · vertical</span>
+            </div>
+
+            <div class="group">
+              <span class="label">Formato</span>
+              <div class="templates">
+                <button class="tpl on" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Dossier</b><small>A4</small></button>
+                <button class="tpl" type="button"><span class="thumb land"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Atlas</b><small>A4 · H</small></button>
+                <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Ficha</b><small>A4</small></button>
+                <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Cartel</b><small>50×70</small></button>
+                <button class="tpl" type="button"><span class="thumb"><span class="t-title"></span><span class="t-map"></span><span class="t-legend"></span></span><b>Minimal</b><small>A4</small></button>
+              </div>
+              <span class="size-line">A4 · 210 × 297 mm</span>
+            </div>
+
+            <div class="group">
+              <div class="label-row">
+                <span class="label">Área</span>
+                <span class="info" title="Las etiquetas y los datos de los elementos que tocan el marco se incluyen completos; las etiquetas que quedan fuera se ocultan.">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+                </span>
+              </div>
+              <div class="area">
+                <button class="menu-select" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+                  <span>Todo el mapa</span>
+                  <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="group">
+              <span class="label">Contenido</span>
+              <div class="checks">
+                <label class="check on">
+                  <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                  Leyenda
+                </label>
+                <label class="check">
+                  <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                  Etiquetas
+                </label>
+                <label class="check on">
+                  <span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l2.9 2.9 6.1-6.5"/></svg></span>
+                  Tabla
+                </label>
+              </div>
+            </div>
+
+            <button class="more" type="button">
+              Más opciones
+              <span class="sum">Vectorial · 100 %</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="phone-foot">
+            <div class="actions">
+              <button class="btn ghost" type="button">Cancelar</button>
+              <button class="btn primary" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+                Descargar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="notes">
+    <div class="note">
+      <h3>Una decisión por bloque</h3>
+      <p>Formato, área y contenido. El área es un único menú: todo el mapa, vista actual, una capa o dibujar una zona. Sin segmentos, chips ni «Fit to…».</p>
+    </div>
+    <div class="note">
+      <h3>La cabecera resume</h3>
+      <p>«Dossier · A4 · Capa: Acceso a agua y saneamiento» sustituye los tres párrafos de ayuda. La regla completa del marco vive en el icono de información.</p>
+    </div>
+    <div class="note">
+      <h3>Lo avanzado, plegado</h3>
+      <p>Calidad, impresión al 100 % y opciones secundarias quedan en «Más opciones». La densidad solo aparece si hay etiquetas.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

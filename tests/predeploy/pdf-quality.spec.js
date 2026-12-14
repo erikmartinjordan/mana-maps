@@ -69,6 +69,7 @@ function readPdf(file) {
 
 test('the studio offers vector, 300 DPI and draft quality modes', async ({ page }) => {
   await bootStudio(page);
+  await page.locator('#pdfx-more').click();
 
   const seg = page.locator('.pdfx-quality-seg');
   await expect(seg.getByRole('button')).toHaveCount(3);
@@ -82,6 +83,7 @@ test('the studio offers vector, 300 DPI and draft quality modes', async ({ page 
 
 test('high quality raster is lossless at 300 DPI, without JPEG artifacts', async ({ page }) => {
   await bootStudio(page, { raster: true });
+  await page.locator('#pdfx-more').click();
 
   await page.locator('[data-quality="high"]').click();
   await expect(page.locator('[data-quality="high"]')).toHaveAttribute('aria-pressed', 'true');
@@ -113,6 +115,7 @@ test('high quality raster is lossless at 300 DPI, without JPEG artifacts', async
 
 test('draft raster is a lighter 96 DPI JPEG', async ({ page }) => {
   await bootStudio(page, { raster: true });
+  await page.locator('#pdfx-more').click();
 
   await page.locator('[data-quality="draft"]').click();
   await expect(page.locator('[data-quality="draft"]')).toHaveAttribute('aria-pressed', 'true');
@@ -135,6 +138,7 @@ test('draft raster is a lighter 96 DPI JPEG', async ({ page }) => {
 
 test('high quality keeps the page vectorial when jsPDF is available', async ({ page }) => {
   await bootStudio(page);
+  await page.locator('#pdfx-more').click();
 
   await page.locator('[data-quality="high"]').click();
   const downloadPromise = page.waitForEvent('download');

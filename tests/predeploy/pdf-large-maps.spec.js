@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de rendimiento del estudio PDF con mapas densos (BACKLOG «Mapas
 // grandes»): la apertura debe pintar una vista previa muestreada en menos de
@@ -116,7 +117,7 @@ test('dense map opens with a fast sampled preview and simplified thumbnails', as
   }
 
   // El selector de región también se dibuja muestreado.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker-canvas svg')).toHaveCount(1);
   const withPicker = await readDebug(page);
   expect(withPicker.pickerCost.points).toBeLessThanOrEqual(12_000);

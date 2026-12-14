@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de la «guía de aspecto y área segura»: el selector de zona muestra
 // el marco real que ocupará el mapa en la plantilla (A4 vertical/horizontal,
@@ -65,7 +66,7 @@ async function drawSelection(page, aspect) {
 
 test('the region picker shows the template frame and warns on proportion mismatch', async ({ page }) => {
   await bootPdfModal(page);
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   const picker = page.locator('#pdfx-picker');
   await expect(picker).toBeVisible();
 
@@ -110,7 +111,7 @@ test('the region picker shows the template frame and warns on proportion mismatc
   // Cambiar a una plantilla apaisada o al póster actualiza el marco y su
   // rótulo sin cerrar el estudio.
   await page.locator('.pdfx-card[data-id="atlas"]').click();
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(picker).toBeVisible();
   await expect(label).toContainText('A4 · horizontal');
   const atlasAspect = await debugValue(page, 'frameAspect');
@@ -119,7 +120,7 @@ test('the region picker shows the template frame and warns on proportion mismatc
   await page.locator('[data-picker-cancel]').click();
   await expect(picker).toBeHidden();
   await page.locator('.pdfx-card[data-id="cartel"]').click();
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(picker).toBeVisible();
   await expect(label).toContainText('50×70 cm');
   await expect(guide).toBeVisible();

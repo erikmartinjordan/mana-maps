@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de «el mapa de detrás se borra al seleccionar la región»: mientras
 // se elige la zona con el rectángulo, la plantilla debe seguir visible como
@@ -107,7 +108,7 @@ test('the region picker keeps the template preview visible while framing', async
   await expectPainted(page);
 
   // Al entrar en Región el preview no puede desaparecer (regresión).
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(picker).toBeVisible();
   await expect(preview).toBeVisible();
   await expect(preview).toHaveAttribute('data-tag', 'Vista previa');
@@ -147,13 +148,13 @@ test('the region picker keeps the template preview visible while framing', async
 
   // Cancelar restaura el encuadre anterior (la región aplicada) y el preview
   // sigue pintado.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(picker).toBeVisible();
   await page.locator('[data-picker-cancel]').click();
   await expect(picker).toBeHidden();
   await expect(preview).toBeVisible();
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará la zona seleccionada.');
-  await expect(page.locator('[data-frame="region"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="region"]')).toHaveClass(/on/);
   await expectPainted(page);
 });
 
@@ -204,7 +205,7 @@ test('closing the modal repaints the editor map and the 3D globe', async ({ page
 test('closing the modal clears the picker state and the preview returns on reopen', async ({ page }) => {
   await bootPdfModal(page);
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   await page.locator('[data-close]').click();
@@ -228,7 +229,7 @@ async function pickerZoom(page) {
 
 test('the region picker zooms with the wheel, double click and +/− controls, and resets', async ({ page }) => {
   await bootPdfModal(page);
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   const mapBox = await page.locator('#pdfx-picker-map').boundingBox();
@@ -280,7 +281,7 @@ test('the region picker zooms with the wheel, double click and +/− controls, a
 
 test('the existing selection can be resized with its handles, moved and panned', async ({ page }) => {
   await bootPdfModal(page);
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   const mapBox = await page.locator('#pdfx-picker-map').boundingBox();

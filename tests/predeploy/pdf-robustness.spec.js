@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de «Robustez de datos de entrada» (BACKLOG): un GeoJSON importado
 // puede traer coordenadas fuera de rango, colores inválidos, capas ocultas,
@@ -302,7 +303,7 @@ test('an empty frame warns and offers the whole map as fallback', async ({ page 
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
 
-  await page.locator('[data-frame="view"]').click();
+  await chooseArea(page, 'view');
   await expect(page.locator('#pdfx-status')).toHaveText('No hay elementos en este encuadre. Usa todo el mapa o cambia la zona.');
 
   // Descargar en ese estado no produce un PDF vacío: explica y ofrece volver.
@@ -312,7 +313,7 @@ test('an empty frame warns and offers the whole map as fallback', async ({ page 
   await expect(fallback).toBeVisible();
 
   await fallback.click();
-  await expect(page.locator('[data-frame="fit"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="fit"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-status')).toHaveText('');
   await expectPainted(page);
 });
