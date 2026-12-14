@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de «Cancelar y cerrar deben dejar estado limpio» (BACKLOG):
 // - «Cancelar» en el selector de región restaura plantilla, encuadre y opciones.
@@ -78,7 +79,7 @@ test('cancelling the region picker restores template, frame and options', async 
   await page.locator('#pdfx-opt-table').uncheck();
   await expect(page.locator('.pdfx-card[data-id="atlas"]')).toHaveClass(/on/);
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   // Mientras se elige la zona el usuario cambia plantilla y leyenda: al
@@ -100,7 +101,7 @@ test('cancelling the region picker restores template, frame and options', async 
   await expect(page.locator('.pdfx-card[data-id="cartel"]')).not.toHaveClass(/on/);
   await expect(page.locator('#pdfx-opt-legend')).toBeChecked();
   await expect(page.locator('#pdfx-opt-table')).not.toBeChecked();
-  await expect(page.locator('[data-frame="fit"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="fit"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará todo el mapa.');
   await expect(page.locator('#pdfx-caption')).toContainText('Atlas');
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
@@ -109,14 +110,14 @@ test('cancelling the region picker restores template, frame and options', async 
 test('Escape cancels the region picker before closing the modal', async ({ page }) => {
   await bootPdfModal(page);
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#pdfx-picker')).toBeHidden();
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
-  await expect(page.locator('[data-frame="fit"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="fit"]')).toHaveClass(/on/);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#pdfx-modal')).toBeHidden();
@@ -126,7 +127,7 @@ test('closing the modal releases blob URLs and leaves no picker or region state'
   await bootPdfModal(page);
 
   // Deja una región aplicada para comprobar que el cierre la limpia.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await drawRegion(page);
   await page.locator('[data-picker-apply]').click();
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará la zona seleccionada.');
@@ -166,7 +167,7 @@ test('closing the modal releases blob URLs and leaves no picker or region state'
 
   // Reabrir tras 10 ciclos vuelve al estado inicial: encuadre «Todo», sin región.
   await page.evaluate(() => window.openPdfExport());
-  await expect(page.locator('[data-frame="fit"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="fit"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará todo el mapa.');
   await expect(page.locator('#pdfx-picker')).toBeHidden();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
@@ -175,7 +176,7 @@ test('closing the modal releases blob URLs and leaves no picker or region state'
 test('closing with the region picker open clears the selection and reopens clean', async ({ page }) => {
   await bootPdfModal(page);
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
   await drawRegion(page);
   await expect(page.locator('#pdfx-picker-sel')).toBeVisible();
@@ -201,7 +202,7 @@ test('closing with the region picker open clears the selection and reopens clean
   await page.evaluate(() => window.openPdfExport());
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-picker')).toBeHidden();
-  await expect(page.locator('[data-frame="fit"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="fit"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará todo el mapa.');
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
 });

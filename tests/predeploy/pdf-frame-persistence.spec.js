@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de «Región persistente y visible»: la zona elegida sobrevive a
 // cambiar de plantilla u opciones, y el chip del encuadre activo la resume y
@@ -62,7 +63,7 @@ function expectContains(outer, inner) {
 }
 
 async function applyRegion(page, lang = 'es') {
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
   const box = await page.locator('#pdfx-picker-map').boundingBox();
   const x1 = box.x + box.width * 0.28;
@@ -78,20 +79,19 @@ async function applyRegion(page, lang = 'es') {
   await expect(page.locator('#pdfx-picker')).toBeHidden();
 }
 
-test('the chosen region survives template and option changes and the chip clears it', async ({ page }) => {
+test('the chosen region survives template and option changes and the area menu clears it', async ({ page }) => {
   await bootPdfModal(page);
 
-  const chip = page.locator('#pdfx-frame-chip');
+  const area = page.locator('#pdfx-area-value');
   const hint = page.locator('#pdfx-frame-hint');
 
-  // Sin encuadre especial no hay chip que limpiar.
-  await expect(chip).toBeHidden();
+  // Sin encuadre especial el menú resume «Todo el mapa».
+  await expect(area).toHaveText('Todo el mapa');
 
   await applyRegion(page);
   await expect(hint).toHaveText('Se usará la zona seleccionada.');
-  await expect(chip).toBeVisible();
-  await expect(page.locator('#pdfx-frame-chip-text')).toHaveText('Zona seleccionada');
-  await expect(chip.locator('[data-frame-clear]')).toBeVisible();
+  await expect(area).toHaveText('Zona seleccionada');
+  await expect(page.locator('[data-area="region"]')).toHaveAttribute('aria-checked', 'true');
   const initial = await regionBounds(page);
   expect(initial).not.toBeNull();
   const source = await regionSourceBounds(page);
@@ -101,10 +101,9 @@ test('the chosen region survives template and option changes and the chip clears
   // Cambiar de Dossier (vertical) a Atlas (horizontal) conserva el centro y
   // contiene toda el área elegida: el zoom no se pierde.
   await page.locator('.pdfx-card[data-id="atlas"]').click();
-  await expect(page.locator('[data-frame="region"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-area="region"]')).toHaveAttribute('aria-checked', 'true');
   await expect(hint).toHaveText('Se usará la zona seleccionada.');
-  await expect(chip).toBeVisible();
-  await expect(page.locator('#pdfx-frame-chip-text')).toHaveText('Zona seleccionada');
+  await expect(area).toHaveText('Zona seleccionada');
   const atlas = await regionBounds(page);
   expect(atlas).not.toBeNull();
   expectContains(atlas, source);
@@ -116,55 +115,52 @@ test('the chosen region survives template and option changes and the chip clears
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
 
   // Cambiar opciones (leyenda, etiquetas, tabla y densidad) tampoco reinicia
-  // el encuadre ni oculta el chip.
+  // el encuadre.
   await page.locator('#pdfx-opt-legend').setChecked(false);
   await page.locator('#pdfx-opt-labels').setChecked(true);
   await page.locator('[data-density="all"]').click();
   await page.locator('#pdfx-opt-table').setChecked(false);
-  await expect(chip).toBeVisible();
+  await expect(area).toHaveText('Zona seleccionada');
   await expect(hint).toHaveText('Se usará la zona seleccionada.');
   const afterOptions = await regionBounds(page);
   expect(afterOptions).toEqual(atlas);
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
 
-  // El botón del chip la limpia: vuelve a «Todo el mapa», sin zona aplicada.
-  await page.locator('[data-frame-clear]').click();
-  await expect(chip).toBeHidden();
+  // «Todo el mapa» limpia la zona: vuelve al encuadre completo.
+  await chooseArea(page, 'fit');
+  await expect(area).toHaveText('Todo el mapa');
   await expect(hint).toHaveText('Se usará todo el mapa.');
-  await expect(page.locator('[data-frame="fit"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-area="fit"]')).toHaveAttribute('aria-checked', 'true');
   expect(await regionBounds(page)).toBeNull();
 
   // Y al reabrir Zona no queda ninguna selección antigua pendiente.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
   await expect(page.locator('#pdfx-picker-note')).toHaveText('Ninguna zona seleccionada');
   await expect(page.locator('[data-picker-apply]')).toBeDisabled();
 });
 
-test('the frame chip speaks English', async ({ page }) => {
+test('the area menu speaks English', async ({ page }) => {
   await bootPdfModal(page, 'en');
   await applyRegion(page, 'en');
-  await expect(page.locator('#pdfx-frame-chip-text')).toHaveText('Selected area');
-  await expect(page.locator('[data-frame-clear]')).toHaveAttribute('aria-label', 'Clear the frame and use the whole map');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Selected area');
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('The selected area will be used.');
-  await page.locator('[data-frame-clear]').click();
-  await expect(page.locator('#pdfx-frame-chip')).toBeHidden();
+  await chooseArea(page, 'fit');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Whole map');
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('The whole map will be used.');
 });
 
-test('the chip also summarises and clears a group frame', async ({ page }) => {
+test('the area menu also summarises and clears a layer frame', async ({ page }) => {
   await bootPdfModal(page);
-  const chip = page.locator('#pdfx-frame-chip');
 
-  await page.locator('#pdfx-group-select').selectOption({ label: 'Regiones' });
-  await expect(page.locator('[data-frame="fit"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(chip).toBeVisible();
-  await expect(page.locator('#pdfx-frame-chip-text')).toHaveText('Grupo «Regiones»');
-  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo el grupo «Regiones».');
+  await chooseLayer(page, 'Regiones');
+  await expect(page.locator('[data-area="fit"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Capa: Regiones');
+  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo la capa «Regiones».');
 
-  await page.locator('[data-frame-clear]').click();
-  await expect(chip).toBeHidden();
+  await chooseArea(page, 'fit');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Todo el mapa');
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará todo el mapa.');
-  await expect(page.locator('[data-frame="fit"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#pdfx-group-select')).toHaveValue('');
+  await expect(page.locator('[data-area="fit"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-area-group="Regiones"]')).toHaveAttribute('aria-checked', 'false');
 });

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de la analítica anónima del estudio PDF (BACKLOG «Analítica
 // anónima»): se mide apertura, plantilla, encuadre, descarga y error con
@@ -98,13 +99,13 @@ test('template and frame choices are measured', async ({ page }) => {
   await expect.poll(async () => (await events(page, 'pdf_template')).length).toBe(1);
   expect((await events(page, 'pdf_template'))[0].params).toEqual({ template: 'atlas' });
 
-  await page.locator('[data-frame="view"]').click();
+  await chooseArea(page, 'view');
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará la zona visible en el editor.');
   await expect.poll(async () => (await events(page, 'pdf_frame')).length).toBe(1);
   expect((await events(page, 'pdf_frame'))[0].params).toEqual({ frame: 'view', requested: 'view' });
 
   // Región: el encuadre se mide al aplicar el rectángulo, no al abrir.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   const box = await page.locator('#pdfx-picker-map').boundingBox();
   await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
   await page.mouse.down();

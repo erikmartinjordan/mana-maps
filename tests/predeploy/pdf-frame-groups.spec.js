@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
-// Regresión del encuadre por capa/grupo: el desplegable «Ajustar a…» lista los
-// `_manaGroupName` visibles y encuadra el mapa sobre sus bounds, de modo que se
-// puede exportar solo un grupo (p. ej. los volcanes) sin dibujar la zona a mano.
+// Regresión del encuadre por capa: el menú «Área» lista los `_manaGroupName`
+// visibles y encuadra el mapa sobre sus bounds, de modo que se puede exportar
+// solo una capa (p. ej. los volcanes) sin dibujar la zona a mano.
 
 const EXTERNAL = /^https?:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com)/;
 
@@ -65,59 +66,58 @@ async function previewSvg(page) {
   });
 }
 
-test('the fit-to-group dropdown frames only the chosen group', async ({ page }) => {
+test('the layer menu frames only the chosen layer', async ({ page }) => {
   await bootPdfModal(page, GEO);
 
-  const groups = page.locator('#pdfx-groups');
-  const select = page.locator('#pdfx-group-select');
-  await expect(groups).toBeVisible();
-  await expect(groups.locator('.pdfx-groups-label')).toHaveText('Ajustar a…');
+  await openArea(page);
+  await expect(page.locator('#pdfx-area-menu')).toBeVisible();
+  await expect(page.locator('#pdfx-area-layers-head')).toHaveText('Capas');
 
-  // Solo los grupos visibles, ordenados: la capa oculta no aparece.
-  await expect(select.locator('option')).toHaveText(['Elige un grupo', 'Islas', 'Volcanes']);
+  // Solo las capas visibles, ordenadas: la capa oculta no aparece.
+  await expect(page.locator('#pdfx-area-layers [data-area-group]')).toHaveText(['Islas', 'Volcanes']);
+  await expect(page.locator('[data-area-group="Ocultos"]')).toHaveCount(0);
 
-  // Estado inicial: todo el mapa (leyenda/tabla citan ambos grupos).
+  // Estado inicial: todo el mapa (leyenda/tabla citan ambas capas).
   const whole = await previewSvg(page);
   expect(whole).toContain('Volcanes');
   expect(whole).toContain('Islas');
 
-  await select.selectOption('Volcanes');
-  await expect(select).toHaveValue('Volcanes');
-  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo el grupo «Volcanes».');
-  // El segmentado de jaula queda sin opción activa: manda el desplegable.
+  await chooseLayer(page, 'Volcanes');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Capa: Volcanes');
+  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo la capa «Volcanes».');
+  await expect(page.locator('[data-area-group="Volcanes"]')).toHaveAttribute('aria-checked', 'true');
   for (const frame of ['fit', 'view', 'region']) {
-    await expect(page.locator('[data-frame="' + frame + '"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-area="' + frame + '"]')).toHaveAttribute('aria-checked', 'false');
   }
   await expect.poll(async () => (await previewSvg(page)).includes('Volcanes')).toBe(true);
-  const onlyGroup = await previewSvg(page);
-  expect(onlyGroup).not.toContain('Islas');
-  expect(onlyGroup).not.toContain('Mallorca');
+  const onlyLayer = await previewSvg(page);
+  expect(onlyLayer).not.toContain('Islas');
+  expect(onlyLayer).not.toContain('Mallorca');
 
-  // Volver a «Todo el mapa» limpia la selección y recupera ambos grupos.
-  await page.locator('[data-frame="fit"]').click();
-  await expect(select).toHaveValue('');
+  // Volver a «Todo el mapa» limpia la selección y recupera ambas capas.
+  await chooseArea(page, 'fit');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Todo el mapa');
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará todo el mapa.');
   await expect.poll(async () => (await previewSvg(page)).includes('Islas')).toBe(true);
 });
 
-test('the group frame survives cancelling the area picker', async ({ page }) => {
+test('the layer frame survives cancelling the area picker', async ({ page }) => {
   await bootPdfModal(page, GEO);
-  const select = page.locator('#pdfx-group-select');
-  await select.selectOption('Islas');
-  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo el grupo «Islas».');
+  await chooseLayer(page, 'Islas');
+  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo la capa «Islas».');
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
-  await expect(select).toHaveValue('');
   await page.locator('[data-picker-cancel]').click();
   await expect(page.locator('#pdfx-picker')).toBeHidden();
 
-  // Cancelar restaura el encuadre por grupo previo, no «Todo el mapa».
-  await expect(select).toHaveValue('Islas');
-  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo el grupo «Islas».');
+  // Cancelar restaura el encuadre por capa previo, no «Todo el mapa».
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Capa: Islas');
+  await expect(page.locator('[data-area-group="Islas"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará solo la capa «Islas».');
 });
 
-test('the group dropdown is hidden when the map has no groups', async ({ page }) => {
+test('the layers section is hidden when the map has no layers', async ({ page }) => {
   const plain = {
     type: 'FeatureCollection',
     features: [{
@@ -127,15 +127,17 @@ test('the group dropdown is hidden when the map has no groups', async ({ page })
     }],
   };
   await bootPdfModal(page, plain);
-  await expect(page.locator('#pdfx-groups')).toBeHidden();
-  await expect(page.locator('#pdfx-group-select option')).toHaveCount(0);
+  await openArea(page);
+  await expect(page.locator('#pdfx-area-layers-head')).toBeHidden();
+  await expect(page.locator('#pdfx-area-layers [data-area-group]')).toHaveCount(0);
 });
 
-test('the group dropdown speaks English', async ({ page }) => {
+test('the layer menu speaks English', async ({ page }) => {
   await bootPdfModal(page, GEO, 'en');
-  await expect(page.locator('.pdfx-groups-label')).toHaveText('Fit to…');
-  const select = page.locator('#pdfx-group-select');
-  await expect(select.locator('option')).toHaveText(['Choose a group', 'Islas', 'Volcanes']);
-  await select.selectOption('Volcanes');
-  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Only the group “Volcanes” will be used.');
+  await openArea(page);
+  await expect(page.locator('#pdfx-area-layers-head')).toHaveText('Layers');
+  await expect(page.locator('#pdfx-area-layers [data-area-group]')).toHaveText(['Islas', 'Volcanes']);
+  await chooseLayer(page, 'Volcanes');
+  await expect(page.locator('#pdfx-area-value')).toHaveText('Layer: Volcanes');
+  await expect(page.locator('#pdfx-frame-hint')).toHaveText('Only the layer “Volcanes” will be used.');
 });

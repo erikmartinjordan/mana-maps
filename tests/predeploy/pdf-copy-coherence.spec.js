@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 const fs = require('fs');
 const path = require('path');
 
@@ -52,15 +53,17 @@ async function bootPdf(page, lang) {
 }
 
 test('the chrome uses one glossary and no old synonyms', async () => {
-  // Plantilla visible como rótulo del radiogroup y Encuadre como control.
+  // Plantilla visible como rótulo del radiogroup y Área como control.
   expect(js).toContain('id="pdfx-templates-label"');
   expect(js).toContain('role="radiogroup" aria-labelledby="pdfx-templates-label"');
   expect(js).toContain("tr('Plantillas', 'Templates')");
-  expect(js).toContain("tr('Encuadre', 'Frame')");
-  // «Región» y «Recorte» desaparecen: la zona dibujada se llama Zona.
+  expect(js).toContain("tr('Área', 'Area')");
+  // «Grupo» desaparece: la capa se llama capa, como en el panel del editor.
   expect(js).not.toContain("tr('Región'");
   expect(js).not.toContain("tr('Recorte'");
-  expect(js).toContain("tr('Zona', 'Area')");
+  expect(js).not.toContain("tr('Grupo");
+  expect(js).toContain("tr('Capa: '");
+  expect(js).toContain("tr('Dibujar una zona…', 'Draw an area…')");
   expect(js).toContain("tr('Todo el mapa', 'Whole map')");
   expect(js).toContain("tr('Vista actual', 'Current view')");
   expect(js).toContain("tr('Limpiar zona', 'Clear area')");
@@ -118,11 +121,11 @@ test('the rendered modal speaks Spanish with icons and live hints', async ({ pag
   await expect(page.locator('#pdfx-templates-label')).toHaveText('Plantillas');
   await expect(page.locator('.pdfx-templates')).toHaveAttribute('aria-labelledby', 'pdfx-templates-label');
 
-  await expect(page.locator('[data-frame="fit"]')).toContainText('Todo el mapa');
-  await expect(page.locator('[data-frame="region"]')).toHaveText('Zona');
-  await expect(page.locator('[data-frame="region"]')).not.toContainText('Región');
-  for (const frame of ['fit', 'view', 'region']) {
-    await expect(page.locator('[data-frame="' + frame + '"] .pdfx-ico')).toHaveCount(1);
+  await expect(page.locator('[data-area="fit"]')).toContainText('Todo el mapa');
+  await expect(page.locator('[data-area="region"]')).toContainText('Dibujar una zona…');
+  await expect(page.locator('[data-area="region"]')).not.toContainText('Región');
+  for (const frame of ['fit', 'view', 'capture', 'region']) {
+    await expect(page.locator('[data-area="' + frame + '"] .pdfx-ico')).toHaveCount(1);
   }
   for (const opt of ['legend', 'labels', 'table']) {
     await expect(page.locator('#pdfx-opt-' + opt + ' + .pdfx-check-label .pdfx-ico')).toHaveCount(1);
@@ -134,7 +137,7 @@ test('the rendered modal speaks Spanish with icons and live hints', async ({ pag
   await expect(hint).toHaveAttribute('aria-atomic', 'true');
   await expect(hint).toHaveText('Se usará todo el mapa.');
 
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   const note = page.locator('#pdfx-picker-note');
   await expect(note).toHaveAttribute('role', 'status');
   await expect(note).toHaveAttribute('aria-live', 'polite');
@@ -146,10 +149,10 @@ test('the rendered modal speaks English with the same structure', async ({ page 
   await bootPdf(page, 'en');
 
   await expect(page.locator('#pdfx-templates-label')).toHaveText('Templates');
-  await expect(page.locator('[data-frame="fit"]')).toContainText('Whole map');
-  await expect(page.locator('[data-frame="region"]')).toHaveText('Area');
-  await expect(page.locator('[data-frame="view"]')).toContainText('Current view');
-  await page.locator('[data-frame="region"]').click();
+  await expect(page.locator('[data-area="fit"]')).toContainText('Whole map');
+  await expect(page.locator('[data-area="region"]')).toContainText('Draw an area…');
+  await expect(page.locator('[data-area="view"]')).toContainText('Current view');
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker-note')).toHaveText('No area selected');
   await expect(page.locator('[data-picker-reset]')).toHaveText('Clear area');
 });
@@ -179,7 +182,7 @@ test('warning and error states are visually distinct from the neutral status', a
 test('reduced motion disables the studio entrance animations', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await bootPdf(page, 'es');
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   const animations = await page.evaluate(() => ({
     picker: getComputedStyle(document.getElementById('pdfx-picker')).animationName,
     preview: getComputedStyle(document.querySelector('#pdfx-preview img')).animationName,

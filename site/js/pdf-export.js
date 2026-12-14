@@ -91,6 +91,9 @@
     map: '<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2z"/><line x1="9" y1="3" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="21"/>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
+    chevron: '<polyline points="6 9 12 15 18 9"/>',
+    info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="7.6" x2="12.01" y2="7.6"/>',
     legend: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
     tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
     table: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
@@ -126,7 +129,7 @@
     // de la plantilla. Permite reajustar el encuadre al cambiar de plantilla
     // sin perder el zoom elegido ni acumular ampliaciones al ir y volver.
     regionSource: null,
-    // Encuadre por capa/grupo: nombre de `_manaGroupName` elegido y sus bounds
+    // Encuadre por capa: nombre de `_manaGroupName` elegido y sus bounds
     // precalculados (en Mercator, como el resto de encuadres).
     group: null,
     groupBounds: null,
@@ -171,6 +174,17 @@
     Object.keys(values).forEach(function (k) { debug.last[k] = values[k]; });
   }
   function templateName(t) { return lang() === 'en' ? (t.nameEn || t.name) : t.name; }
+  // En la fila de cinco tarjetas el nombre completo no cabe; la tarjeta usa
+  // una etiqueta corta y conserva el nombre completo en `title`/`aria-label`.
+  function templateShortName(t) {
+    if (lang() === 'en') {
+      if (t.id === 'ficha') return 'Executive';
+      if (t.id === 'cartel') return 'Poster';
+      return t.nameEn || t.name;
+    }
+    if (t.id === 'ficha') return 'Ficha';
+    return t.name;
+  }
 
   // ── Analítica anónima ──
   // Mide qué plantilla y qué encuadre se usan y dónde falla la exportación.
@@ -1666,7 +1680,7 @@
         };
       }
     }
-    // Categórica: agrupa por capa/grupo y, si no hay, por color.
+    // Categórica: agrupa por capa y, si no hay, por color.
     var groups = {};
     feats.forEach(function (f) {
       var name = prettyGroup(f) || featureColor(f);
@@ -3071,13 +3085,8 @@
       '<div class="pdfx-dialog" role="dialog" aria-modal="true" aria-labelledby="pdfx-title">' +
         '<div class="mana-modal-head pdfx-head">' +
           '<div class="mana-modal-head-main pdfx-head-main">' +
-            '<svg class="pdfx-logo" viewBox="0 0 152 40" role="img" aria-label="Maña Maps">' +
-              '<g transform="translate(2 2) scale(0.18)"><path fill="#30363B" stroke="rgba(1,1,1,0.5)" stroke-width="1" transform="translate(100 100)" d="' + ICON + '"/></g>' +
-              '<g transform="translate(13.302 24.5) scale(1 -1)"><path fill="#fff" d="' + MG1S + '"/><path fill="#fff" transform="translate(11.206 -0.293)" d="' + MG2S + '"/></g>' +
-              '<text x="48" y="26" font-family="\'DM Sans\',Tahoma,Verdana,sans-serif" font-weight="800" font-size="18" fill="currentColor">Maña' +
-              '<tspan font-size="11" font-weight="600" opacity="0.55" dx="3" dy="-7.4">Maps</tspan></text></svg>' +
             '<div class="pdfx-head-copy"><h2 class="mana-modal-title pdfx-title" id="pdfx-title">' + icon('pdf') + esc(tr('Descargar PDF', 'Download PDF')) + '</h2>' +
-            '<p class="mana-modal-sub" id="pdfx-sub">' + esc(tr('Elige plantilla y encuadre. Se genera desde el mapa actual.', 'Choose a template and frame. It uses the current map.')) + '</p></div>' +
+            '<p class="mana-modal-sub" id="pdfx-sub" aria-live="polite">' + esc(headSummaryText()) + '</p></div>' +
           '</div>' +
           '<button type="button" class="mana-icon-btn pdfx-close" aria-label="' + esc(tr('Cerrar', 'Close')) + '">' + icon('close') + '</button>' +
         '</div>' +
@@ -3123,51 +3132,43 @@
             '<div class="pdfx-templates-block">' +
               '<span class="pdfx-label" id="pdfx-templates-label">' + esc(tr('Plantillas', 'Templates')) + '</span>' +
               '<div class="pdfx-templates" role="radiogroup" aria-labelledby="pdfx-templates-label"></div>' +
+              '<span class="pdfx-template-size" id="pdfx-template-size"></span>' +
             '</div>' +
             '<div class="pdfx-frame">' +
-              '<span class="pdfx-label">' + esc(tr('Encuadre', 'Frame')) + '</span>' +
-              '<div class="mana-seg pdfx-seg" role="group" aria-label="' + esc(tr('Encuadre', 'Frame')) + '">' +
-                '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-frame="fit" aria-pressed="true">' + icon('map') + esc(tr('Todo el mapa', 'Whole map')) + '</button>' +
-                '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-frame="view" aria-pressed="false">' + icon('eye') + esc(tr('Vista actual', 'Current view')) + '</button>' +
-                '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-frame="region" aria-pressed="false">' + icon('crop') + esc(tr('Zona', 'Area')) + '</button>' +
+              '<div class="pdfx-area-head">' +
+                '<span class="pdfx-label" id="pdfx-area-label">' + esc(tr('Área', 'Area')) + '</span>' +
+                '<button type="button" class="pdfx-info" id="pdfx-area-info" aria-expanded="false" aria-controls="pdfx-frame-rule" aria-label="' +
+                  esc(tr('Cómo se encuadra el PDF', 'How the PDF is framed')) + '">' + icon('info') + '</button>' +
               '</div>' +
-              '<p class="pdfx-hint" id="pdfx-frame-hint" role="status" aria-live="polite" aria-atomic="true">' + esc(tr('Se usará todo el mapa.', 'The whole map will be used.')) + '</p>' +
+              '<button type="button" class="pdfx-area-trigger" id="pdfx-area-trigger" aria-haspopup="menu" aria-expanded="false" aria-labelledby="pdfx-area-label">' +
+                '<span class="pdfx-area-glyph" id="pdfx-area-glyph" aria-hidden="true">' + icon('map') + '</span>' +
+                '<span class="pdfx-area-value" id="pdfx-area-value">' + esc(tr('Todo el mapa', 'Whole map')) + '</span>' +
+                '<span class="pdfx-area-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
+              '</button>' +
+              '<div class="pdfx-area-menu" id="pdfx-area-menu" role="menu" aria-labelledby="pdfx-area-label" hidden>' +
+                '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="true" data-area="fit">' + icon('map') + '<span class="pdfx-area-item-text">' + esc(tr('Todo el mapa', 'Whole map')) + '</span></button>' +
+                '<button type="button" class="pdfx-area-item" id="pdfx-area-view" role="menuitemradio" aria-checked="false" data-area="view">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Vista actual', 'Current view')) + '</span></button>' +
+                '<button type="button" class="pdfx-area-item" id="pdfx-area-capture" data-area="capture">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Ajustar la vista…', 'Adjust the view…')) + '</span></button>' +
+                '<div class="pdfx-area-sep" id="pdfx-area-layers-sep" hidden></div>' +
+                '<div class="pdfx-area-heading" id="pdfx-area-layers-head" hidden>' + esc(tr('Capas', 'Layers')) + '</div>' +
+                '<div id="pdfx-area-layers"></div>' +
+                '<div class="pdfx-area-sep"></div>' +
+                '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="false" data-area="region">' + icon('crop') + '<span class="pdfx-area-item-text" id="pdfx-area-region-text">' + esc(tr('Dibujar una zona…', 'Draw an area…')) + '</span></button>' +
+              '</div>' +
+              '<p class="pdfx-hint pdfx-sr-only" id="pdfx-frame-hint" role="status" aria-live="polite" aria-atomic="true">' + esc(tr('Se usará todo el mapa.', 'The whole map will be used.')) + '</p>' +
               '<p class="pdfx-frame-rule" id="pdfx-frame-rule" hidden>' +
                 esc(tr('Los elementos que tocan el encuadre cuentan enteros en leyenda, tabla y KPIs. Las etiquetas siguen el mismo criterio y solo se ocultan si no caben en el marco.',
                   'Items that touch the frame count in full in the legend, table and KPIs. Labels follow the same rule and are only hidden when they do not fit inside the frame.')) + '</p>' +
-              '<div class="pdfx-frame-chip" id="pdfx-frame-chip" hidden>' +
-                '<span class="pdfx-frame-chip-glyph" id="pdfx-frame-chip-glyph" aria-hidden="true">' + icon('crop') + '</span>' +
-                '<span class="pdfx-frame-chip-text" id="pdfx-frame-chip-text"></span>' +
-                '<button type="button" class="pdfx-frame-chip-clear" data-frame-clear aria-label="' +
-                  esc(tr('Limpiar el encuadre y usar todo el mapa', 'Clear the frame and use the whole map')) + '">' +
-                  icon('close') + '<span>' + esc(tr('Limpiar', 'Clear')) + '</span></button>' +
-              '</div>' +
-              '<button type="button" class="mana-btn mana-btn--ghost mana-btn--sm pdfx-btn pdfx-capture-open" data-frame-capture>' + icon('eye') + esc(tr('Capturar vista actual', 'Capture current view')) + '</button>' +
-              '<div class="pdfx-groups" id="pdfx-groups" hidden>' +
-                '<label class="pdfx-groups-label" for="pdfx-group-select">' + esc(tr('Ajustar a…', 'Fit to…')) + '</label>' +
-                '<select class="pdfx-group-select" id="pdfx-group-select">' +
-                  '<option value="">' + esc(tr('Elige un grupo', 'Choose a group')) + '</option>' +
-                '</select>' +
-              '</div>' +
             '</div>' +
-            '<div class="pdfx-quality">' +
-              '<span class="pdfx-label" id="pdfx-quality-label">' + esc(tr('Calidad', 'Quality')) + '</span>' +
-              '<div class="mana-seg pdfx-seg pdfx-quality-seg" role="group" aria-labelledby="pdfx-quality-label">' +
-                QUALITY_MODES.map(function (mode, i) {
-                  return '<button type="button" class="mana-seg-btn pdfx-seg-btn' + (i === 0 ? ' on' : '') +
-                    '" data-quality="' + mode.id + '" aria-pressed="' + (i === 0) + '">' +
-                    icon(mode.id) + esc(qualityName(mode)) + '</button>';
-                }).join('') +
+            '<div class="pdfx-content">' +
+              '<span class="pdfx-label">' + esc(tr('Contenido', 'Content')) + '</span>' +
+              '<div class="pdfx-options">' +
+                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
               '</div>' +
-              '<p class="pdfx-hint" id="pdfx-quality-hint" role="status" aria-live="polite" aria-atomic="true">' +
-                esc(qualityHint(qualityMode('vector'))) + '</p>' +
-            '</div>' +
-            '<div class="pdfx-options">' +
-              '<label class="mana-check pdfx-check"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
-              '<label class="mana-check pdfx-check"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
-              '<label class="mana-check pdfx-check"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
-              '<div class="pdfx-density">' +
-                '<span class="pdfx-density-label">' + esc(tr('Densidad', 'Density')) + '</span>' +
+              '<div class="pdfx-density" id="pdfx-density" hidden>' +
+                '<span class="pdfx-density-label">' + esc(tr('Densidad de etiquetas', 'Label density')) + '</span>' +
                 '<div class="mana-seg pdfx-seg pdfx-density-seg" role="group" aria-label="' + esc(tr('Densidad de etiquetas', 'Label density')) + '">' +
                   '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="none" aria-pressed="false">' + esc(tr('Ninguna', 'None')) + '</button>' +
                   '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-density="auto" aria-pressed="true">' + esc(tr('Automática', 'Auto')) + '</button>' +
@@ -3175,9 +3176,28 @@
                 '</div>' +
               '</div>' +
             '</div>' +
-            '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
-              esc(tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
-                'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.')) + '</p>' +
+            '<button type="button" class="pdfx-more" id="pdfx-more" aria-expanded="false" aria-controls="pdfx-advanced">' +
+              '<span>' + esc(tr('Más opciones', 'More options')) + '</span>' +
+              '<span class="pdfx-more-sum" id="pdfx-more-sum"></span>' +
+              '<span class="pdfx-more-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
+            '</button>' +
+            '<div class="pdfx-advanced" id="pdfx-advanced" hidden>' +
+              '<div class="pdfx-quality">' +
+                '<span class="pdfx-label" id="pdfx-quality-label">' + esc(tr('Calidad', 'Quality')) + '</span>' +
+                '<div class="mana-seg pdfx-seg pdfx-quality-seg" role="group" aria-labelledby="pdfx-quality-label">' +
+                  QUALITY_MODES.map(function (mode, i) {
+                    return '<button type="button" class="mana-seg-btn pdfx-seg-btn' + (i === 0 ? ' on' : '') +
+                      '" data-quality="' + mode.id + '" aria-pressed="' + (i === 0) + '">' +
+                      icon(mode.id) + esc(qualityName(mode)) + '</button>';
+                  }).join('') +
+                '</div>' +
+                '<p class="pdfx-hint" id="pdfx-quality-hint" role="status" aria-live="polite" aria-atomic="true">' +
+                  esc(qualityHint(qualityMode('vector'))) + '</p>' +
+              '</div>' +
+              '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
+                esc(tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
+                  'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.')) + '</p>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="pdfx-foot">' +
@@ -3207,9 +3227,9 @@
     var list = wrap.querySelector('.pdfx-templates');
     list.innerHTML = TEMPLATES.map(function (t, i) {
       var kind = (t.w > t.h) ? 'land' : 'port';
-      return '<button type="button" class="mana-choice-card pdfx-card' + (i === 0 ? ' on' : '') + '" data-id="' + t.id + '" role="radio" aria-checked="' + (i === 0) + '">' +
+      return '<button type="button" class="mana-choice-card pdfx-card' + (i === 0 ? ' on' : '') + '" data-id="' + t.id + '" role="radio" aria-checked="' + (i === 0) + '" aria-label="' + esc(templateName(t)) + '" title="' + esc(templateName(t)) + '">' +
         '<span class="pdfx-thumb ' + kind + '"><span class="pdfx-thumb-title"></span><span class="pdfx-thumb-map"></span><span class="pdfx-thumb-legend"></span></span>' +
-        '<b>' + esc(templateName(t)) + '</b><small>' + esc(t.size) + '</small></button>';
+        '<b>' + esc(templateShortName(t)) + '</b></button>';
     }).join('');
 
     function close() {
@@ -3219,6 +3239,11 @@
       // Cerrar mientras se ajusta el mapa debe devolver el encuadre previo y
       // quitar las clases de la captura antes de ocultar el overlay.
       if (state.capturing) { restoreCaptureSnapshot(); exitCaptureView(false); }
+      closeAreaMenu(false);
+      closeAreaInfo();
+      var advanced = document.getElementById('pdfx-advanced');
+      if (advanced) advanced.hidden = true;
+      updateMoreUI();
       clearSessionTimers();
       hidePickerUI();
       releaseUrls();
@@ -3268,6 +3293,16 @@
         cancelCaptureView();
         return;
       }
+      if (areaMenuIsOpen()) {
+        e.preventDefault();
+        closeAreaMenu(true);
+        return;
+      }
+      if (areaInfoIsOpen()) {
+        e.preventDefault();
+        closeAreaInfo();
+        return;
+      }
       // Escape cierra primero el selector de región (y restaura el estado
       // anterior); solo con el selector cerrado cierra el modal.
       var picker = document.getElementById('pdfx-picker');
@@ -3302,7 +3337,7 @@
         // Con el selector abierto manda su propia presentación (botones y
         // pista de zona): solo se refresca el chip, que sigue reflejando la
         // zona ya aplicada.
-        if (pickerOpen()) updateFrameChip();
+        if (pickerOpen()) updateHeadSummary();
         else updateFrameUI();
         track('pdf_template', { template: state.template });
         renderPreview();
@@ -3323,6 +3358,7 @@
     });
     wrap.querySelector('#pdfx-opt-legend').addEventListener('change', function (e) {
       state.includeLegend = !!e.target.checked;
+      updateContentUI();
       state.cache = {};
       renderPreview();
       renderThumbs();
@@ -3331,6 +3367,7 @@
       state.includeLabels = !!e.target.checked;
       if (state.includeLabels && state.labelDensity === 'none') state.labelDensity = 'auto';
       updateDensityUI();
+      updateContentUI();
       state.cache = {};
       renderPreview();
       renderThumbs();
@@ -3343,6 +3380,7 @@
         var labelsBox = document.getElementById('pdfx-opt-labels');
         if (labelsBox) labelsBox.checked = state.includeLabels;
         updateDensityUI();
+        updateContentUI();
         state.cache = {};
         clearShareArtifact();
         renderPreview();
@@ -3353,24 +3391,26 @@
     });
     wrap.querySelector('#pdfx-opt-table').addEventListener('change', function (e) {
       state.includeTable = !!e.target.checked;
+      updateContentUI();
       state.cache = {};
       renderPreview();
       renderThumbs();
     });
-    wrap.querySelectorAll('[data-frame]').forEach(function (btn) {
-      btn.addEventListener('click', function () { chooseFrame(btn.getAttribute('data-frame')); });
-    });
-    var clearFrameBtn = wrap.querySelector('[data-frame-clear]');
-    if (clearFrameBtn) clearFrameBtn.addEventListener('click', clearFrame);
-    wrap.querySelector('[data-frame-capture]').addEventListener('click', enterCaptureView);
+    var areaTrigger = wrap.querySelector('#pdfx-area-trigger');
+    if (areaTrigger) areaTrigger.addEventListener('click', function (e) { e.preventDefault(); toggleAreaMenu(); });
+    var areaMenu = wrap.querySelector('#pdfx-area-menu');
+    if (areaMenu) {
+      areaMenu.addEventListener('click', onAreaMenuClick);
+      areaMenu.addEventListener('keydown', onAreaMenuKeyDown);
+    }
+    var areaInfoBtn = wrap.querySelector('#pdfx-area-info');
+    if (areaInfoBtn) areaInfoBtn.addEventListener('click', function (e) { e.preventDefault(); toggleAreaInfo(); });
+    var moreBtn = wrap.querySelector('#pdfx-more');
+    if (moreBtn) moreBtn.addEventListener('click', toggleAdvanced);
     var bar = wrap.querySelector('#pdfx-capture-bar');
     if (bar) {
       bar.querySelector('[data-capture-apply]').addEventListener('click', applyCaptureView);
       bar.querySelector('[data-capture-cancel]').addEventListener('click', cancelCaptureView);
-    }
-    var groupSelect = wrap.querySelector('#pdfx-group-select');
-    if (groupSelect) {
-      groupSelect.addEventListener('change', function () { chooseGroup(groupSelect.value); });
     }
     wrap.querySelectorAll('[data-quality]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -3423,6 +3463,19 @@
     wrap.querySelector('[data-picker-reset]').addEventListener('click', resetRegionPicker);
     window.addEventListener('resize', function () {
       if (state.picker) drawPickerSel();
+      closeAreaMenu(false);
+    });
+    var sideEl = wrap.querySelector('.pdfx-side');
+    if (sideEl) sideEl.addEventListener('scroll', function () { closeAreaMenu(false); });
+    document.addEventListener('click', function (e) {
+      if (!areaMenuIsOpen()) return;
+      if (e.target.closest('#pdfx-area-trigger') || e.target.closest('#pdfx-area-menu')) return;
+      closeAreaMenu(false);
+    });
+    document.addEventListener('click', function (e) {
+      if (!areaInfoIsOpen()) return;
+      if (e.target.closest('#pdfx-area-info') || e.target.closest('#pdfx-frame-rule')) return;
+      closeAreaInfo();
     });
     wrap.querySelector('#pdfx-download').addEventListener('click', onDownload);
     wrap.querySelector('#pdfx-share').addEventListener('click', onShare);
@@ -3516,53 +3569,189 @@
     state.region = fitted;
     return true;
   }
-  function frameChipText() {
-    if (state.frame === 'region') return tr('Zona seleccionada', 'Selected area');
+  function areaLabel() {
+    if (state.frame === 'group' && state.group) return tr('Capa: ' + state.group, 'Layer: ' + state.group);
+    if (state.frame === 'region') return validBounds(state.region)
+      ? tr('Zona seleccionada', 'Selected area')
+      : tr('Dibujar una zona…', 'Draw an area…');
     if (state.frame === 'view') return tr('Vista actual', 'Current view');
-    if (state.frame === 'group' && state.group) return tr('Grupo «' + state.group + '»', 'Group “' + state.group + '”');
-    return '';
+    return tr('Todo el mapa', 'Whole map');
   }
-  // Chip del encuadre activo: resume qué recorte se va a usar y ofrece el
-  // atajo para volver a «Todo el mapa». No es una región viva (el hint ya lo
-  // es) para no duplicar anuncios en lector de pantalla.
-  function updateFrameChip() {
-    var chip = document.getElementById('pdfx-frame-chip');
-    var text = document.getElementById('pdfx-frame-chip-text');
-    if (!chip || !text) return;
-    var label = frameChipText();
-    var active = !!label;
-    chip.hidden = !active;
-    text.textContent = label;
-    if (!active) return;
-    var glyph = document.getElementById('pdfx-frame-chip-glyph');
-    if (glyph) glyph.innerHTML = icon(state.frame === 'view' ? 'eye' : (state.frame === 'group' ? 'map' : 'crop'));
+  function areaGlyphName() {
+    if (state.frame === 'group') return 'layers';
+    if (state.frame === 'region') return 'crop';
+    if (state.frame === 'view') return 'eye';
+    return 'map';
+  }
+  function headSummaryText() {
+    var tpl = templateById(state.template) || TEMPLATES[0];
+    var size = String((tpl && tpl.size) || '').replace(/\s*·\s*/g, ' ');
+    return templateName(tpl) + (size ? ' · ' + size : '') + ' · ' + areaLabel();
+  }
+  function updateHeadSummary() {
+    var sub = document.getElementById('pdfx-sub');
+    if (sub) sub.textContent = headSummaryText();
+    var sizeEl = document.getElementById('pdfx-template-size');
+    if (sizeEl) {
+      var tpl = templateById(state.template) || TEMPLATES[0];
+      sizeEl.textContent = tpl ? tpl.size : '';
+    }
+  }
+  function areaMenuIsOpen() {
+    var menu = document.getElementById('pdfx-area-menu');
+    return !!(menu && !menu.hidden);
+  }
+  function areaInfoIsOpen() {
+    var rule = document.getElementById('pdfx-frame-rule');
+    return !!(rule && !rule.hidden);
+  }
+  function focusAreaTrigger() {
+    var trigger = document.getElementById('pdfx-area-trigger');
+    if (!trigger || !trigger.isConnected) return;
+    try { trigger.focus({ preventScroll: true }); } catch (e) { trigger.focus(); }
+  }
+  function closeAreaInfo() {
+    var rule = document.getElementById('pdfx-frame-rule');
+    var info = document.getElementById('pdfx-area-info');
+    if (rule) rule.hidden = true;
+    if (info) info.setAttribute('aria-expanded', 'false');
+  }
+  function closeAreaMenu(focusTrigger) {
+    var menu = document.getElementById('pdfx-area-menu');
+    var trigger = document.getElementById('pdfx-area-trigger');
+    if (menu) menu.hidden = true;
+    if (trigger) {
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.classList.remove('is-open');
+    }
+    if (focusTrigger) focusAreaTrigger();
+  }
+  function openAreaMenu() {
+    var menu = document.getElementById('pdfx-area-menu');
+    var trigger = document.getElementById('pdfx-area-trigger');
+    if (!menu || !trigger || state.busy) return;
+    closeAreaInfo();
+    var r = trigger.getBoundingClientRect();
+    var width = Math.max(180, r.width);
+    menu.style.width = width + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + 'px';
+    menu.style.top = (r.bottom + 6) + 'px';
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.classList.add('is-open');
+    var h = menu.offsetHeight;
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = r.top - h - 6;
+    top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+    menu.style.top = top + 'px';
+    var target = menu.querySelector('.pdfx-area-item.on') || menu.querySelector('.pdfx-area-item');
+    if (target) {
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+    }
+  }
+  function toggleAreaMenu() {
+    if (areaMenuIsOpen()) closeAreaMenu(true);
+    else openAreaMenu();
+  }
+  function toggleAreaInfo() {
+    if (areaInfoIsOpen()) { closeAreaInfo(); return; }
+    closeAreaMenu(false);
+    var rule = document.getElementById('pdfx-frame-rule');
+    var info = document.getElementById('pdfx-area-info');
+    if (rule) rule.hidden = false;
+    if (info) info.setAttribute('aria-expanded', 'true');
+  }
+  function onAreaMenuKeyDown(e) {
+    var menu = document.getElementById('pdfx-area-menu');
+    if (!menu) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAreaMenu(true);
+      return;
+    }
+    if (e.key === 'Tab') { closeAreaMenu(false); return; }
+    var keys = { ArrowDown: 1, ArrowUp: -1 };
+    if (e.key !== 'Home' && e.key !== 'End' && !(e.key in keys)) return;
+    var items = Array.prototype.slice.call(menu.querySelectorAll('.pdfx-area-item')).filter(function (b) {
+      return !b.disabled && b.offsetParent !== null;
+    });
+    if (!items.length) return;
+    e.preventDefault();
+    var idx = items.indexOf(document.activeElement);
+    var next;
+    if (e.key === 'Home') next = items[0];
+    else if (e.key === 'End') next = items[items.length - 1];
+    else next = items[(idx + keys[e.key] + items.length) % items.length];
+    if (next) next.focus();
+  }
+  function onAreaMenuClick(e) {
+    var item = e.target.closest('[data-area], [data-area-group]');
+    if (!item || !item.closest('#pdfx-area-menu')) return;
+    var group = item.getAttribute('data-area-group');
+    var area = item.getAttribute('data-area');
+    closeAreaMenu(false);
+    if (group) { chooseGroup(group); focusAreaTrigger(); return; }
+    if (area === 'fit') { clearFrame(); focusAreaTrigger(); return; }
+    if (area === 'view') { chooseViewFromMenu(); focusAreaTrigger(); return; }
+    if (area === 'capture') { enterCaptureView(); return; }
+    if (area === 'region') { chooseFrame('region'); }
+  }
+  function updateAreaUI() {
+    var trigger = document.getElementById('pdfx-area-trigger');
+    if (!trigger) return;
+    var glyph = document.getElementById('pdfx-area-glyph');
+    if (glyph) glyph.innerHTML = icon(areaGlyphName());
+    var value = document.getElementById('pdfx-area-value');
+    if (value) value.textContent = areaLabel();
+    var menu = document.getElementById('pdfx-area-menu');
+    if (menu) {
+      menu.querySelectorAll('[data-area]').forEach(function (b) {
+        if (b.getAttribute('role') !== 'menuitemradio') return;
+        var on = b.getAttribute('data-area') === state.frame;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var regionText = document.getElementById('pdfx-area-region-text');
+      if (regionText) regionText.textContent = state.frame === 'region'
+        ? tr('Zona seleccionada', 'Selected area')
+        : tr('Dibujar una zona…', 'Draw an area…');
+    }
+    updateHeadSummary();
   }
   function updateFrameUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap) return;
-    wrap.querySelectorAll('[data-frame]').forEach(function (b) {
-      var on = b.getAttribute('data-frame') === state.frame;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    // El desplegable «Ajustar a…» refleja el grupo activo; si el encuadre no es
-    // por grupo vuelve a su opción vacía.
-    var groupSel = document.getElementById('pdfx-group-select');
-    if (groupSel) groupSel.value = (state.frame === 'group' && state.group) ? state.group : '';
     // En el visor público no siempre hay mapa interactivo (vista previa
     // estática si MapLibre no carga): sin rectángulo visible no se ofrece
     // «Vista actual» en lugar de fallar al pulsarla.
     if (state.publicCtx) {
-      var viewBtn = wrap.querySelector('[data-frame="view"]');
+      var viewItem = document.getElementById('pdfx-area-view');
+      var captureItem = document.getElementById('pdfx-area-capture');
       var hasView = !!currentMapViewBounds();
-      if (viewBtn) { viewBtn.hidden = !hasView; viewBtn.disabled = !hasView; }
+      if (viewItem) { viewItem.hidden = !hasView; viewItem.disabled = !hasView; }
+      if (captureItem) { captureItem.hidden = !hasView; captureItem.disabled = !hasView; }
       if (!hasView && state.frame === 'view') { state.frame = 'fit'; state.mapViewBounds = null; }
     }
-    updateFrameChip();
-    // El criterio de datos solo se explica cuando hay un encuadre activo: con
-    // «Todo el mapa» no hay borde que cruzar.
-    var rule = document.getElementById('pdfx-frame-rule');
-    if (rule) rule.hidden = !frameBounds();
+    renderGroupOptions();
+    updateAreaUI();
+    updateContentUI();
+    updateDensityUI();
+    var hint = document.getElementById('pdfx-frame-hint');
+    if (hint) {
+      if (state.frame === 'view') hint.textContent = state.publicCtx
+        ? tr('Se usará la zona visible del mapa.', 'The visible area of the map will be used.')
+        : tr('Se usará la zona visible en el editor.', 'The visible editor area will be used.');
+      else if (state.frame === 'region') {
+        hint.textContent = validBounds(state.region)
+          ? tr('Se usará la zona seleccionada.', 'The selected area will be used.')
+          : tr('Selecciona una zona en el mapa.', 'Select an area on the map.');
+      } else if (state.frame === 'group' && state.group) {
+        hint.textContent = tr('Se usará solo la capa «' + state.group + '».', 'Only the layer “' + state.group + '” will be used.');
+      } else hint.textContent = state.publicCtx
+        ? tr('Se usará todo el mapa publicado.', 'The whole published map will be used.')
+        : tr('Se usará todo el mapa.', 'The whole map will be used.');
+    }
     if (debug.last) {
       debugPatch({
         frame: state.frame,
@@ -3577,28 +3766,11 @@
         } : null
       });
     }
-    // Sin mapa interactivo detrás no hay nada que capturar: se oculta el atajo
-    // en vez de ofrecer un botón que fallaría. En el editor siempre está.
-    var captureBtn = wrap.querySelector('[data-frame-capture]');
-    if (captureBtn) {
-      var canCapture = !state.publicCtx || !!currentMapViewBounds();
-      captureBtn.hidden = !canCapture;
-      captureBtn.disabled = !canCapture;
-    }
-    var hint = document.getElementById('pdfx-frame-hint');
-    if (!hint) return;
-    if (state.frame === 'view') hint.textContent = state.publicCtx
-      ? tr('Se usará la zona visible del mapa.', 'The visible area of the map will be used.')
-      : tr('Se usará la zona visible en el editor.', 'The visible editor area will be used.');
-    else if (state.frame === 'region') {
-      hint.textContent = validBounds(state.region)
-        ? tr('Se usará la zona seleccionada.', 'The selected area will be used.')
-        : tr('Selecciona una zona en el mapa.', 'Select an area on the map.');
-    } else if (state.frame === 'group' && state.group) {
-      hint.textContent = tr('Se usará solo el grupo «' + state.group + '».', 'Only the group “' + state.group + '” will be used.');
-    } else hint.textContent = state.publicCtx
-      ? tr('Se usará todo el mapa publicado.', 'The whole published map will be used.')
-      : tr('Se usará todo el mapa.', 'The whole map will be used.');
+  }
+  function qualityShortName(mode) {
+    if (mode.id === 'high') return '300 DPI';
+    if (mode.id === 'draft') return tr('Borrador', 'Draft');
+    return tr('Vectorial', 'Vector');
   }
   function updateQualityUI() {
     var wrap = document.getElementById('pdfx-modal');
@@ -3611,8 +3783,32 @@
     });
     var hint = document.getElementById('pdfx-quality-hint');
     if (hint) hint.textContent = qualityHint(mode);
+    var sum = document.getElementById('pdfx-more-sum');
+    if (sum) sum.textContent = qualityShortName(mode) + ' · 100 %';
   }
-  // ── Encuadre por capa/grupo ──
+  function updateMoreUI() {
+    var more = document.getElementById('pdfx-more');
+    var adv = document.getElementById('pdfx-advanced');
+    if (!more || !adv) return;
+    more.setAttribute('aria-expanded', adv.hidden ? 'false' : 'true');
+  }
+  function toggleAdvanced() {
+    var adv = document.getElementById('pdfx-advanced');
+    if (!adv) return;
+    adv.hidden = !adv.hidden;
+    updateMoreUI();
+  }
+  function updateContentUI() {
+    var wrap = document.getElementById('pdfx-modal');
+    if (!wrap) return;
+    [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable]].forEach(function (pair) {
+      var input = wrap.querySelector(pair[0]);
+      if (!input) return;
+      var label = input.closest('.pdfx-check');
+      if (label) label.classList.toggle('on', !!pair[1]);
+    });
+  }
+  // ── Encuadre por capa ──
   // El desplegable «Ajustar a…» lista cada `_manaGroupName` visible (sanitizeGeo
   // ya descartó las capas ocultas) y encuadra el mapa sobre sus bounds, sin
   // dibujar la zona a mano.
@@ -3640,28 +3836,38 @@
     return fitBounds(bounds({ type: 'FeatureCollection', features: subset }));
   }
   function renderGroupOptions() {
-    var box = document.getElementById('pdfx-groups');
-    var sel = document.getElementById('pdfx-group-select');
-    if (!box || !sel) return;
+    var box = document.getElementById('pdfx-area-layers');
+    var head = document.getElementById('pdfx-area-layers-head');
+    var sep = document.getElementById('pdfx-area-layers-sep');
+    if (!box) return;
     var names = visibleGroupNames();
     if (!names.length) {
-      box.hidden = true;
-      sel.innerHTML = '';
-      state.group = null;
-      state.groupBounds = null;
+      box.innerHTML = '';
+      if (head) head.hidden = true;
+      if (sep) sep.hidden = true;
+      if (state.frame === 'group') {
+        state.frame = 'fit';
+        state.group = null;
+        state.groupBounds = null;
+      }
       return;
     }
-    var placeholder = tr('Elige un grupo', 'Choose a group');
-    sel.innerHTML = '<option value="">' + esc(placeholder) + '</option>' + names.map(function (n) {
-      return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
-    }).join('');
-    if (state.frame === 'group' && state.group && names.indexOf(state.group) !== -1) {
-      sel.value = state.group;
-      if (!validBounds(state.groupBounds)) state.groupBounds = groupBounds(state.group);
-    } else {
-      sel.value = '';
+    if (head) head.hidden = false;
+    if (sep) sep.hidden = false;
+    if (state.frame === 'group' && (!state.group || names.indexOf(state.group) === -1)) {
+      state.frame = 'fit';
+      state.group = null;
+      state.groupBounds = null;
     }
-    box.hidden = false;
+    box.innerHTML = names.map(function (n) {
+      var on = state.frame === 'group' && state.group === n;
+      return '<button type="button" class="pdfx-area-item' + (on ? ' on' : '') + '" role="menuitemradio" aria-checked="' +
+        (on ? 'true' : 'false') + '" data-area-group="' + esc(n) + '">' +
+        icon('layers') + '<span class="pdfx-area-item-text">' + esc(n) + '</span></button>';
+    }).join('');
+    if (state.frame === 'group' && state.group && !validBounds(state.groupBounds)) {
+      state.groupBounds = groupBounds(state.group);
+    }
   }
   function chooseGroup(name) {
     if (state.busy) return;
@@ -3672,8 +3878,8 @@
       state.frame = 'fit';
       state.group = null;
       state.groupBounds = null;
-      setStatus(tr('Ese grupo no tiene elementos que encuadrar; se usará todo el mapa.',
-        'That group has no items to frame; the whole map will be used.'), 'warning');
+      setStatus(tr('Esa capa no tiene elementos que encuadrar; se usará todo el mapa.',
+        'That layer has no items to frame; the whole map will be used.'), 'warning');
     } else {
       state.frame = b ? 'group' : 'fit';
       state.group = b ? name : null;
@@ -3693,6 +3899,8 @@
   function updateDensityUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap) return;
+    var box = document.getElementById('pdfx-density');
+    if (box) box.hidden = !state.includeLabels;
     wrap.querySelectorAll('[data-density]').forEach(function (b) {
       // Con las etiquetas desactivadas ningún modo aparece elegido: el
       // segmentado no debe contradecir a la casilla. Pulsar un modo vuelve a
@@ -3702,12 +3910,19 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  // «Vista actual» desde el menú: usa el rectángulo visible sin cerrar el
+  // estudio. «Ajustar la vista…» es el antiguo botón de captura y permite
+  // mover/ampliar el mapa antes de fijarlo.
+  function chooseViewFromMenu() {
+    if (state.busy) return;
+    chooseFrame('view');
+  }
   function chooseFrame(frame) {
     if (state.busy) return;
     if (frame === 'region') { openRegionPicker(); return; }
     // Elegir otro encuadre estando en el selector equivale a descartarlo.
     dismissRegionPicker();
-    // Un encuadre por grupo deja de aplicar al elegir Todo o Vista actual.
+    // Un encuadre por capa deja de aplicar al elegir Todo o Vista actual.
     state.group = null;
     state.groupBounds = null;
     var viewError = false;
@@ -3732,7 +3947,7 @@
     renderPreview();
     renderThumbs();
   }
-  // Limpia el encuadre activo (zona, vista o grupo) y vuelve a «Todo el mapa».
+  // Limpia el encuadre activo (zona, vista o capa) y vuelve a «Todo el mapa».
   // Es el atajo del chip: la zona deja de estar aplicada y el selector de
   // región se cierra sin restaurar nada.
   function clearFrame() {
@@ -3781,6 +3996,8 @@
     if (state.busy || state.capturing) return;
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap || wrap.hidden) return;
+    closeAreaMenu(false);
+    closeAreaInfo();
     if (pickerOpen()) cancelRegionPicker();
     state.capturing = {
       frame: state.frame,
@@ -3819,7 +4036,7 @@
     var bar = captureBar();
     if (bar) bar.hidden = true;
     if (focusBack) {
-      var open = document.querySelector('[data-frame-capture]');
+      var open = document.getElementById('pdfx-area-trigger');
       if (open && typeof open.focus === 'function') open.focus();
     }
   }
@@ -4519,6 +4736,8 @@
     if (tb) tb.checked = !!state.includeTable;
     updateQualityUI();
     updateDensityUI();
+    updateContentUI();
+    updateMoreUI();
   }
   // Deja el selector cerrado y sin selección: se usa tanto al cancelar como al
   // cerrar el modal para no arrastrar rectángulo, nota ni captura de puntero.
@@ -4602,13 +4821,6 @@
     picker.hidden = false;
     if (fresh) { initPickerSession(); paintPicker(); }
     updateFrameUI();
-    document.querySelectorAll('[data-frame]').forEach(function (b) {
-      var on = b.getAttribute('data-frame') === 'region';
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    var groupSel = document.getElementById('pdfx-group-select');
-    if (groupSel) groupSel.value = '';
     var hint = document.getElementById('pdfx-frame-hint');
     if (hint) hint.textContent = validBounds(state.region)
       ? tr('Se usará la zona seleccionada.', 'The selected area will be used.')
@@ -5278,10 +5490,9 @@
     state.includeTable = true;
     state.labelDensity = 'auto';
     var wrap = ensureModal();
-    var sub = document.getElementById('pdfx-sub');
-    if (sub) sub.textContent = state.publicCtx
-      ? tr('Elige plantilla y encuadre. Se genera desde el mapa publicado.', 'Choose a template and frame. It uses the published map.')
-      : tr('Elige plantilla y encuadre. Se genera desde el mapa actual.', 'Choose a template and frame. It uses the current map.');
+    var advanced = document.getElementById('pdfx-advanced');
+    if (advanced) advanced.hidden = true;
+    updateMoreUI();
     var shareBtn = wrap.querySelector('#pdfx-share');
     if (shareBtn) {
       shareBtn.hidden = !canSharePdfFile();
@@ -5292,7 +5503,6 @@
     if (dlBtn) { dlBtn.disabled = false; dlBtn.classList.remove('is-busy'); }
     // Re-sincroniza tarjetas y casillas con el estado recién reiniciado.
     syncControls(wrap);
-    renderGroupOptions();
     updateFrameUI();
     showDataStatus();
     track('pdf_open', {

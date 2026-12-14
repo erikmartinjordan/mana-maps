@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión del antimeridiano y de los mapas oceánicos/polares en el estudio
 // PDF: un mapa de puntos del Pacífico no debe encuadrarse como el mundo entero,
@@ -178,8 +179,8 @@ test('a frame crossing ±180 includes the features on the far side', async ({ pa
 test('the current view keeps a wrapped Leaflet rectangle (west > east)', async ({ page }) => {
   // El editor puede devolver la vista como 170 → −170 al dar la vuelta.
   await boot(page, PACIFIC_WIDE, { west: 170, south: 0, east: -170, north: 20 });
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
 
   await expect.poll(() => frameBounds(page), { timeout: 15_000 }).not.toBeNull();
   const b = await frameBounds(page);
@@ -195,7 +196,7 @@ test('the current view keeps a wrapped Leaflet rectangle (west > east)', async (
 
 test('the region picker does not build a world-wide rectangle near ±180', async ({ page }) => {
   await boot(page, PACIFIC);
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
 
   const mapBox = await page.locator('#pdfx-picker-map').boundingBox();
@@ -243,8 +244,8 @@ test('the published viewer normalizes a wrapped view rectangle', async ({ page }
   }));
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
 
   await expect.poll(() => frameBounds(page), { timeout: 15_000 }).not.toBeNull();
   const b = await frameBounds(page);

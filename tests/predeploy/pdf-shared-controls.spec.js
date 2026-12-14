@@ -16,9 +16,9 @@ test('the PDF studio markup uses the shared control classes', async () => {
   expect(js).toContain('class="mana-btn mana-btn--ghost pdfx-btn" data-close');
   expect(js).toContain('class="mana-btn mana-btn--primary pdfx-btn" id="pdfx-download"');
   expect(js).toContain('class="mana-btn mana-btn--ghost mana-btn--sm pdfx-btn" data-picker-cancel');
-  expect(js).toContain('class="mana-seg pdfx-seg"');
+  expect(js).toContain('class="mana-seg pdfx-seg');
   expect(js).toContain('class="mana-seg-btn pdfx-seg-btn');
-  expect(js).toContain('class="mana-check pdfx-check"');
+  expect(js).toContain('class="mana-check pdfx-check');
   expect(js).toContain('class="mana-choice-card pdfx-card');
   expect(js).toContain('class="mana-modal-head pdfx-head"');
   expect(js).toContain('class="mana-icon-btn pdfx-close"');

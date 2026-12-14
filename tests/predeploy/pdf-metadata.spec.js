@@ -129,6 +129,7 @@ test('the poster template uses the exact 50x70 cm page size', async ({ page }) =
 
 test('the studio explains how to print at 100 % without bleed or crop marks', async ({ page }) => {
   await bootStudio(page);
+  await page.locator('#pdfx-more').click();
   const hint = page.locator('#pdfx-print-hint');
   await expect(hint).toBeVisible();
   await expect(hint).toContainText('imprime al 100 %');

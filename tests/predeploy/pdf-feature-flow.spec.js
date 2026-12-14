@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 const fs = require('fs');
 
 // Regresión del recorrido completo del estudio PDF (BACKLOG «Tests Playwright
@@ -270,20 +271,20 @@ test('the whole journey: template, toggles, region, current view and a real PDF'
   await expectPainted(page);
 
   // 6. Aplicar una Región: se elige el rectángulo y el encuadre se recorta.
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker')).toBeVisible();
   await expectPainted(page); // la miniatura sigue visible durante el encuadre
   await drawRegion(page);
   await expect(page.locator('[data-picker-apply]')).toBeEnabled();
   await page.locator('[data-picker-apply]').click();
   await expect(page.locator('#pdfx-picker')).toBeHidden();
-  await expect(page.locator('[data-frame="region"]')).toHaveClass(/on/);
+  await expect(page.locator('[data-area="region"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará la zona seleccionada.');
   await expectPainted(page);
 
   // 7. Usar la Vista actual: vuelve a los bounds del editor.
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
   await expect(page.locator('#pdfx-frame-hint')).toHaveText('Se usará la zona visible en el editor.');
   await expectPainted(page);
 

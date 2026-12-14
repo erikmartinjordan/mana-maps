@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de la fidelidad de las etiquetas y del estilo por feature:
 // - `_manaLabelStyle.enabled:false` no se pinta y `field` decide el texto.
@@ -129,8 +130,8 @@ test('the feature border, weight and fill opacity are respected', async ({ page 
 test('labels only describe features inside the active frame', async ({ page }) => {
   // El editor mira solo el cuadrante oeste: la etiqueta del este no aparece.
   await boot(page, { mapBounds: [-60, 0, 0, 70] });
-  await page.locator('[data-frame="view"]').click();
-  await expect(page.locator('[data-frame="view"]')).toHaveClass(/on/);
+  await chooseArea(page, 'view');
+  await expect(page.locator('[data-area="view"]')).toHaveClass(/on/);
   await expect.poll(() => previewSvg(page)).toContain('Grande');
   expect(await previewSvg(page)).not.toContain('1.234 hab.');
 });
@@ -184,15 +185,18 @@ test('labels paint fill over a halo copy and the sheet carries no letter-spacing
   expect(await previewSvg(page)).not.toContain('letter-spacing');
 });
 
-test('density shows nothing selected while labels are off', async ({ page }) => {
+test('density hides while labels are off', async ({ page }) => {
   await boot(page);
   await expect(page.locator('[data-density="auto"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pdfx-density')).toBeVisible();
   await page.locator('#pdfx-opt-labels').uncheck();
-  // Sin etiquetas, «Automática» no puede parecer elegida: contradiría a la casilla.
+  // Sin etiquetas no hay densidad que elegir: el control desaparece.
+  await expect(page.locator('#pdfx-density')).toBeHidden();
   for (const d of ['none', 'auto', 'all']) {
     await expect(page.locator(`[data-density="${d}"]`)).toHaveAttribute('aria-pressed', 'false');
   }
-  // Elegir un modo desde el segmentado vuelve a activar las etiquetas.
+  // Al volver a activar las etiquetas, el modo elegido sigue disponible.
+  await page.locator('#pdfx-opt-labels').check();
   await page.locator('[data-density="all"]').click();
   await expect(page.locator('#pdfx-opt-labels')).toBeChecked();
   await expect(page.locator('[data-density="all"]')).toHaveAttribute('aria-pressed', 'true');
@@ -227,7 +231,7 @@ test('focus is trapped in the studio and returns to the opener on close', async 
 
 test('the region picker works fully from the keyboard', async ({ page }) => {
   await boot(page);
-  await page.locator('[data-frame="region"]').click();
+  await chooseArea(page, 'region');
   await expect(page.locator('#pdfx-picker-map')).toBeFocused();
   // Sin selección, «Limpiar zona» está deshabilitada: no finge una acción.
   await expect(page.locator('[data-picker-reset]')).toBeDisabled();
@@ -238,7 +242,7 @@ test('the region picker works fully from the keyboard', async ({ page }) => {
   await expect(page.locator('#pdfx-picker-note')).toContainText('Zona seleccionada');
   await page.keyboard.press('Enter');
   await expect(page.locator('#pdfx-frame-hint')).toContainText('zona seleccionada');
-  await expect(page.locator('[data-frame="region"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-area="region"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 // Rejilla densa: filas a 2.2° con letra grande. A tamaño normal las cajas

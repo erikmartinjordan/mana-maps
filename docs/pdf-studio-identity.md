@@ -152,19 +152,18 @@ Reglas tipográficas:
 
 ## 4. Logo
 
-Hay dos representaciones y ninguna se redibuja a mano:
+La marca se imprime en la hoja; el chrome no la repite. El diálogo se identifica
+con el título «Descargar PDF» y el resumen de plantilla, tamaño y área. La hoja
+usa una sola representación, sin redibujar la geometría a mano:
 
-1. **Chrome**: SVG inline con la geometría de `/assets/brand/mana-logo.svg`
-   (la misma fuente canónica que la cabecera) a 30 px de alto (24 px en móvil).
-   El icono conserva **siempre sus colores originales** —blob `#30363B`, «M̃»
-   blanca— también en oscuro: ningún filtro lo recolorea (ni silueta ni
-   invertido). Solo el wordmark va en `currentColor` y sigue `--pdfx-ink`,
-   como `.logo-wordmark` de la cabecera del editor en oscuro. Va junto al
-   `h2`, alineado a la cabecera, con `margin-top:-2px`.
-2. **Hoja**: primitiva `brand(x,y,height)` compuesta por el icono (path `ICON`,
-   relleno `#30363B` con trazo `rgba(1,1,1,.5)`), las letras oficiales (`MG1` y
-   `MG2` en blanco) y el wordmark «Maña» + «Maps» en voladizo. Alturas: 38 px
-   (30 px en minimal) y siempre sobre papel claro.
+1. **Hoja**: primitiva `brand(x,y,height)` compuesta por el icono (path `ICON`,
+   la misma geometría de `/assets/brand/mana-logo.svg`, relleno `#30363B` con
+   trazo `rgba(1,1,1,.5)`), las letras oficiales (`MG1` y `MG2` en blanco) y el
+   wordmark «Maña» + «Maps» en voladizo. Alturas: 38 px (30 px en minimal) y
+   siempre sobre papel claro.
+2. **Chrome**: sin logo. El icono de la cabecera y el resto del chrome son SVG
+   de 24×24 con trazo `currentColor`; no se usa la marca como adorno ni se
+   recolorea con filtros.
 
 Posiciones: dossier y ficha arriba a la izquierda en `(44,44)`; atlas en
 `(60,48)`; cartel en `(54,34)`; minimal arriba a la derecha en
@@ -299,10 +298,11 @@ como el dibujo y el rotulado. No se recorta la geometría ni se prorratean
 valores: los campos del GeoJSON describen el elemento completo (población,
 PIB, superficie…) y repartirlos por la porción visible inventaría cifras.
 
-- Con un encuadre activo (Zona, Vista actual o Ajustar a…), el estudio muestra
-  `#pdfx-frame-rule`: «Los elementos que tocan el encuadre cuentan enteros en
-  leyenda, tabla y KPIs. Las etiquetas siguen el mismo criterio y solo se
-  ocultan si no caben en el marco.» Con «Todo el mapa» se oculta.
+- La explicación vive en el icono de información del rótulo `ÁREA`; se abre
+  bajo demanda y no ocupa espacio fijo. Su texto (`#pdfx-frame-rule`) es:
+  «Los elementos que tocan el encuadre cuentan enteros en leyenda, tabla y
+  KPIs. Las etiquetas siguen el mismo criterio y solo se ocultan si no caben en
+  el marco.»
 - Si alguna feature sobresale, la hoja añade una nota de método en el pie
   («Totales: los elementos que tocan el encuadre cuentan enteros.») y el
   subtítulo mantiene el recuento de elementos del encuadre.
@@ -358,16 +358,18 @@ Un solo nombre por concepto, compartido con el editor y la galería:
 
 | Término | Qué nombra | Dónde aparece |
 | --- | --- | --- |
-| **Plantilla** | Composición y tamaño de la hoja (Dossier, Atlas, Ficha ejecutiva, Cartel, Minimal). | Rótulo `PLANTILLAS` y tarjetas. |
-| **Encuadre** | Control que decide la extensión del mapa: todo, la vista actual, una zona dibujada o una capa/grupo. | Rótulo `ENCUADRE`. |
-| **Todo el mapa** | Encuadre completo de las features visibles. | Botón del segmentado y pistas. |
-| **Vista actual** | Rectángulo visible del editor o del visor público. | Botón del segmentado y pistas. |
-| **Zona** | Rectángulo que el usuario dibuja en el selector. Nunca se llama «región» ni «recorte». | Botón, selector, pista y pie. |
-| **Ajustar a…** | Desplegable que encuadra el mapa sobre los bounds de una capa/grupo (`_manaGroupName`) visible. | Bajo el segmentado de Encuadre. |
+| **Plantilla** | Composición y tamaño de la hoja (Dossier, Atlas, Ficha ejecutiva, Cartel, Minimal). | Rótulo `PLANTILLAS`, tira de tarjetas y línea de tamaño. |
+| **Área** | Único menú que decide la extensión del mapa: todo, la vista actual, una capa o una zona dibujada. | Rótulo `ÁREA`, botón de resumen y menú. |
+| **Todo el mapa** | Extensión completa de las features visibles. | Primera opción del menú de área. |
+| **Vista actual** | Rectángulo visible del editor o del visor público. | Opción del menú; «Ajustar la vista…» permite mover y ampliar antes de capturar. |
+| **Capa** | Conjunto de features que comparten `_manaGroupName`, igual que en el panel de Capas del editor. Nunca se llama «grupo» en la interfaz. | Sección `CAPAS` del menú de área. |
+| **Zona** | Rectángulo que el usuario dibuja en el selector. Nunca se llama «región» ni «recorte». | Opción «Dibujar una zona…», selector, pista y pie. |
+| **Ajustar la vista…** | Entra en el modo de captura para mover/ampliar el mapa y fijar después la vista. | Opción del menú de área, solo con mapa interactivo. |
 | **Limpiar zona** | Acción que descarta el rectángulo dibujado sin salir del selector. | Enlace del pie del selector. |
 
-El inglés usa *template*, *frame*, *whole map*, *current view*, *area*, *fit to*
-y *clear area*. No se introduce un sinónimo nuevo para un término de la tabla.
+El inglés usa *template*, *area*, *whole map*, *current view*, *layer*, *draw an
+area*, *adjust the view* y *clear area*. No se introduce un sinónimo nuevo para
+un término de la tabla.
 
 ### 6.2 Iconos y microinteracciones
 
@@ -398,7 +400,8 @@ El tema se decide solo por `:root[data-theme="dark"]`. Reglas:
    previsualización nunca se invierte.
 2. El botón primario se invierte: tinta oscura sobre papel claro y tinta clara
    sobre grafito. No se usan dos botones primarios en el mismo diálogo.
-3. El logo oficial se invierte con filtro en oscuro; no hay un segundo archivo.
+3. El chrome no usa el logo de la marca: no hay filtros ni una segunda versión
+   que mantener. La hoja conserva siempre sus colores sobre papel claro.
 4. El velo del overlay se oscurece y el resplandor del diálogo baja a
    `rgba(255,255,255,.04)`; el papel de la miniatura se mantiene claro
    (`--pdfx-page:#fafafa`).

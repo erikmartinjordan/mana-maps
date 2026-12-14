@@ -28,6 +28,7 @@
   --pdfx-gold:#b8873c;
   --pdfx-gold-soft:#e8b86d;
   --pdfx-gold-bg:#f3e6cb;
+  --pdfx-gold-border:rgba(232,184,109,.5);
   --pdfx-capture-ring:rgba(232,184,109,.28);
   --pdfx-overlay:rgba(26,22,16,.52);
   --pdfx-dialog-glow:rgba(255,255,255,.72);
@@ -127,6 +128,7 @@
   --pdfx-gold:#e8b86d;
   --pdfx-gold-soft:#e8b86d;
   --pdfx-gold-bg:rgba(232,184,109,.14);
+  --pdfx-gold-border:rgba(232,184,109,.45);
   --pdfx-capture-ring:rgba(232,184,109,.34);
   --pdfx-overlay:rgba(0,0,0,.62);
   --pdfx-dialog-glow:rgba(255,255,255,.04);
@@ -207,9 +209,6 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-capture-note.is-warning{color:var(--pdfx-warning)}
 .pdfx-capture-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
 .pdfx-capture-actions .mana-btn{white-space:nowrap}
-.pdfx-capture-open{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}
-.pdfx-capture-open[hidden]{display:none}
-.pdfx-capture-open .pdfx-ico{width:13px;height:13px;opacity:.68}
 @media (max-width:640px){
   .pdfx-capture-bar{top:10px;padding:8px 10px;gap:7px;border-radius:var(--pdfx-radius-lg)}
   .pdfx-capture-note{font-size:11px;flex-basis:100%;order:-1;text-align:center}
@@ -218,7 +217,8 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 
 .pdfx-dialog{
   position:relative;
-  width:min(1120px,100%);max-height:calc(100dvh - 48px);display:flex;flex-direction:column;
+  width:min(1120px,100%);height:min(760px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);
+  display:flex;flex-direction:column;
   background:
     radial-gradient(120% 80% at 0% 0%,var(--pdfx-dialog-glow),transparent 55%),
     linear-gradient(180deg,var(--pdfx-paper),var(--pdfx-paper-2));
@@ -271,15 +271,18 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 /* ── Columna lateral ── */
 .pdfx-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding-right:2px;scrollbar-width:thin}
 .pdfx-templates-block{display:flex;flex-direction:column;gap:5px;min-height:0;flex:0 0 auto}
-.pdfx-templates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow:auto;padding:2px;flex:0 0 auto}
+.pdfx-templates{display:flex;gap:6px;padding:2px 0 1px;min-width:0;flex:0 0 auto}
 /* La tarjeta base (.mana-choice-card) viene de ui-controls.css; aquí solo
    viven la miniatura y la tipografía específicas de las plantillas. */
-.pdfx-card b{font-size:11.5px;font-weight:700;line-height:1.15;letter-spacing:-.01em;padding-right:12px}
-.pdfx-card small{font-size:10px;font-weight:500;color:var(--pdfx-faint);margin-top:-2px}
-.pdfx-thumb{position:relative;display:block;width:100%;border-radius:var(--pdfx-radius-xs);overflow:hidden;
+.pdfx-card{flex:1 1 0;min-width:0;padding:5px;gap:4px}
+.pdfx-card b{font-size:9.5px;font-weight:700;line-height:1.15;letter-spacing:-.01em;padding-right:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdfx-card small{display:none}
+.pdfx-template-size{font-size:10.5px;color:var(--pdfx-faint);font-family:'DM Mono',ui-monospace,monospace;
+  letter-spacing:.01em;line-height:1.2}
+.pdfx-thumb{position:relative;display:block;width:100%;height:74px;border-radius:var(--pdfx-radius-xs);overflow:hidden;
   background:var(--pdfx-page);border:1px solid var(--pdfx-line-soft);padding:4px}
-.pdfx-thumb.port{aspect-ratio:210/297}
-.pdfx-thumb.land{aspect-ratio:297/210}
+.pdfx-thumb.land{height:38px;margin:18px 0}
 .pdfx-thumb-title{display:block;width:66%;height:5px;border-radius:2px;background:var(--pdfx-thumb-title);margin-bottom:4px}
 .pdfx-thumb-map{display:block;height:58%;border-radius:2px;background-color:var(--pdfx-thumb-paper);
   background-image:
@@ -295,8 +298,8 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-thumb.has-img{background-color:var(--pdfx-page);background-size:100% 100%;background-position:center;background-repeat:no-repeat}
 .pdfx-thumb.has-img > *{display:none}
 
-/* ── Encuadre y calidad ── */
-.pdfx-frame,.pdfx-quality{display:flex;flex-direction:column;gap:5px}
+/* ── Área, contenido y calidad ── */
+.pdfx-frame,.pdfx-quality,.pdfx-content{display:flex;flex-direction:column;gap:5px}
 .pdfx-label,.pdfx-frame > .pdfx-label,.pdfx-quality > .pdfx-label{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--pdfx-faint)}
 /* .pdfx-seg / .pdfx-seg-btn / .pdfx-check heredan de .mana-seg, .mana-seg-btn
    y .mana-check (ui-controls.css). Aquí solo se añade el icono. */
@@ -313,53 +316,83 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 /* flex:0 0 auto: en ventanas bajas la columna desborda y estos textos no se
    comprimen (con min-height:0 el flex los aplastaba a altura 0). */
 .pdfx-hint{font-size:11px;line-height:1.4;color:var(--pdfx-faint);min-height:15px;flex:0 0 auto}
-/* Criterio de datos en el borde del encuadre: solo visible con Zona, Vista
-   actual o Ajustar a…, para explicar cómo se contabilizan las features que
-   sobresalen del marco. */
-.pdfx-frame-rule{font-size:10.5px;line-height:1.4;color:var(--pdfx-muted);margin:0;
+.pdfx-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* El encuadre es un único menú: Todo el mapa, Vista actual, una capa o una
+   zona dibujada. Sustituye al segmentado, al chip y al desplegable «Ajustar a…». */
+.pdfx-area-head{display:flex;align-items:center;gap:6px}
+.pdfx-info{width:16px;height:16px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;
+  background:none;color:var(--pdfx-faint);cursor:pointer}
+.pdfx-info .pdfx-ico{width:12px;height:12px;opacity:1}
+.pdfx-info:hover{color:var(--pdfx-muted)}
+.pdfx-info:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-area-trigger{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border-radius:8px;
+  border:1px solid var(--pdfx-control-line);background:var(--pdfx-control);color:var(--pdfx-ink);
+  font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
+.pdfx-area-trigger:hover{background:var(--pdfx-control-hover);border-color:var(--pdfx-line-strong)}
+.pdfx-area-trigger[aria-expanded="true"]{border-color:var(--pdfx-gold);background:var(--pdfx-gold-bg)}
+.pdfx-area-trigger:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-area-glyph,.pdfx-area-chev{display:inline-flex;flex:0 0 auto}
+.pdfx-area-glyph .pdfx-ico{width:14px;height:14px;color:var(--pdfx-faint);opacity:1}
+.pdfx-area-trigger[aria-expanded="true"] .pdfx-area-glyph .pdfx-ico{color:var(--pdfx-gold)}
+.pdfx-area-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-area-chev .pdfx-ico{width:12px;height:12px;color:var(--pdfx-faint);opacity:1;transition:transform .16s}
+.pdfx-area-trigger[aria-expanded="true"] .pdfx-area-chev .pdfx-ico{transform:rotate(180deg);color:var(--pdfx-gold)}
+.pdfx-area-menu{position:fixed;z-index:60;max-height:min(420px,60vh);overflow-y:auto;padding:5px;
+  background:var(--pdfx-card);border:1px solid var(--pdfx-line-strong);border-radius:10px;
+  box-shadow:0 26px 50px -18px var(--pdfx-shadow),0 1px 0 var(--pdfx-inset) inset;scrollbar-width:thin}
+.pdfx-area-menu[hidden]{display:none}
+.pdfx-area-item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border:0;border-radius:6px;
+  background:none;color:var(--pdfx-muted);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}
+.pdfx-area-item:hover{background:var(--pdfx-control-hover);color:var(--pdfx-ink)}
+.pdfx-area-item:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:-2px}
+.pdfx-area-item[hidden]{display:none}
+.pdfx-area-item > .pdfx-ico{width:13px;height:13px;flex:0 0 auto;color:var(--pdfx-faint);opacity:1}
+.pdfx-area-item.on{background:var(--pdfx-gold-bg);color:var(--pdfx-ink)}
+.pdfx-area-item.on > .pdfx-ico{color:var(--pdfx-gold)}
+.pdfx-area-item.on::after{content:"✓";margin-left:auto;color:var(--pdfx-gold);font-weight:800;line-height:1}
+.pdfx-area-item-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-area-sep{height:1px;background:var(--pdfx-line);margin:4px 3px}
+.pdfx-area-sep[hidden],.pdfx-area-heading[hidden]{display:none}
+.pdfx-area-heading{font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--pdfx-faint);padding:7px 9px 4px}
+.pdfx-frame-rule{font-size:10.5px;line-height:1.4;color:var(--pdfx-muted);margin:2px 0 0;
   padding-left:8px;border-left:2px solid var(--pdfx-gold);flex:0 0 auto}
 .pdfx-frame-rule[hidden]{display:none}
-/* Chip del encuadre activo: resume el recorte en uso (Zona / Vista actual /
-   Grupo) y ofrece volver a «Todo el mapa» sin pasar por el segmentado. */
-.pdfx-frame-chip{display:flex;align-items:center;gap:6px;min-height:26px;padding:3px 4px 3px 9px;
-  border:1px solid var(--pdfx-line);border-radius:var(--pdfx-pill);background:var(--pdfx-gold-bg);
-  color:var(--pdfx-ink);font-size:11px;font-weight:600;line-height:1.2;flex:0 0 auto;max-width:100%}
-.pdfx-frame-chip[hidden]{display:none}
-.pdfx-frame-chip-glyph{display:inline-flex;flex:0 0 auto}
-.pdfx-frame-chip-glyph .pdfx-ico{width:12px;height:12px;color:var(--pdfx-gold)}
-.pdfx-frame-chip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pdfx-frame-chip-clear{display:inline-flex;align-items:center;gap:3px;margin-left:auto;flex:0 0 auto;
-  border:0;background:none;font:inherit;font-size:10.5px;font-weight:700;color:var(--pdfx-muted);
-  cursor:pointer;padding:3px 6px;border-radius:var(--pdfx-pill)}
-.pdfx-frame-chip-clear:hover{background:var(--pdfx-control-hover);color:var(--pdfx-ink)}
-.pdfx-frame-chip-clear .pdfx-ico{width:11px;height:11px;color:currentColor}
-.pdfx-frame-chip-clear:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:1px}
-/* Encuadre por capa/grupo: desplegable «Ajustar a…». Solo aparece cuando el
-   mapa tiene capas agrupadas (`_manaGroupName`). */
-.pdfx-groups{display:flex;flex-direction:column;gap:5px}
-.pdfx-groups[hidden]{display:none}
-.pdfx-groups-label{font-size:10.5px;font-weight:600;color:var(--pdfx-muted)}
-.pdfx-group-select{width:100%;appearance:none;-webkit-appearance:none;font:inherit;font-size:11.5px;
-  line-height:1.2;color:var(--pdfx-ink);background:var(--pdfx-control);border:1px solid var(--pdfx-control-line);
-  border-radius:calc(var(--pdfx-radius) - 2px);padding:7px 26px 7px 9px;cursor:pointer;
-  background-image:linear-gradient(45deg,transparent 50%,var(--pdfx-faint) 50%),linear-gradient(135deg,var(--pdfx-faint) 50%,transparent 50%);
-  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-.pdfx-group-select:hover{border-color:var(--pdfx-muted)}
-.pdfx-group-select:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
-.pdfx-group-select option{color:var(--pdfx-ink);background:var(--pdfx-page)}
 
 /* ── Opciones ── */
-.pdfx-options{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;border:1px solid var(--pdfx-line);
-  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-options{display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0;background:none}
+.pdfx-check-chip{border:1px solid var(--pdfx-line);border-radius:7px;background:var(--pdfx-control);
+  padding:6px 9px;gap:6px;font-size:11px;color:var(--pdfx-muted);transition:background .16s,border-color .16s,color .16s}
+.pdfx-check-chip:hover{border-color:var(--pdfx-line-strong);background:var(--pdfx-control-hover);color:var(--pdfx-ink)}
+.pdfx-check-chip.on{border-color:var(--pdfx-gold-border);background:var(--pdfx-gold-bg);color:var(--pdfx-ink)}
+.pdfx-check-chip input{width:13px;height:13px;margin:0;accent-color:var(--pdfx-gold);cursor:pointer}
 .pdfx-check-label{display:inline-flex;align-items:center;gap:5px}
-.pdfx-print-hint{margin-top:8px}
+.pdfx-print-hint{margin-top:2px}
 .pdfx-check-label .pdfx-ico{width:13px;height:13px;color:var(--pdfx-faint);opacity:1}
+.pdfx-check-chip.on .pdfx-check-label .pdfx-ico{color:var(--pdfx-gold)}
 .mana-check:hover .pdfx-check-label .pdfx-ico{color:var(--pdfx-muted)}
-/* Densidad de etiquetas: ocupa su propia fila dentro de las opciones. */
-.pdfx-density{display:flex;align-items:center;gap:8px;flex:1 0 100%;margin-top:2px}
-.pdfx-density-label{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--pdfx-faint)}
+/* Densidad de etiquetas: solo tiene sentido con las etiquetas activas. */
+.pdfx-density{display:flex;align-items:center;gap:8px;margin-top:2px}
+.pdfx-density[hidden]{display:none}
+.pdfx-density-label{font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--pdfx-faint)}
 .pdfx-density-seg{flex:1;min-width:0}
 .pdfx-density-seg .mana-seg-btn{font-size:10.5px;padding:5px 4px}
+/* «Más opciones»: calidad y nota de impresión dejan de competir con la vista
+   previa; el resumen de la derecha sigue diciendo qué se va a usar. */
+.pdfx-more{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:9px;
+  border:1px solid var(--pdfx-line);background:var(--pdfx-control);color:var(--pdfx-muted);
+  font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}
+.pdfx-more:hover{border-color:var(--pdfx-line-strong);color:var(--pdfx-ink)}
+.pdfx-more:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-more-sum{margin-left:auto;font-family:'DM Mono',ui-monospace,monospace;font-size:10px;
+  font-weight:500;color:var(--pdfx-faint);white-space:nowrap}
+.pdfx-more-chev{display:inline-flex;flex:0 0 auto}
+.pdfx-more-chev .pdfx-ico{width:12px;height:12px;color:var(--pdfx-faint);opacity:1;transition:transform .16s}
+.pdfx-more[aria-expanded="true"] .pdfx-more-chev .pdfx-ico{transform:rotate(180deg)}
+.pdfx-advanced{display:flex;flex-direction:column;gap:10px;padding:10px 12px;border:1px solid var(--pdfx-line);
+  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-advanced[hidden]{display:none}
 
 /* ── Pie ── */
 .pdfx-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
@@ -463,35 +496,30 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-picker-empty .pdfx-ico{width:22px;height:22px;color:var(--pdfx-gold);opacity:1}
 .pdfx-picker-empty b{font-size:13px;font-weight:800;color:var(--pdfx-muted)}
 
-/* Ventanas bajas (portátiles de 720–900 px de alto): la columna lateral debe
-   mostrar plantillas, encuadre, calidad y opciones —densidad incluida— sin
-   scroll. Las miniaturas se recortan un poco en vertical, que es solo una
-   muestra; la hoja real no cambia. */
+/* Ventanas bajas: la columna lateral puede hacer scroll; las miniaturas
+   mantienen una altura fija para que las etiquetas queden alineadas. */
 @media (max-height:940px) and (min-width:861px){
-  .pdfx-thumb.port{aspect-ratio:210/258}
-  .pdfx-thumb.land{aspect-ratio:297/192}
+  .pdfx-thumb.port,.pdfx-thumb.land{aspect-ratio:auto}
 }
 @media (max-width:860px){
-  .pdfx-dialog{max-height:calc(100dvh - 24px)}
+  .pdfx-dialog{height:auto;max-height:calc(100dvh - 24px)}
   .pdfx-overlay{padding:12px}
   .pdfx-main{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden;padding:16px}
   .pdfx-preview-wrap{order:-1;flex:0 0 34vh;min-height:180px;max-height:40vh;padding:16px}
   .pdfx-side{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;gap:12px}
   .pdfx-templates-block{flex:0 0 auto}
-  .pdfx-templates{display:flex;flex:0 0 auto;overflow-x:auto;overflow-y:hidden;gap:8px;padding:2px 2px 6px;scrollbar-width:thin}
-  .pdfx-card{flex:0 0 78px;padding:6px;gap:4px}
-  .pdfx-card b{font-size:10.5px;line-height:1.15;padding-right:8px;margin-top:auto}
-  .pdfx-card small{font-size:9px;margin-top:-1px;white-space:normal}
+  .pdfx-templates{display:flex;flex:0 0 auto;overflow-x:auto;overflow-y:hidden;gap:7px;padding:2px 2px 6px;scrollbar-width:thin}
+  .pdfx-card{flex:0 0 64px;padding:5px;gap:4px}
+  .pdfx-card b{font-size:10px;line-height:1.15;padding-right:4px;margin-top:auto}
   .pdfx-card.on::after{width:12px;height:12px;top:5px;right:5px;background-size:8px 8px}
-  .pdfx-thumb{width:100%;height:auto;aspect-ratio:210/297}
-  .pdfx-thumb.land{width:100%;height:auto;aspect-ratio:297/210}
+  .pdfx-thumb{width:100%;height:70px;aspect-ratio:auto}
+  .pdfx-thumb.land{width:100%;height:34px;margin:18px 0;aspect-ratio:auto}
   .pdfx-frame,.pdfx-quality,.pdfx-options{flex:0 0 auto}
   .pdfx-picker-map{min-height:160px}
 }
 @media (max-width:560px){
   .pdfx-head{padding:16px 16px 14px}
   .pdfx-head-main{gap:12px}
-  .pdfx-logo{height:24px}
   .pdfx-head .mana-modal-title{font-size:16px}
   .pdfx-head .mana-modal-sub{font-size:11.5px}
   .pdfx-main{padding:14px 16px}
