@@ -1,5 +1,34 @@
 [
   {
+    "date": "2026-12-14",
+    "event": "La XXI cumbre del G20 se celebra el 14 y 15 de diciembre de 2026 en el Trump National Doral (Miami), primera cita de líderes del grupo en EE. UU. desde Pittsburgh 2009; la organiza la presidencia estadounidense, que deja atrás la agenda de desarrollo y desigualdad de Indonesia, India, Brasil y Sudáfrica. Tres ejes declarados: reducir cargas regulatorias, desbloquear cadenas de suministro de energía asequible y segura e impulsar la IA y tecnologías emergentes; el clima y el desarrollo no figuran en la agenda (Al Jazeera). Sudáfrica, miembro fundador y único país africano con membresía propia, no ha sido invitada por el deterioro de las relaciones bilaterales desde 2025 (DW, AP); tampoco Zelenski ni la ONU. Pretoria dice que sigue siendo miembro y que acudirá a la cumbre de 2027 en Reino Unido. En el margen, cuarto encuentro Trump-Xi del año; la tregua comercial expira el 10-1-2027 y Trump anticipa prórroga sin confirmación de Pekín. Cálculo propio con los GeoJSON de los mapas de acceso a la electricidad (Banco Mundial EG.ELC.ACCS.ZS, 2024; 205 países) y de población total (Banco Mundial / UN WPP 2024; 205 países): 197 países con dato en ambos; acceso ponderado por población = suma(población × acceso) / suma(población) = 91,92 % mundial y 99,80 % en los 20 miembros del G20 (4.724,9 millones de habitantes, 58,3 % de la población de los 197); personas sin acceso = población × (100 − acceso) / 100 = 655,2 millones en el mundo y 9,4 millones en el G20 (1,4 % del total). Sudáfrica 90,2 % (6,3 millones sin acceso), único miembro del G20 por debajo del 98 %; Argentina 98,4 % (0,7), India 99,9 % (1,5), Indonesia 99,9 % (0,3), Brasil 99,8 % (0,4), México 99,8 % (0,3); fuera del G20: Nigeria 62,5 % (87,3), Etiopía 56,6 % (57,3), R. D. del Congo 22,5 % (84,7), Tanzania 52,4 % (32,6), Sudán del Sur 5,4 %.",
+    "type": "news",
+    "format": "explicador",
+    "topic": "economia",
+    "mapSlug": "electricity-access-world",
+    "sourceUrls": [
+      "https://www.expansion.com/economia/2026/12/14/trump-acoge-g20-aspirando-impulsar-ia-energia-barata.html",
+      "https://www.aljazeera.com/news/2026/12/14/g20-miami-summit-whos-attending-whos-not-and-whats-on-the-agenda",
+      "https://www.dw.com/en/why-donald-trump-is-excluding-south-africa-from-the-g20-summit/a-80190770",
+      "https://www.usnews.com/news/us/articles/2026-12-14/trumps-florida-g20-summit-will-have-a-mar-a-lago-dinner-party-but-some-missing-leaders",
+      "https://www.swissinfo.ch/spa/hoy-ser%C3%A1-noticia-en-el-mundo.-lunes%2C-14-de-diciembre/92535906"
+    ],
+    "translations": {
+      "es": {
+        "slug": "g20-miami-energia-barata",
+        "url": "/news/g20-miami-energia-barata/",
+        "title": "El G20 cambia el clima por la energía barata: quién tiene luz",
+        "description": "La cumbre del G20 arranca en Miami con la IA y la energía barata en la agenda y el clima fuera. El mapa muestra quién tiene electricidad y quién sigue sin luz."
+      },
+      "en": {
+        "slug": "g20-miami-cheap-energy",
+        "url": "/en/news/g20-miami-cheap-energy/",
+        "title": "The G20 swaps climate for cheap energy: who has electricity",
+        "description": "The G20 summit opens in Miami with AI and cheap energy on the agenda and climate off it. The map shows who has electricity and who is still waiting for it."
+      }
+    }
+  },
+  {
     "date": "2026-12-13",
     "event": "La CNMC aprobó el 11-12-2026 las tarifas aeroportuarias de Aena para 2027: subida media del 0,45%, IMAAJ de 11,05 euros por pasajero y tarifa efectiva de 11,07 desde el 1-3-2027, primer año del DORA III (senda del 0,33%); Aena pidió el 0,54%. El informe de la CNMC publicado el 12-12-2026 cifra el superávit tarifario de 2025 en 499,8 millones (+27,6% sobre los 391,8 de 2024), con ingresos regulados de 3.217,9 millones y costes de 2.718,1; 320,6 millones de pasajeros en 2025 (+3,9%) y coste por pasajero de 8,5 euros (8,7 en 2024). Previsión de tráfico 2027: CNMC 345,8 millones (+3,6%), Aena 340, aerolíneas 348; inversiones reguladas de 1.266 millones en 2027 y base de activos de 9.770 millones. Ryanair anunció el 10-12 un +5% de actividad en España en 2027, hasta 64 millones de asientos. Datos del mapa (ACI World 2025): Madrid-Barajas 68.118.754 pasajeros (puesto 18), Barcelona-El Prat 57.483.036 (26), Atlanta 106.302.208 (1), Dubái 95.192.160 (2), Heathrow 84.482.126 (7); la red española de Aena (320,6 millones) triplica el tráfico de Atlanta y la previsión de 345,8 millones equivale a 3,25 veces.",
     "type": "news",
