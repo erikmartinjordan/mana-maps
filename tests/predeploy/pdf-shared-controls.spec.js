@@ -11,6 +11,11 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+test('the gallery loads shared controls before opening the PDF studio', () => {
+  const html = read('site/gallery/index.html');
+  expect(html).toContain('/css/ui-controls.css');
+});
+
 test('the PDF studio markup uses the shared control classes', async () => {
   const js = read('site/js/pdf-export.js');
   expect(js).toContain('class="mana-btn mana-btn--ghost pdfx-btn" data-close');
