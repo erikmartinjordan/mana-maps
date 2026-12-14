@@ -164,7 +164,11 @@
   }
   function featureLabel(f, key, format) {
     var p = f.properties || {};
-    var name = p._manaName || p.name || p.Nombre || '';
+    var api = (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
+    var lang = (typeof LANG !== 'undefined') ? LANG : null;
+    var name = (api && typeof api.featureLabel === 'function')
+      ? api.featureLabel(p, lang, {})
+      : (p._manaName || p.name || p.Nombre || '');
     return name + ' · ' + fmt(p[key], format);
   }
   function featurePoint(p, f) {

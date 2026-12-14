@@ -105,6 +105,41 @@ test('Spanish maps label with _manaName/País and abbreviate long toponyms', asy
   expect(svg).not.toContain('Democratic Republic of the Congo');
 });
 
+test('shared toponym helper resolves _manaName/País and abbreviates long names', async ({ page }) => {
+  await page.route(EXTERNAL, (route) => route.abort());
+  await page.goto('/404.html', { waitUntil: 'domcontentloaded' });
+  await page.addScriptTag({ url: '/js/toponyms.js' });
+
+  const labels = await page.evaluate(() => {
+    const api = window.ManaToponyms;
+    return {
+      manaNameWins: api.featureLabel({ _manaName: 'Estados Unidos', name: 'United States of America' }, 'es'),
+      paisFallback: api.featureLabel({ 'País': 'Estados Unidos', name: 'United States of America' }, 'es'),
+      sourceTranslation: api.featureLabel({ name: 'Germany' }, 'es'),
+      abbreviation: api.featureLabel({ _manaName: 'República Democrática del Congo' }, 'es'),
+      fullName: api.featureLabel({ _manaName: 'República Democrática del Congo' }, 'es', { abbreviate: false }),
+      englishMap: api.featureLabel({ name: 'Germany' }, 'en'),
+      river: api.featureLabel({ _manaName: 'Congo' }, 'es', { line: true }),
+      city: api.featureLabel({ _manaName: 'Nueva York', name: 'New York' }, 'es'),
+      localizedField: api.localizeToponym('Netherlands', 'es'),
+    };
+  });
+
+  // El editor, el globo, la galería, la imagen para compartir y el PDF usan el
+  // mismo resolvedor: `_manaName` manda, `País` es el respaldo y el `name`
+  // inglés solo se usa si no hay etiqueta visible.
+  expect(labels.manaNameWins).toBe('Estados Unidos');
+  expect(labels.paisFallback).toBe('Estados Unidos');
+  expect(labels.sourceTranslation).toBe('Alemania');
+  expect(labels.abbreviation).toBe('Rep. Dem. del Congo');
+  expect(labels.fullName).toBe('República Democrática del Congo');
+  expect(labels.englishMap).toBe('Germany');
+  // «Congo» es el nombre propio de un río: no se traduce ni se abrevia.
+  expect(labels.river).toBe('Congo');
+  expect(labels.city).toBe('Nueva York');
+  expect(labels.localizedField).toBe('Países Bajos');
+});
+
 test('public PDF honours the published map language', async ({ page }) => {
   // Un mapa publicado `lang:es` con solo etiqueta fuente inglesa: el contexto
   // público entrega el idioma del documento y el PDF traduce el topónimo.

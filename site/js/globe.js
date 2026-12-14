@@ -397,7 +397,21 @@ function syncToGlobe() {
     var props = f.properties || {};
     var ls = props._manaLabelStyle || {};
     if (ls.enabled === false) return;
-    var text = props[ls.field] || props.name || '';
+    var api = (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
+    var field = ls.field || '';
+    var lang = (typeof LANG !== 'undefined') ? LANG : null;
+    var text = '';
+    if (!field || field === 'name' || field === '_manaName') {
+      text = (api && typeof api.featureLabel === 'function')
+        ? api.featureLabel(props, lang, {})
+        : (props[field] || props.name || '');
+    } else if (field === 'País' || field === 'Pais') {
+      text = props[field] || '';
+      if (api && typeof api.localizeToponym === 'function') text = api.localizeToponym(text, lang);
+      if (api && typeof api.abbreviateToponym === 'function') text = api.abbreviateToponym(text);
+    } else {
+      text = props[field] || '';
+    }
     if (!text) return;
     var anchor = _manaGlobeLabelAnchor(g);
     if (!anchor) return;

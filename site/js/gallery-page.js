@@ -2140,7 +2140,14 @@
 
   function buildSlugPopupHtml(props, item) {
     props = props || {};
-    var name = props._manaName || props.name || props.Nombre || props['País'] || props['Pais'] ||
+    // En mapas lang:es la ficha muestra `_manaName`/`País` y traduce el `name`
+    // inglés de Natural Earth; el nombre completo va en el título del popup.
+    var labelApi = (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
+    var labelLang = (item && item.lang) || (typeof LANG !== 'undefined' ? LANG : null);
+    var name = (labelApi && typeof labelApi.featureLabel === 'function')
+      ? labelApi.featureLabel(props, labelLang, { abbreviate: false })
+      : '';
+    name = name || props._manaName || props.name || props.Nombre || props['País'] || props['Pais'] ||
       (item && (item.title || item.name)) || tr('Dato', 'Data');
     var html = '<div class="slug-popup"><div class="slug-popup-title">' + escHtml(name) + '</div>';
     if (props.Description) html += '<div class="slug-popup-desc">' + escHtml(props.Description) + '</div>';

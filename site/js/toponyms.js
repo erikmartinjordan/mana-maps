@@ -229,6 +229,63 @@
     return found;
   }
 
+  // Idioma del mapa: el explícito, el global de la página o el <html lang>.
+  function isSpanish(lang) {
+    var raw = lang;
+    if (raw == null || raw === '') {
+      try { if (typeof LANG !== 'undefined' && LANG) raw = LANG; } catch (e) {}
+    }
+    if (raw == null || raw === '') {
+      try {
+        if (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) {
+          raw = document.documentElement.lang;
+        }
+      } catch (e) {}
+    }
+    return !(typeof raw === 'string' && /^en\b/i.test(raw.trim()));
+  }
+
+  // Traduce un topónimo de país si el mapa está en español. Los nombres que no
+  // son países (ciudades, ríos, picos) se devuelven intactos.
+  function localizeToponym(value, lang) {
+    if (typeof value !== 'string') return value;
+    var text = value.replace(/\s+/g, ' ').trim();
+    if (!text || !isSpanish(lang)) return text;
+    return toSpanishCountryName(text) || text;
+  }
+
+  // Nombre visible de una feature, compartido por el editor, el globo, la
+  // galería, la imagen para compartir y el PDF. Prioridad `_manaName` → `País`
+  // → `Nombre` → `name` fuente; en español traduce los topónimos ingleses y
+  // abrevia los nombres largos («Rep. Dem. del Congo»). `opts.line` exime a
+  // ríos/rutas (su nombre propio no es el de un país) y `opts.abbreviate:false`
+  // devuelve el nombre completo para títulos y popups.
+  function featureLabel(props, lang, opts) {
+    props = (props && typeof props === 'object') ? props : {};
+    opts = opts || {};
+    var fields = ['_manaName', 'País', 'Pais', 'Nombre'];
+    var value = '';
+    for (var i = 0; i < fields.length; i++) {
+      if (typeof props[fields[i]] === 'string' && props[fields[i]].trim()) {
+        value = props[fields[i]];
+        break;
+      }
+    }
+    if (!value) {
+      for (var j = 0; j < SOURCE_NAME_FIELDS.length; j++) {
+        if (typeof props[SOURCE_NAME_FIELDS[j]] === 'string' && props[SOURCE_NAME_FIELDS[j]].trim()) {
+          value = props[SOURCE_NAME_FIELDS[j]];
+          break;
+        }
+      }
+    }
+    if (!value) return '';
+    value = value.replace(/\s+/g, ' ').trim();
+    if (!opts.line) value = localizeToponym(value, lang);
+    if (opts.abbreviate !== false) value = abbreviateToponym(value);
+    return value;
+  }
+
   return {
     COUNTRY_NAMES_EN_ES: COUNTRY_NAMES_EN_ES,
     TOPONYM_ABBREVIATIONS: TOPONYM_ABBREVIATIONS,
@@ -236,6 +293,9 @@
     SOURCE_NAME_FIELDS: SOURCE_NAME_FIELDS,
     toSpanishCountryName: toSpanishCountryName,
     abbreviateToponym: abbreviateToponym,
-    findEnglishToponyms: findEnglishToponyms
+    findEnglishToponyms: findEnglishToponyms,
+    isSpanish: isSpanish,
+    localizeToponym: localizeToponym,
+    featureLabel: featureLabel
   };
 }));

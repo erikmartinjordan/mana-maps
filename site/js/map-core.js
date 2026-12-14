@@ -428,9 +428,29 @@ function _labelLayersFor(layer, features) {
 
 function _labelTextForLayer(layer, field) {
   const props = layer && (layer._manaProperties || (layer.feature && layer.feature.properties) || {});
+  const api = (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
+  const geomType = layer && layer.feature && layer.feature.geometry && layer.feature.geometry.type;
+  const isLine = /^Multi?LineString$/.test(geomType || '');
+  const lang = (typeof LANG !== 'undefined') ? LANG : null;
   let val = '';
-  if (field === 'name') val = (layer && layer._manaName) || props.name || props.Name || props.NAME || '';
-  else val = props ? props[field] : '';
+  if (!field || field === 'name' || field === '_manaName') {
+    // En un mapa en español manda `_manaName` y, si falta, `País`; el `name`
+    // inglés de Natural Earth nunca llega a la etiqueta. Los nombres largos se
+    // abrevian igual que en el PDF.
+    const merged = Object.assign({}, props);
+    if (layer && layer._manaName) merged._manaName = layer._manaName;
+    if (api && typeof api.featureLabel === 'function') {
+      const label = api.featureLabel(merged, lang, { line: isLine, abbreviate: !isLine });
+      if (label) return label;
+    }
+    val = (layer && layer._manaName) || props.name || props.Name || props.NAME || '';
+  } else if (field === 'País' || field === 'Pais') {
+    val = props ? props[field] : '';
+    if (api && typeof api.localizeToponym === 'function') val = api.localizeToponym(val, lang);
+    if (api && typeof api.abbreviateToponym === 'function' && !isLine) val = api.abbreviateToponym(val);
+  } else {
+    val = props ? props[field] : '';
+  }
   if (val === null || val === undefined) return '';
   return String(val).trim();
 }
