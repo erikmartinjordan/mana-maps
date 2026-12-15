@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mana-maps-pwa-v87';
+const CACHE_NAME = 'mana-maps-pwa-v88';
 const PRECACHE_URLS = [
   '/',
   '/map/',
@@ -8,7 +8,7 @@ const PRECACHE_URLS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css',
   'https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css',
-  '/css/main.css?v=20261205',
+  '/css/main.css?v=20261215',
   '/css/editor-dark.css',
   '/css/home-dark.css',
   '/css/public-theme.css',
