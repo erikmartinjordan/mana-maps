@@ -99,7 +99,7 @@
   .story-row__link:hover .story-row__arrow{transform:translateX(4px);color:var(--ink,var(--text))}
   @media(max-width:640px){.story-row__link{grid-template-columns:54px 1fr 20px;gap:12px;padding:16px 0}.story-row__day{font-size:26px}.story-row__month{font-size:7px}.story-row__kicker{font-size:8px}.story-row__title{font-size:18px}}
   .post-card--with-thumb{display:flex;gap:22px;align-items:flex-start}
-  .post-card--with-thumb .post-card__body{flex:1;min-width:0}
+  .post-card--with-thumb .post-card__body{flex:1;min-width:0;overflow-wrap:anywhere}
   .post-card--with-thumb .post-card__thumb{flex:0 0 210px;width:210px;height:210px;display:block}
   @media(max-width:640px){.post-card--with-thumb{gap:14px}.post-card--with-thumb .post-card__thumb{flex-basis:110px;width:110px;height:110px}}
 
@@ -170,13 +170,20 @@
       <section class="post-list" id="news-list" data-news-list data-batch-size="10" aria-label="News posts">
                                 <article class="post-card post-card--with-thumb">
           <div class="post-card__body">
-            <p class="kicker">Explainer · Economy and energy</p>
-            <h2><a href="/en/news/g20-miami-cheap-energy/">The G20 swaps climate for cheap energy: who has electricity</a></h2>
-            <p class="post-meta">14 December 2026 · 4 min read</p>
-            <p class="post-excerpt">The summit opens in Miami with AI and affordable energy at its centre, climate off the agenda and South Africa excluded. The map shows the G20 is a table of countries with 99.8% electricity access.</p>
-            <a class="post-more" href="/en/news/g20-miami-cheap-energy/">Read the story →</a>
+            <p class="kicker">Own analysis · Energy and AI</p>
+            <h2><a href="/en/news/quebec-ai-power-hydro-rate/">Quebec raises the price of AI power as cheap hydro runs out</a></h2>
+            <p class="post-meta">15 December 2026 · 5 min read</p>
+            <p class="post-excerpt">Hydro-Québec wants large data centres to pay 13 cents per kWh, nearly double today's rate, and Google warns its Beauharnois project may be at risk. The map ranks the world's 50 largest hydroelectric dams.</p>
+            <a class="post-more" href="/en/news/quebec-ai-power-hydro-rate/">Read the story →</a>
           </div>
-          <img class="post-card__thumb" src="/assets/news/g20-miami-energia-barata-bombilla.png" alt="Pixel-art illustration of a lit light bulb with a screw base" width="1080" height="1080" loading="eager">
+          <img class="post-card__thumb" src="/assets/news/quebec-encarece-luz-ia-hidroelectrica-presa.png" alt="Pixel-art illustration of a hydroelectric dam with a yellow lightning bolt above" width="1080" height="1080" loading="eager">
+        </article>
+        <article class="post-card story-row">
+          <a class="story-row__link" href="/en/news/g20-miami-cheap-energy/">
+            <span class="story-row__date"><span class="story-row__day">14</span><span class="story-row__month">DEC</span></span>
+            <span class="story-row__main"><span class="story-row__kicker">Explainer · Economy and energy</span><span class="story-row__title">The G20 swaps climate for cheap energy: who has electricity</span></span>
+            <span class="story-row__arrow" aria-hidden="true">→</span>
+          </a>
         </article>
         <article class="post-card story-row">
           <a class="story-row__link" href="/en/news/aena-airport-charges-2027-record-surplus/">

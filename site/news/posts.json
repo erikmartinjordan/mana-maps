@@ -1,5 +1,35 @@
 [
   {
+    "date": "2026-12-15",
+    "event": "Hydro-Québec ha pedido a la Régie de l'énergie de Quebec (expediente R-4333-2026, presentado en febrero) una tarifa para centros de datos de 5 MW o más: media de 13 céntimos de dólar canadiense por kWh frente a los 6,82 actuales, con cinco años para que los sitios existentes se adapten. Coste medio de la energía de la empresa: unos 12 céntimos/kWh y subiendo; los centros afectados consumen unos 190 MW en punta y la previsión es de 1.000 MW en 2035. En la vista del 10-12-2026, Rachel Wilson (desarrollo de mercados energéticos de Google) dijo que Google ofreció primas por la energía de su centro de Beauharnois —proyecto de 735 millones de CAD anunciado en 2021, parcela de 63 ha, aún sin acceso a electricidad ni obras— y que marcharse de Quebec está «within the realm of possibility», aunque no es lo más probable; preguntada por un acuerdo especial, respondió «That's correct. Yes.» Sarah Trabelsi (Hydro-Québec): «The era of energy surpluses is now behind us». La Régie no ha anunciado fecha de resolución. El 10-12-2026 Toronto aprobó una pausa de un año a nuevos centros de datos de gran tamaño en zonas de empleo designadas (iPhone in Canada). Cálculo propio sobre el GeoJSON del mapa de presas hidroeléctricas (Wikipedia, «List of conventional hydroelectric power stations», consulta octubre 2026, a partir del ICOLD World Register of Dams; descargado 15-12-2026; 50 centrales): potencia total = suma de los 50 valores = 266.996,5 MW. China 18 centrales y 120.349 MW (45,1 %); Brasil 7 propias y 37.796 MW (14,2 %), más Itaipú compartida con Paraguay (14.000 MW, 3.ª); Rusia 7 y 28.959 MW (10,8 %); Canadá 7 y 24.433 MW (9,2 %). Quebec: Robert-Bourassa 5.616 MW (15.ª), La Grande-4 2.779 MW (40.ª) y La Grande-3 2.418 MW (50.ª) = 10.813 MW, 4,1 % del total y 44,3 % de Canadá. 190 MW = 1,8 % de las tres presas de La Grande y 3,4 % de Robert-Bourassa; 1.000 MW = 9,2 % y 17,8 % respectivamente. Tarifa: 13/6,82 = 1,906 (+90,6 %); 6,82/12 = 56,8 % del coste medio aproximado; 13/12 = 108,3 %.",
+    "type": "news",
+    "format": "analisis",
+    "topic": "ia",
+    "mapSlug": "largest-hydro-dams-world",
+    "sourceUrls": [
+      "https://thecircuit.ca/posts/2026-12-14-google-hydro-quebec-data-centre-rate",
+      "https://www.cbc.ca/news/canada/montreal/google-versus-hydro-quebec-rate-hikes-data-centres-9.7456169",
+      "https://www.ctvnews.ca/montreal/business/article/analyst-for-google-says-hydro-quebecs-proposed-rate-hike-is-unfair-to-data-centres/",
+      "https://www.iphoneincanada.ca/2026/12/11/google-hydro-quebec-data-centre-power-rates/",
+      "https://news.hydroquebec.com/news/press-releases/all-quebec/hydro-quebec-proposing-regie-energie-new-rate-large-data-centres-adjustment-rate-cryptographic-use-applied-blockchains.html",
+      "https://www.regie-energie.qc.ca/fr/participants/dossiers/R-4333-2026"
+    ],
+    "translations": {
+      "es": {
+        "slug": "quebec-encarece-luz-ia-hidroelectrica",
+        "url": "/news/quebec-encarece-luz-ia-hidroelectrica/",
+        "title": "Quebec encarece la luz de la IA: la hidroeléctrica barata se agota",
+        "description": "Hydro-Québec propone cobrar 13 céntimos por kWh a los grandes centros de datos, casi el doble que hoy. El mapa sitúa las 50 mayores presas hidroeléctricas."
+      },
+      "en": {
+        "slug": "quebec-ai-power-hydro-rate",
+        "url": "/en/news/quebec-ai-power-hydro-rate/",
+        "title": "Quebec raises the price of AI power as cheap hydro runs out",
+        "description": "Hydro-Québec wants 13 cents per kWh from large AI data centres, nearly double today's 6.82 cents. The map ranks the world's 50 largest hydroelectric dams."
+      }
+    }
+  },
+  {
     "date": "2026-12-14",
     "event": "La XXI cumbre del G20 se celebra el 14 y 15 de diciembre de 2026 en el Trump National Doral (Miami), primera cita de líderes del grupo en EE. UU. desde Pittsburgh 2009; la organiza la presidencia estadounidense, que deja atrás la agenda de desarrollo y desigualdad de Indonesia, India, Brasil y Sudáfrica. Tres ejes declarados: reducir cargas regulatorias, desbloquear cadenas de suministro de energía asequible y segura e impulsar la IA y tecnologías emergentes; el clima y el desarrollo no figuran en la agenda (Al Jazeera). Sudáfrica, miembro fundador y único país africano con membresía propia, no ha sido invitada por el deterioro de las relaciones bilaterales desde 2025 (DW, AP); tampoco Zelenski ni la ONU. Pretoria dice que sigue siendo miembro y que acudirá a la cumbre de 2027 en Reino Unido. En el margen, cuarto encuentro Trump-Xi del año; la tregua comercial expira el 10-1-2027 y Trump anticipa prórroga sin confirmación de Pekín. Cálculo propio con los GeoJSON de los mapas de acceso a la electricidad (Banco Mundial EG.ELC.ACCS.ZS, 2024; 205 países) y de población total (Banco Mundial / UN WPP 2024; 205 países): 197 países con dato en ambos; acceso ponderado por población = suma(población × acceso) / suma(población) = 91,92 % mundial y 99,80 % en los 20 miembros del G20 (4.724,9 millones de habitantes, 58,3 % de la población de los 197); personas sin acceso = población × (100 − acceso) / 100 = 655,2 millones en el mundo y 9,4 millones en el G20 (1,4 % del total). Sudáfrica 90,2 % (6,3 millones sin acceso), único miembro del G20 por debajo del 98 %; Argentina 98,4 % (0,7), India 99,9 % (1,5), Indonesia 99,9 % (0,3), Brasil 99,8 % (0,4), México 99,8 % (0,3); fuera del G20: Nigeria 62,5 % (87,3), Etiopía 56,6 % (57,3), R. D. del Congo 22,5 % (84,7), Tanzania 52,4 % (32,6), Sudán del Sur 5,4 %.",
     "type": "news",

@@ -99,7 +99,7 @@
   .story-row__link:hover .story-row__arrow{transform:translateX(4px);color:var(--ink,var(--text))}
   @media(max-width:640px){.story-row__link{grid-template-columns:54px 1fr 20px;gap:12px;padding:16px 0}.story-row__day{font-size:26px}.story-row__month{font-size:7px}.story-row__kicker{font-size:8px}.story-row__title{font-size:18px}}
   .post-card--with-thumb{display:flex;gap:22px;align-items:flex-start}
-  .post-card--with-thumb .post-card__body{flex:1;min-width:0}
+  .post-card--with-thumb .post-card__body{flex:1;min-width:0;overflow-wrap:anywhere}
   .post-card--with-thumb .post-card__thumb{flex:0 0 210px;width:210px;height:210px;display:block}
   @media(max-width:640px){.post-card--with-thumb{gap:14px}.post-card--with-thumb .post-card__thumb{flex-basis:110px;width:110px;height:110px}}
 
@@ -170,13 +170,20 @@
       <section class="post-list" id="news-list" data-news-list data-batch-size="10" aria-label="Entradas del blog">
                                 <article class="post-card post-card--with-thumb">
           <div class="post-card__body">
-            <p class="kicker">Explicador · Economía y energía</p>
-            <h2><a href="/news/g20-miami-energia-barata/">El G20 cambia el clima por la energía barata: quién tiene luz</a></h2>
-            <p class="post-meta">14 de diciembre de 2026 · 4 min de lectura</p>
-            <p class="post-excerpt">La cumbre arranca en Miami con la IA y la energía asequible como ejes, el clima fuera de la agenda y Sudáfrica excluida. El mapa muestra que el G20 reúne a países con el 99,8 % de acceso a la electricidad.</p>
-            <a class="post-more" href="/news/g20-miami-energia-barata/">Leer el artículo →</a>
+            <p class="kicker">Análisis propio · Energía e IA</p>
+            <h2><a href="/news/quebec-encarece-luz-ia-hidroelectrica/">Quebec encarece la luz de la IA: la hidroeléctrica barata se agota</a></h2>
+            <p class="post-meta">15 de diciembre de 2026 · 5 min de lectura</p>
+            <p class="post-excerpt">Hydro-Québec propone cobrar 13 céntimos por kWh a los grandes centros de datos, casi el doble que hoy, y Google avisa de que su proyecto de Beauharnois puede tambalearse. El mapa sitúa las 50 mayores presas hidroeléctricas del mundo.</p>
+            <a class="post-more" href="/news/quebec-encarece-luz-ia-hidroelectrica/">Leer el artículo →</a>
           </div>
-          <img class="post-card__thumb" src="/assets/news/g20-miami-energia-barata-bombilla.png" alt="Ilustración pixel art de una bombilla encendida con base de rosca" width="1080" height="1080" loading="eager">
+          <img class="post-card__thumb" src="/assets/news/quebec-encarece-luz-ia-hidroelectrica-presa.png" alt="Ilustración pixel art de una presa hidroeléctrica con un rayo amarillo encima" width="1080" height="1080" loading="eager">
+        </article>
+        <article class="post-card story-row">
+          <a class="story-row__link" href="/news/g20-miami-energia-barata/">
+            <span class="story-row__date"><span class="story-row__day">14</span><span class="story-row__month">DIC</span></span>
+            <span class="story-row__main"><span class="story-row__kicker">Explicador · Economía y energía</span><span class="story-row__title">El G20 cambia el clima por la energía barata: quién tiene luz</span></span>
+            <span class="story-row__arrow" aria-hidden="true">→</span>
+          </a>
         </article>
         <article class="post-card story-row">
           <a class="story-row__link" href="/news/aena-tasas-2027-superavit-record/">
