@@ -507,7 +507,7 @@
   ya viene desmarcada si el editor no tiene ninguna activa. Regresión en
   `pdf-labels.spec.js`.
 
-- [ ] **Topónimos en español**: usar `_manaName`/`País` en mapas `lang:es` y
+- [x] **Topónimos en español**: usar `_manaName`/`País` en mapas `lang:es` y (15-12)
   abreviar nombres largos con criterio («Rep. Dem. del Congo»). Criterio: no
   vuelven a aparecer «United States of America» ni etiquetas en inglés.
 
