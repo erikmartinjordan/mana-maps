@@ -387,3 +387,235 @@ body:has(> .frame) { display: flow-root; }
   white-space: nowrap;
   border: 0;
 }
+
+/* ── Firma de autor (T2 + explorador en ruta) ─────────────────────────────
+   Píldora colapsada con foto y X; al hacer hover/focus se disuelve, se
+   ensancha manteniendo foto a la izquierda y X a la derecha, aparece la
+   cartela con nombre y handle, y un camino ondulado aleatorio conecta ambos
+   extremos mientras un punto lo recorre. El componente se inyecta con
+   /js/footer-author.js en el .site-footer__bottom de cada página. */
+
+.site-footer__author {
+  position: relative;
+  display: inline-block;
+  width: 68px;
+  height: 38px;
+  flex-shrink: 0;
+  color: var(--sf-ink);
+  text-decoration: none;
+}
+
+.site-footer__author-stage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 68px;
+  height: 38px;
+  padding: 4px;
+  border: 1px solid var(--line, var(--sf-line));
+  border-radius: 999px;
+  background: var(--panel, #ffffff);
+  color: var(--sf-ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  transition: width .55s cubic-bezier(.2, .8, .2, 1), background .22s ease,
+              border-color .22s ease, box-shadow .22s ease;
+}
+
+.site-footer__author:hover .site-footer__author-stage,
+.site-footer__author:focus-within .site-footer__author-stage {
+  width: min(400px, calc(100vw - 96px));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.site-footer__author:focus-visible { outline: none; }
+
+.site-footer__author:focus-visible .site-footer__author-stage {
+  outline: 2px solid var(--sf-sky);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.site-footer__author-photo {
+  position: relative;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16);
+  transform: translate(var(--fa-px, 0px), var(--fa-py, 0px))
+             rotate(var(--fa-prot, 0deg))
+             scale(var(--fa-pscale, 1));
+  transition: transform .55s cubic-bezier(.2, 1.35, .3, 1);
+}
+
+.site-footer__author-icon {
+  position: relative;
+  z-index: 4;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sf-ink);
+  color: var(--ground, var(--sf-soft));
+  flex-shrink: 0;
+  transform: translate(var(--fa-xx, 0px), var(--fa-xy, 0px))
+             rotate(var(--fa-xrot, 0deg))
+             scale(var(--fa-xscale, 1));
+  transition: transform .55s cubic-bezier(.2, 1.35, .3, 1),
+              background .2s ease, color .2s ease;
+}
+
+.site-footer__author-icon svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.site-footer__author:hover .site-footer__author-icon,
+.site-footer__author:focus-within .site-footer__author-icon {
+  background: var(--sf-sky);
+  color: #080909;
+}
+
+.site-footer__author-label {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1;
+  max-width: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--ground, var(--sf-soft, #fbfcfd));
+  transition: max-width .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease,
+              padding .32s ease, border-color .25s ease, box-shadow .25s ease;
+}
+
+.site-footer__author:hover .site-footer__author-label,
+.site-footer__author:focus-within .site-footer__author-label {
+  max-width: 230px;
+  padding: 5px 9px 5px 8px;
+  opacity: 1;
+  border-color: var(--line, var(--sf-line));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+}
+
+.site-footer__author-name {
+  display: block;
+  color: var(--sf-ink);
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+}
+
+.site-footer__author-handle {
+  display: block;
+  color: var(--sf-muted);
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.15;
+  transition: color .2s ease;
+}
+
+.site-footer__author:hover .site-footer__author-handle,
+.site-footer__author:focus-within .site-footer__author-handle {
+  color: var(--sf-sky);
+}
+
+.site-footer__author-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--sf-sky);
+  opacity: 0;
+  z-index: 1;
+  transition: opacity .15s ease;
+}
+
+.site-footer__author.is-route .site-footer__author-route {
+  opacity: .95;
+}
+
+.site-footer__author-route-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-dasharray: 0.016 0.015;
+}
+
+.site-footer__author-route-mask-path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.site-footer__author.is-route .site-footer__author-route-mask-path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset .6s cubic-bezier(.3, .1, .2, 1);
+}
+
+.site-footer__author-walker {
+  fill: var(--sf-sky);
+  stroke: var(--ground, var(--sf-soft, #fbfcfd));
+  stroke-width: 1.4;
+  opacity: 0;
+}
+
+.site-footer__author.is-route .site-footer__author-walker {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-footer__author-stage,
+  .site-footer__author-photo,
+  .site-footer__author-icon,
+  .site-footer__author-label,
+  .site-footer__author-route,
+  .site-footer__author-route-mask-path {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .site-footer__author:hover .site-footer__author-stage,
+  .site-footer__author:focus-within .site-footer__author-stage {
+    width: min(400px, calc(100vw - 76px));
+  }
+}
+
+@media (max-width: 760px) {
+  .site-footer .site-footer__bottom {
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 12px;
+  }
+  .site-footer .site-footer__bottom .site-footer__author {
+    justify-self: end;
+  }
+}
