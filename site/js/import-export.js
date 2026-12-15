@@ -174,7 +174,13 @@ function loadGeoJSON(geo, groupName) {
       return { color: border, weight: weight, fillColor: c, fillOpacity: isLine ? 0 : fillOpacity, bubblingMouseEvents: true };
     },
     pointToLayer: (f, ll) => {
-      const n = (f.properties && (f.properties.name || f.properties.Name || f.properties.NAME)) || t('geom_imported');
+      const fpProps = f.properties || {};
+      const toponymApi = (typeof window !== 'undefined') ? window.ManaToponyms : null;
+      const lang = (typeof LANG !== 'undefined') ? LANG : null;
+      const resolved = (toponymApi && typeof toponymApi.featureLabel === 'function')
+        ? toponymApi.featureLabel(fpProps, lang, { abbreviate: false })
+        : '';
+      const n = resolved || fpProps._manaName || fpProps['País'] || fpProps.name || fpProps.Name || fpProps.NAME || t('geom_imported');
       const importedColor = (f.properties && (f.properties._manaColor || f.properties.color)) ? String(f.properties._manaColor || f.properties.color) : importColor;
       const importedMarkerType = (f.properties && (f.properties._manaMarkerType || f.properties.markerType)) ? String(f.properties._manaMarkerType || f.properties.markerType) : markerType;
       const emojiSize = importedMarkerType.indexOf('emoji_') === 0 && f.properties
@@ -199,7 +205,14 @@ function loadGeoJSON(geo, groupName) {
         const fp = f.properties || {};
         const fc = (fp._manaColor || fp.color) ? String(fp._manaColor || fp.color) : importColor;
         l._manaColor = fc;
-        const n = (f.properties && (f.properties.name || f.properties.Name || f.properties.NAME)) || '';
+        const toponymApi = (typeof window !== 'undefined') ? window.ManaToponyms : null;
+        const lang = (typeof LANG !== 'undefined') ? LANG : null;
+        const geomType = f.geometry && f.geometry.type;
+        const isLine = /^Multi?LineString$/.test(geomType || '');
+        const resolved = (toponymApi && typeof toponymApi.featureLabel === 'function')
+          ? toponymApi.featureLabel(fp, lang, { line: isLine, abbreviate: false })
+          : '';
+        const n = resolved || fp._manaName || fp['País'] || fp.name || fp.Name || fp.NAME || '';
         if (n) l._manaName = n;
         l.bindPopup(() => buildAttrPopup(f.properties, f.geometry && f.geometry.type), { maxWidth: 360, className: 'attr-popup-wrapper' });
       }
@@ -522,7 +535,13 @@ function geoToKML(geo) {
   var parts = [];
   geo.features.forEach(function(f, i) {
     var g = f.geometry;
-    var name = (f.properties && f.properties.name) || (t('geom_element') + " " + (i + 1));
+    var kmlProps = f.properties || {};
+    var kmlToponymApi = (typeof window !== 'undefined') ? window.ManaToponyms : null;
+    var kmlLang = (typeof LANG !== 'undefined') ? LANG : null;
+    var kmlResolved = (kmlToponymApi && typeof kmlToponymApi.featureLabel === 'function')
+      ? kmlToponymApi.featureLabel(kmlProps, kmlLang, { abbreviate: false })
+      : '';
+    var name = kmlResolved || kmlProps._manaName || kmlProps['País'] || kmlProps.name || (t('geom_element') + " " + (i + 1));
     var hex = (f.properties && f.properties.color) || "#0ea5e9";
     var kmlColor = hexToKmlColor(hex);
     var fillColor = "66" + hex.slice(5, 7) + hex.slice(3, 5) + hex.slice(1, 3);

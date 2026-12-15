@@ -1140,7 +1140,7 @@
         document.head.appendChild(css);
       }
       var s = document.createElement('script');
-      s.src = '/js/pdf-export.js?v=20261211';
+      s.src = '/js/pdf-export.js?v=20261215';
       s.async = true;
       s.onload = function() {
         var ok = !!(window.ManaPdfExport && typeof window.ManaPdfExport.openPublic === 'function');
@@ -1245,7 +1245,8 @@
         title: item.title || item.name || tr('Mapa de Maña Maps', 'A Maña Maps map'),
         subtitle: item.legendTitle || '',
         source: src ? (tr('Fuente: ', 'Source: ') + src) : '',
-        geojson: geo
+        geojson: geo,
+        lang: item.lang || 'es'
       });
     }).catch(function() {});
   }
@@ -1380,6 +1381,7 @@
         subtitle: (ctx.item && ctx.item.legendTitle) || '',
         source: src ? (tr('Fuente: ', 'Source: ') + src) : '',
         geojson: geo,
+        lang: (ctx.item && ctx.item.lang) || 'es',
         valueKey: ctx.item && ctx.item.legendKey,
         legendFormat: ctx.item && ctx.item.legendFormat
       };

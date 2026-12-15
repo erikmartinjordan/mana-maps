@@ -140,6 +140,49 @@ test('shared toponym helper resolves _manaName/País and abbreviates long names'
   expect(labels.localizedField).toBe('Países Bajos');
 });
 
+test('share card labels honour the published map language', async ({ page }) => {
+  await page.route(EXTERNAL, (route) => route.abort());
+  await page.goto('/404.html', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => { window.LANG = 'en'; });
+  await page.addScriptTag({ url: '/js/toponyms.js' });
+  await page.addScriptTag({ url: '/js/share-card.js' });
+
+  const svg = await page.evaluate(() => {
+    const feat = (name, x, value, extra) => ({
+      type: 'Feature',
+      properties: Object.assign({
+        _manaName: name,
+        _manaColor: '#7fb3d5',
+      }, extra || {}, { Superficie: value }),
+      geometry: {
+        type: 'Polygon',
+        coordinates: [[[x, 0], [x + 15, 0], [x + 15, 12], [x, 12], [x, 0]]],
+      },
+    });
+    return window.ManaShareCard.build({
+      title: 'Mapa de prueba',
+      valueKey: 'Superficie',
+      legendFormat: 'number',
+      lang: 'es',
+      geojson: {
+        type: 'FeatureCollection',
+        features: [
+          feat('Estados Unidos', -100, 300, { name: 'United States of America' }),
+          feat('República Democrática del Congo', -20, 200, { name: 'Democratic Republic of the Congo' }),
+          feat('Alemania', 60, 100, { name: 'Germany' }),
+        ],
+      },
+    });
+  });
+
+  expect(svg).toContain('Estados Unidos ·');
+  expect(svg).toContain('Rep. Dem. del Congo ·');
+  expect(svg).toContain('Alemania ·');
+  expect(svg).not.toContain('United States of America');
+  expect(svg).not.toContain('Democratic Republic of the Congo');
+  expect(svg).not.toContain('Germany ·');
+});
+
 test('public PDF honours the published map language', async ({ page }) => {
   // Un mapa publicado `lang:es` con solo etiqueta fuente inglesa: el contexto
   // público entrega el idioma del documento y el PDF traduce el topónimo.

@@ -139,9 +139,15 @@ async function _importRestoredGeoJSON(geo) {
     function addUngroupedFeature(f) {
       const props = f.properties || {};
       const color = props._manaColor || props.color || '#0ea5e9';
-      const name = props._manaName || props.name || t('geom_element');
       const g = f.geometry;
       if (!g) return;
+      const toponymApi = (typeof window !== 'undefined') ? window.ManaToponyms : null;
+      const isLine = /^Multi?LineString$/.test(g.type || '');
+      const lang = (typeof LANG !== 'undefined') ? LANG : null;
+      const resolved = (toponymApi && typeof toponymApi.featureLabel === 'function')
+        ? toponymApi.featureLabel(props, lang, { line: isLine, abbreviate: false })
+        : '';
+      const name = resolved || props._manaName || props['País'] || props.name || t('geom_element');
       let layer;
 
       if (g.type === 'Point') {

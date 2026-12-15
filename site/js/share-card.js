@@ -162,13 +162,13 @@
       .sort(function (a, b) { return b.properties[key] - a.properties[key]; })
       .slice(0, n);
   }
-  function featureLabel(f, key, format) {
+  function featureLabel(f, key, format, lang) {
     var p = f.properties || {};
     var api = (typeof window !== 'undefined' && window.ManaToponyms) ? window.ManaToponyms : null;
-    var lang = (typeof LANG !== 'undefined') ? LANG : null;
+    var mapLang = (lang != null && lang !== '') ? lang : ((typeof LANG !== 'undefined') ? LANG : null);
     var name = (api && typeof api.featureLabel === 'function')
-      ? api.featureLabel(p, lang, {})
-      : (p._manaName || p.name || p.Nombre || '');
+      ? api.featureLabel(p, mapLang, {})
+      : (p._manaName || p.País || p.name || p.Nombre || '');
     return name + ' · ' + fmt(p[key], format);
   }
   function featurePoint(p, f) {
@@ -196,7 +196,7 @@
       '<text x="' + lx.toFixed(1) + '" y="' + (ty + 7).toFixed(1) + '" text-anchor="' + anchor + '" font-family="' + FONT +
       '" font-weight="700" font-size="' + size + '" fill="' + INK + '">' + esc(text) + '</text>';
   }
-  function drawCallouts(p, feats, rect, cardW, key, format) {
+  function drawCallouts(p, feats, rect, cardW, key, format, lang) {
     if (!feats.length) return '';
     var pts = feats.map(function (f) { return featurePoint(p, f); });
     var xs = pts.filter(Boolean).map(function (q) { return q.x; });
@@ -214,11 +214,11 @@
     var top = rect.y + 60, bot = rect.y + rect.h - 40;
     rightFeat.forEach(function (o, i) {
       var ty = rightFeat.length === 1 ? (top + bot) / 2 : top + (bot - top) * i / (rightFeat.length - 1);
-      out += guide(p, o.f, featureLabel(o.f, key, format), rlx, ty, 'start', 22);
+      out += guide(p, o.f, featureLabel(o.f, key, format, lang), rlx, ty, 'start', 22);
     });
     leftFeat.forEach(function (o, i) {
       var ty = rect.y + rect.h + 46 + i * 40;
-      out += guide(p, o.f, featureLabel(o.f, key, format), 28, ty, 'start', 22);
+      out += guide(p, o.f, featureLabel(o.f, key, format, lang), 28, ty, 'start', 22);
     });
     return out;
   }
@@ -259,7 +259,7 @@
     } else {
       mapSvg = '<text x="' + (W / 2) + '" y="' + ((mapTop + mapBottom) / 2) + '" text-anchor="middle" font-family="' + FONT + '" font-size="22" fill="' + GRAY + '">Sin vista previa</text>';
     }
-    var calls = (ranked && proj) ? drawCallouts(proj, feats, rect, W, key, opts.legendFormat) : '';
+    var calls = (ranked && proj) ? drawCallouts(proj, feats, rect, W, key, opts.legendFormat, opts.lang) : '';
     var sourceSvg = source ? '<text x="' + (W - M) + '" y="' + (H - 40) + '" text-anchor="end" font-family="' + FONT + '" font-weight="400" font-size="16" fill="' + GRAY + '">' + esc(source) + '</text>' : '';
 
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
