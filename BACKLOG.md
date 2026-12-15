@@ -511,7 +511,7 @@
   abreviar nombres largos con criterio («Rep. Dem. del Congo»). Criterio: no
   vuelven a aparecer «United States of America» ni etiquetas en inglés.
 
-- [ ] **Marcadores vectoriales en el PDF**: sustituir el emoji del sistema por
+- [x] **Marcadores vectoriales en el PDF**: sustituir el emoji del sistema por (15-12)
   el SVG del catálogo `js/markers.js` para que el resultado sea idéntico en
   macOS, Windows, Linux e iOS y no dependa de la fuente de emoji. Criterio:
   mismo icono y tamaño relativo que en el editor.
