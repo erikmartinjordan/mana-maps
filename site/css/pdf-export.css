@@ -182,6 +182,10 @@
   --pdfx-picker-bg:#f7f2e8;
   --pdfx-picker-inset:rgba(255,255,255,.05);
 }
+/* El modal es autocontenido: en cualquier página donde se cargue (editor,
+   galería, visor público o una muestra aislada) mide igual que en la app, sin
+   depender de que `main.css` declare el box-sizing global. */
+.pdfx-overlay,.pdfx-overlay *,.pdfx-overlay *::before,.pdfx-overlay *::after{box-sizing:border-box}
 .pdfx-overlay[hidden]{display:none}
 html.pdfx-open,html.pdfx-open body{overflow:hidden}
 
@@ -269,7 +273,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 @keyframes pdfx-spin{to{transform:rotate(360deg)}}
 
 /* ── Columna lateral ── */
-.pdfx-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding-right:2px;scrollbar-width:thin}
+.pdfx-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:2px;scrollbar-width:thin}
 .pdfx-templates-block{display:flex;flex-direction:column;gap:5px;min-height:0;flex:0 0 auto}
 .pdfx-templates{display:flex;gap:6px;padding:2px 0 1px;min-width:0;flex:0 0 auto}
 /* La tarjeta base (.mana-choice-card) viene de ui-controls.css; aquí solo
@@ -427,6 +431,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
   font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
   color:var(--pdfx-muted);background:var(--pdfx-caption-bg);
   border:1px solid var(--pdfx-line);padding:2px 7px;border-radius:var(--pdfx-pill);white-space:nowrap}
+.pdfx-preview-wrap.is-picking.is-preview-off .pdfx-preview{display:none}
 .pdfx-preview-wrap.is-picking .pdfx-caption{display:none}
 .pdfx-picker{display:flex;flex-direction:column;gap:12px;width:100%;height:100%;min-height:0}
 .pdfx-picker[hidden],.pdfx-picker-sel[hidden]{display:none!important}
@@ -443,39 +448,68 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-picker-map:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
 .pdfx-picker-canvas{position:absolute;inset:0}
 .pdfx-picker-canvas svg{width:100%;height:100%;display:block}
-.pdfx-picker-sel{position:absolute;border:1.5px solid var(--pdfx-gold);border-radius:2px;pointer-events:auto;
-  cursor:move;box-shadow:0 0 0 9999px var(--pdfx-sel-mask)}
+.pdfx-picker-sel{position:absolute;border:2px solid var(--pdfx-gold);border-radius:3px;pointer-events:auto;
+  cursor:grab;box-shadow:0 0 0 1px var(--pdfx-sel-shadow),0 0 0 9999px var(--pdfx-sel-mask)}
+.pdfx-picker-map.is-moving .pdfx-picker-sel{cursor:grabbing;border-color:var(--pdfx-gold-soft)}
+.pdfx-picker-map.is-resizing .pdfx-picker-sel{border-color:var(--pdfx-gold-soft)}
 /* Guía del marco de la plantilla: proporción real del mapa en la hoja (trazo
-   discontinuo) y área segura interior reservada para etiquetas y datos. */
+   discontinuo) y área segura interior reservada para etiquetas y datos. Si la
+   zona ya coincide, su propio borde hace de guía y se oculta el doble trazo. */
 .pdfx-picker-frame{position:absolute;z-index:3;pointer-events:none;border:1.5px dashed var(--pdfx-gold);
-  border-radius:2px;box-shadow:0 0 0 1px var(--pdfx-sel-shadow)}
+  border-radius:3px;transition:border-color .16s ease}
+.pdfx-picker-frame.is-match,.pdfx-picker-frame.has-selection{border-color:transparent}
 .pdfx-picker-frame[hidden]{display:none!important}
-.pdfx-picker-safe{position:absolute;inset:var(--pdfx-safe-inset,8px);border:1px dashed var(--pdfx-warning);
-  border-radius:1px;opacity:.7}
+/* El área segura se reserva al componer la hoja, pero no se dibuja como
+   segundo recuadro sobre la zona: cualquier trazo interior (continuo,
+   discontinuo o por escuadras) se leía como un doble marco. El nodo se
+   conserva para la guía y las pruebas de estructura. */
+.pdfx-picker-safe{display:none}
 .pdfx-picker-frame-label{position:absolute;top:-9px;left:-1px;font-size:9px;font-weight:800;
   letter-spacing:.08em;text-transform:uppercase;color:var(--pdfx-muted);
   background:var(--pdfx-caption-bg);border:1px solid var(--pdfx-line);padding:2px 7px;
-  border-radius:var(--pdfx-pill);white-space:nowrap}
+  border-radius:var(--pdfx-pill);white-space:nowrap;pointer-events:none}
+.pdfx-picker-frame-label.is-match{color:var(--pdfx-ink)}
 .pdfx-picker-warning{font-size:11px;line-height:1.35;color:var(--pdfx-faint);margin:0;min-height:15px}
 .pdfx-picker-warning.is-match{color:var(--pdfx-gold)}
 .pdfx-picker-warning.is-mismatch{color:var(--pdfx-warning)}
-.pdfx-picker-handle{position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;border-radius:50%;
-  background:var(--pdfx-gold);box-shadow:0 0 0 2px var(--pdfx-sel-shadow);pointer-events:auto}
+/* Tiradores: esquinas cuadradas y bordes en píldora, con un área de agarre
+   invisible más grande que la pieza para ratón y táctil. */
+.pdfx-picker-handle{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:3px;
+  background:var(--pdfx-gold);border:1.5px solid var(--pdfx-sel-shadow);
+  box-shadow:0 1px 4px var(--pdfx-shadow-mid);pointer-events:auto;box-sizing:border-box;
+  transition:transform .12s ease,background .12s ease}
+.pdfx-picker-handle::before{content:'';position:absolute;inset:-8px;border-radius:999px}
+.pdfx-picker-handle:hover,.pdfx-picker-handle.is-active{background:var(--pdfx-gold-soft);transform:scale(1.14)}
 .pdfx-picker-handle[data-handle="nw"],.pdfx-picker-handle[data-handle="se"]{cursor:nwse-resize}
 .pdfx-picker-handle[data-handle="ne"],.pdfx-picker-handle[data-handle="sw"]{cursor:nesw-resize}
-.pdfx-picker-handle[data-handle="n"],.pdfx-picker-handle[data-handle="s"]{cursor:ns-resize}
-.pdfx-picker-handle[data-handle="e"],.pdfx-picker-handle[data-handle="w"]{cursor:ew-resize}
+.pdfx-picker-handle[data-handle="n"],.pdfx-picker-handle[data-handle="s"]{cursor:ns-resize;
+  width:22px;height:8px;margin:-4px 0 0 -11px;border-radius:var(--pdfx-pill)}
+.pdfx-picker-handle[data-handle="e"],.pdfx-picker-handle[data-handle="w"]{cursor:ew-resize;
+  width:8px;height:22px;margin:-11px 0 0 -4px;border-radius:var(--pdfx-pill)}
 .pdfx-picker-zoom{position:absolute;right:10px;top:10px;z-index:4;display:flex;flex-direction:column;gap:5px;
   padding:4px;border-radius:var(--pdfx-pill);background:var(--pdfx-card);border:1px solid var(--pdfx-control-line);
   box-shadow:0 10px 22px -16px var(--pdfx-shadow)}
 .pdfx-zoom-btn{width:27px;height:27px;background:transparent;border-color:transparent;color:var(--pdfx-muted)}
 .pdfx-zoom-btn:hover:not(:disabled){background:var(--pdfx-control);color:var(--pdfx-ink);border-color:var(--pdfx-line)}
 .pdfx-zoom-btn:disabled{opacity:.35;cursor:default}
+.pdfx-picker-recenter{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
+  display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--pdfx-pill);
+  background:var(--pdfx-card);color:var(--pdfx-ink);border:1px solid var(--pdfx-control-line);
+  font:inherit;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;
+  box-shadow:0 12px 24px -16px var(--pdfx-shadow)}
+.pdfx-picker-recenter[hidden]{display:none!important}
+.pdfx-picker-recenter .pdfx-ico{width:12px;height:12px;color:var(--pdfx-gold);opacity:1}
+.pdfx-picker-recenter:hover{background:var(--pdfx-control);border-color:var(--pdfx-line-strong)}
+.pdfx-picker-recenter:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
 .pdfx-picker-map.is-pan{cursor:grab}
 .pdfx-picker-map.is-panning{cursor:grabbing}
 .pdfx-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--pdfx-faint)}
+.pdfx-picker-foot-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
 .pdfx-picker-foot .pdfx-link{font:inherit;font-size:11px;font-weight:700;color:var(--pdfx-gold);
   background:none;border:0;cursor:pointer;padding:0}
+.pdfx-picker-preview-toggle{display:inline-flex;align-items:center;gap:4px}
+.pdfx-picker-preview-toggle .pdfx-ico{width:12px;height:12px;opacity:1}
+.pdfx-picker-preview-toggle[aria-pressed="false"]{color:var(--pdfx-muted)}
 /* Sin selección el enlace está deshabilitado y debe notarse: si no, parece una
    acción disponible que no hace nada al pulsarla. */
 .pdfx-picker-foot .pdfx-link:disabled{color:var(--pdfx-faint);opacity:.55;cursor:default}
@@ -536,5 +570,5 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 }
 @media (prefers-reduced-motion: reduce){
   .pdfx-preview img,.pdfx-picker,.pdfx-fallback{animation:none!important}
-  .pdfx-hint,.pdfx-status,.pdfx-ico{transition:none!important}
+  .pdfx-hint,.pdfx-status,.pdfx-ico,.pdfx-picker-handle,.pdfx-picker-frame{transition:none!important}
 }

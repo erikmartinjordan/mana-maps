@@ -247,13 +247,26 @@ El selector de región muestra una **guía del marco** sobre la miniatura del
 mapa: un rectángulo discontinuo con la proporción real que ocupa el mapa en la
 plantilla (`FRAME_ASPECT_FALLBACK` como respaldo y, en vivo, el rectángulo que
 captura `renderMap` en `state.mapFrameAspect`) y un **área segura** interior
-(`SAFE_AREA_INSET`, ~4,5 % del lado menor) reservada para etiquetas y datos. El
+(`SAFE_AREA_INSET`, ~4,5 % del lado menor) reservada para etiquetas y datos.
+El área segura no se dibuja sobre la miniatura: cualquier trazo interior se
+leía como un segundo marco sobre la zona; el margen se aplica al componer la
+hoja. El
 rótulo indica el formato de página (`A4 · vertical`, `A4 · horizontal`,
 `50×70 cm`). Si el recorte dibujado no comparte esa proporción, el aviso
 `#pdfx-picker-warning` explica que el encuadre se ajustará al marco; al aplicar,
 el lado corto se amplía (`normalizeAspectBounds`) para que el PDF llene la hoja
 sin bandas vacías y coincida con la guía. La tolerancia es
-`FRAME_ASPECT_TOLERANCE` (2 %).
+`FRAME_ASPECT_TOLERANCE` (2 %). La guía discontinua solo se ve antes de dibujar
+una zona; con una zona dibujada, su borde sólido es la única referencia
+(`has-selection`), coincida o no la proporción, para no superponer un segundo
+recuadro.
+Mantener **Mayús** al dibujar o al tirar de una esquina ajusta la zona a la
+proporción exacta del marco; los tiradores de esquina son cuadrados y los de
+borde, píldoras, con un área de agarre mayor que la pieza. Si se reabre el
+selector con una zona ya aplicada, el encuadre arranca centrado en ella; al
+hacer zoom o mover el mapa, un botón «Centrar zona» reaparece si la selección
+queda fuera de la vista. La vista previa flotante se puede ocultar y mostrar
+desde el pie del selector para no tapar la zona que se está ajustando.
 
 ### 5.4 Etiquetas
 

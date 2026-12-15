@@ -90,6 +90,7 @@
     close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     map: '<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2z"/><line x1="9" y1="3" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="21"/>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
     crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>',
     chevron: '<polyline points="6 9 12 15 18 9"/>',
@@ -3183,7 +3184,8 @@
             '<div class="pdfx-picker" id="pdfx-picker" hidden>' +
               '<div class="pdfx-picker-head">' +
                 '<div><b>' + esc(tr('Selecciona la zona', 'Select the area')) + '</b><span>' +
-                  esc(tr('Arrastra para encuadrar. Rueda o doble clic para zoom; Espacio o botón central para mover.', 'Drag to frame. Scroll or double-click to zoom; Space or middle-click to pan.')) + '</span></div>' +
+                  esc(tr('Arrastra para dibujar la zona. Mayús mantiene la proporción de la plantilla; rueda o doble clic para zoom y Espacio o botón central para mover.',
+                    'Drag to draw the area. Shift keeps the template ratio; scroll or double-click to zoom and Space or middle-click to pan.')) + '</span></div>' +
                 '<div class="pdfx-picker-actions">' +
                   '<button type="button" class="mana-btn mana-btn--ghost mana-btn--sm pdfx-btn" data-picker-cancel>' + esc(tr('Cancelar', 'Cancel')) + '</button>' +
                   '<button type="button" class="mana-btn mana-btn--primary mana-btn--sm pdfx-btn" data-picker-apply disabled>' + icon('check') + esc(tr('Aplicar', 'Apply')) + '</button>' +
@@ -3202,6 +3204,8 @@
                   '<span class="pdfx-picker-safe"></span>' +
                   '<span class="pdfx-picker-frame-label" id="pdfx-picker-frame-label"></span>' +
                 '</div>' +
+                '<button type="button" class="pdfx-picker-recenter" id="pdfx-picker-recenter" hidden>' +
+                  icon('crop') + '<span>' + esc(tr('Centrar zona', 'Center area')) + '</span></button>' +
                 '<div class="pdfx-picker-zoom" role="group" aria-label="' + esc(tr('Zoom del encuadre', 'Frame zoom')) + '">' +
                   '<button type="button" class="mana-icon-btn pdfx-zoom-btn" data-picker-zoom="out" aria-label="' + esc(tr('Alejar', 'Zoom out')) + '">' + icon('minus') + '</button>' +
                   '<button type="button" class="mana-icon-btn pdfx-zoom-btn" data-picker-zoom="reset" aria-label="' + esc(tr('Reiniciar zoom', 'Reset zoom')) + '" disabled>' + icon('reset') + '</button>' +
@@ -3211,7 +3215,11 @@
               '<p class="pdfx-picker-warning" id="pdfx-picker-warning" role="status" aria-live="polite" aria-atomic="true"></p>' +
               '<div class="pdfx-picker-foot"><span id="pdfx-picker-note" role="status" aria-live="polite" aria-atomic="true">' +
                 esc(tr('Ninguna zona seleccionada', 'No area selected')) + '</span>' +
-                '<button type="button" class="pdfx-link" data-picker-reset disabled>' + esc(tr('Limpiar zona', 'Clear area')) + '</button></div>' +
+                '<span class="pdfx-picker-foot-actions">' +
+                  '<button type="button" class="pdfx-link pdfx-picker-preview-toggle" data-picker-preview aria-pressed="true">' +
+                    icon('eye') + '<span>' + esc(tr('Ocultar vista previa', 'Hide preview')) + '</span></button>' +
+                  '<button type="button" class="pdfx-link" data-picker-reset disabled>' + esc(tr('Limpiar zona', 'Clear area')) + '</button>' +
+                '</span></div>' +
             '</div>' +
           '</div>' +
           '<div class="pdfx-side">' +
@@ -3544,6 +3552,22 @@
         onPickerZoom(btn.getAttribute('data-picker-zoom'));
       });
     });
+    var recenterBtn = wrap.querySelector('#pdfx-picker-recenter');
+    if (recenterBtn) {
+      recenterBtn.addEventListener('click', function () {
+        if (!pickerOpen()) return;
+        focusPickerSelection(1.45);
+        paintPicker();
+        var pickerMapEl = document.getElementById('pdfx-picker-map');
+        if (pickerMapEl) { try { pickerMapEl.focus({ preventScroll: true }); } catch (e) {} }
+      });
+    }
+    var previewToggle = wrap.querySelector('[data-picker-preview]');
+    if (previewToggle) {
+      previewToggle.addEventListener('click', function () {
+        setPickerPreviewVisible(previewToggle.getAttribute('aria-pressed') !== 'true');
+      });
+    }
     wrap.querySelector('[data-picker-apply]').addEventListener('click', applyRegionPicker);
     wrap.querySelector('[data-picker-cancel]').addEventListener('click', cancelRegionPicker);
     wrap.querySelector('[data-picker-reset]').addEventListener('click', resetRegionPicker);
@@ -4233,6 +4257,39 @@
       minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y)
     };
   }
+  // Rectángulo con la proporción del marco de la plantilla que nace en
+  // `anchor` y crece hacia (sx, sy). Respeta el tamaño mínimo y encaja dentro
+  // del mapa completo sin desbordar: es la base de Mayús al dibujar o
+  // redimensionar desde una esquina.
+  function aspectRectSigned(anchor, sx, sy, w, h, aspect, full, minW, minH) {
+    if (!(aspect > 0) || !isFinite(aspect)) return null;
+    w = Math.max(0, w || 0);
+    h = Math.max(0, h || 0);
+    if (!(w > 0) && !(h > 0)) { w = minW || 1; h = w / aspect; }
+    else if (!(w > 0)) w = h * aspect;
+    else if (!(h > 0)) h = w / aspect;
+    else if (w / h > aspect) h = w / aspect;
+    else w = h * aspect;
+    var needW = Math.max(minW || 0, (minH || 0) * aspect);
+    if (w < needW) { w = needW; h = w / aspect; }
+    if (full) {
+      var maxW = Math.max(0, sx > 0 ? full.maxX - anchor.x : anchor.x - full.minX);
+      var maxH = Math.max(0, sy > 0 ? full.maxY - anchor.y : anchor.y - full.minY);
+      var fit = Math.min(1, maxW / w, maxH / h);
+      if (fit < 1) { w *= fit; h *= fit; }
+    }
+    if (!(w > 0) || !(h > 0)) return null;
+    return geoRect(anchor, { x: anchor.x + sx * w, y: anchor.y + sy * h });
+  }
+  function pickerAspectRect(anchor, pt, aspect, full) {
+    if (!anchor || !pt) return null;
+    var dx = pt.x - anchor.x, dy = pt.y - anchor.y;
+    var sx = dx < 0 ? -1 : 1;
+    var sy = dy < 0 ? -1 : 1;
+    if (dx === 0 && full && anchor.x >= full.maxX) sx = -1;
+    if (dy === 0 && full && anchor.y >= full.maxY) sy = -1;
+    return aspectRectSigned(anchor, sx, sy, Math.abs(dx), Math.abs(dy), aspect, full, 0, 0);
+  }
   function clampBounds(b) {
     var full = state.picker && state.picker.full;
     if (!validBounds(b)) return null;
@@ -4249,6 +4306,56 @@
     var p = state.picker && state.picker.p;
     if (!validBounds(b) || !p) return { w: 0, h: 0 };
     return { w: (b.maxX - b.minX) * p.s, h: (b.maxY - b.minY) * p.s };
+  }
+  // La vista previa flotante puede tapar justo la esquina que se está
+  // ajustando. Se oculta con un botón del pie sin salir del selector.
+  function setPickerPreviewVisible(visible) {
+    var wrap = document.getElementById('pdfx-modal');
+    if (!wrap) return;
+    var holder = wrap.querySelector('.pdfx-preview-wrap');
+    if (holder) holder.classList.toggle('is-preview-off', !visible);
+    var btn = wrap.querySelector('[data-picker-preview]');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    btn.innerHTML = icon(visible ? 'eye' : 'eyeOff') + '<span>' +
+      esc(visible ? tr('Ocultar vista previa', 'Hide preview') : tr('Mostrar vista previa', 'Show preview')) + '</span>';
+  }
+  function setPickerRecenterVisible(visible) {
+    var btn = document.getElementById('pdfx-picker-recenter');
+    if (btn) btn.hidden = !visible;
+  }
+  function clearPickerDragUI() {
+    var pickerMap = document.getElementById('pdfx-picker-map');
+    if (pickerMap) pickerMap.classList.remove('is-panning', 'is-moving', 'is-resizing', 'is-drawing');
+    var sel = document.getElementById('pdfx-picker-sel');
+    if (sel) sel.querySelectorAll('.pdfx-picker-handle.is-active').forEach(function (h) {
+      h.classList.remove('is-active');
+    });
+  }
+  // Centra el encuadre del selector en la zona existente con margen para
+  // seguir ajustando. El rectángulo calculado siempre contiene la selección y
+  // queda dentro del mapa base (sin mostrar huecos vacíos).
+  function focusPickerSelection(pad) {
+    var pk = state.picker;
+    if (!pk || !validBounds(pk.sel) || !validBounds(pk.base)) return false;
+    var aspect = PICKER_W / PICKER_H;
+    var sel = pk.sel, base = pk.base;
+    var spanX = sel.maxX - sel.minX, spanY = sel.maxY - sel.minY;
+    if (!(spanX > 0) || !(spanY > 0)) return false;
+    var wantW = Math.max(spanX * pad, spanY * pad * aspect);
+    var wantH = wantW / aspect;
+    var baseW = base.maxX - base.minX, baseH = base.maxY - base.minY;
+    if (wantW > baseW || wantH > baseH) { wantW = baseW; wantH = baseH; }
+    var x0 = (sel.minX + sel.maxX) / 2 - wantW / 2;
+    var xMin = Math.max(base.minX, sel.maxX - wantW);
+    var xMax = Math.min(base.maxX - wantW, sel.minX);
+    if (xMin <= xMax) x0 = Math.max(xMin, Math.min(xMax, x0));
+    var y0 = (sel.minY + sel.maxY) / 2 - wantH / 2;
+    var yMin = Math.max(base.minY, sel.maxY - wantH);
+    var yMax = Math.min(base.maxY - wantH, sel.minY);
+    if (yMin <= yMax) y0 = Math.max(yMin, Math.min(yMax, y0));
+    pk.view = { minX: x0, maxX: x0 + wantW, minY: y0, maxY: y0 + wantH };
+    return true;
   }
   // «Limpiar zona» solo tiene sentido con una selección viva: sin ella el
   // botón aparece deshabilitado en vez de fingir una acción imposible.
@@ -4292,16 +4399,20 @@
     if (!el || !g) return;
     if (!pk || !validBounds(pk.sel) || !pk.p) {
       el.hidden = true;
+      setPickerRecenterVisible(false);
       updatePickerGuide();
       return;
     }
     var p = pk.p, v = pk.view, sel = pk.sel;
-    // Una zona fuera del encuadre actual no se pinta, pero sigue aplicada.
+    // Una zona fuera del encuadre actual no se pinta, pero sigue aplicada:
+    // se ofrece «Centrar zona» para no perderla al hacer zoom o desplazar.
     if (sel.maxX < v.minX || sel.minX > v.maxX || sel.maxY < v.minY || sel.minY > v.maxY) {
       el.hidden = true;
+      setPickerRecenterVisible(true);
       updatePickerGuide();
       return;
     }
+    setPickerRecenterVisible(false);
     var x1 = Math.max(0, Math.min(PICKER_W, p.tx(sel.minX)));
     var x2 = Math.max(0, Math.min(PICKER_W, p.tx(sel.maxX)));
     var y1 = Math.max(0, Math.min(PICKER_H, p.ty(sel.maxY)));
@@ -4365,16 +4476,39 @@
     var cssY = g.dy + (cy - gh / 2) * g.scale;
     var cssW = gw * g.scale;
     var cssH = gh * g.scale;
+    var ratio = (w / h) / aspect;
+    var matches = Math.abs(ratio - 1) <= FRAME_ASPECT_TOLERANCE;
     frameEl.style.left = cssX + 'px';
     frameEl.style.top = cssY + 'px';
     frameEl.style.width = Math.max(0, cssW) + 'px';
     frameEl.style.height = Math.max(0, cssH) + 'px';
     frameEl.style.setProperty('--pdfx-safe-inset', (Math.min(cssW, cssH) * SAFE_AREA_INSET).toFixed(1) + 'px');
+    frameEl.classList.toggle('is-match', matches);
+    frameEl.classList.toggle('is-mismatch', !matches);
+    // Con una zona ya dibujada, su borde sólido es la única referencia: la
+    // guía discontinua solo se muestra antes de elegir zona. Si no coincide la
+    // proporción, el aviso de debajo ya explica que se ajustará al marco.
+    frameEl.classList.toggle('has-selection', validBounds(pk.sel));
     frameEl.hidden = false;
     var label = document.getElementById('pdfx-picker-frame-label');
-    if (label) label.textContent = templateName(tpl) + ' · ' + tpl.size;
-    var ratio = (w / h) / aspect;
-    var matches = Math.abs(ratio - 1) <= FRAME_ASPECT_TOLERANCE;
+    if (label) {
+      label.textContent = templateName(tpl) + ' · ' + tpl.size;
+      label.classList.toggle('is-match', matches);
+      // El rótulo se pega al borde superior del marco, pero se mete dentro si
+      // el marco toca el borde del mapa para que nunca quede recortado.
+      var mapW = g.box.width || (PICKER_W * g.scale);
+      var mapH = g.box.height || (PICKER_H * g.scale);
+      var lw = label.offsetWidth || 0;
+      var lh = label.offsetHeight || 16;
+      var lx = cssX;
+      if (lx + lw > mapW - 4) lx = Math.max(4, mapW - lw - 4);
+      if (lx < 4) lx = 4;
+      var ly = cssY - lh + 3;
+      if (ly < 4) ly = cssY + 8;
+      if (ly + lh > mapH - 4) ly = Math.max(4, mapH - lh - 4);
+      label.style.left = (lx - cssX) + 'px';
+      label.style.top = (ly - cssY) + 'px';
+    }
     if (warning) {
       warning.classList.toggle('is-match', matches);
       warning.classList.toggle('is-mismatch', !matches);
@@ -4403,6 +4537,8 @@
         '<span>' + esc(tr('Cierra el selector y usa todo el mapa.', 'Close the picker and use the whole map.')) + '</span></div>';
       if (note) note.textContent = tr('No hay mapa que encuadrar', 'No map to frame');
       if (apply) apply.disabled = true;
+      setPickerRecenterVisible(false);
+      clearPickerDragUI();
       syncPickerReset();
       return;
     }
@@ -4439,6 +4575,10 @@
       touches: null,
       space: false
     };
+    // Si se reabre el selector con una zona ya aplicada, el encuadre arranca
+    // centrado en ella para poder ajustarla sin buscar una isla o provincia
+    // diminuta en el mapa completo.
+    focusPickerSelection(1.45);
     return true;
   }
   function setPickerView(view) {
@@ -4563,6 +4703,7 @@
     var pk = state.picker;
     var pts = pickerTouchPoints();
     if (!pk || pts.length < 2) return;
+    clearPickerDragUI();
     // Si había un rectángulo a medio dibujar, se descarta y se conserva el
     // anterior: el gesto de dos dedos nunca debe dejar una selección a medias.
     if (pk.drag && pk.drag.mode === 'draw') pk.sel = cloneBounds(pk.drag.orig);
@@ -4602,7 +4743,7 @@
   function onPickerPointerDown(e) {
     if (!pickerOpen()) return;
     if (e.button !== 0 && e.button !== 1) return;
-    if (e.target && e.target.closest && e.target.closest('.pdfx-picker-zoom')) return;
+    if (e.target && e.target.closest && (e.target.closest('.pdfx-picker-zoom') || e.target.closest('.pdfx-picker-recenter'))) return;
     var pt = pickerPoint(e);
     if (!pt) return;
     e.preventDefault();
@@ -4623,17 +4764,23 @@
     var inSel = e.target && e.target.closest ? e.target.closest('#pdfx-picker-sel') : null;
     var geo = clampGeoPoint(geoAtScreen(pt, pk.p));
     if (!geo) return;
+    var mapEl = document.getElementById('pdfx-picker-map');
+    clearPickerDragUI();
     if (e.button === 1 || (e.button === 0 && pk.space)) {
       pk.drag = { mode: 'pan', start: { x: pt.x, y: pt.y }, view: cloneBounds(pk.view), p: pk.p, pointerId: e.pointerId };
-      document.getElementById('pdfx-picker-map').classList.add('is-panning');
+      if (mapEl) mapEl.classList.add('is-panning');
     } else if (handle) {
+      handle.classList.add('is-active');
+      if (mapEl) mapEl.classList.add('is-resizing');
       pk.drag = {
         mode: 'resize', handle: handle.getAttribute('data-handle'),
         orig: cloneBounds(pk.sel), pointerId: e.pointerId
       };
     } else if (inSel && validBounds(pk.sel)) {
+      if (mapEl) mapEl.classList.add('is-moving');
       pk.drag = { mode: 'move', orig: cloneBounds(pk.sel), startGeo: geo, pointerId: e.pointerId };
     } else {
+      if (mapEl) mapEl.classList.add('is-drawing');
       pk.drag = {
         mode: 'draw', start: { x: pt.x, y: pt.y }, startGeo: geo,
         moved: false, orig: cloneBounds(pk.sel), pointerId: e.pointerId
@@ -4677,7 +4824,17 @@
         var note = document.getElementById('pdfx-picker-note');
         if (note) note.textContent = tr('Arrastra para definir la zona', 'Drag to define the area');
       }
-      pk.sel = clampBounds(geoRect(d.startGeo, geo));
+      var end = geo;
+      if (e.shiftKey) {
+        var locked = pickerAspectRect(d.startGeo, geo, frameAspect(), pk.full);
+        if (locked) {
+          end = {
+            x: locked.minX === d.startGeo.x ? locked.maxX : locked.minX,
+            y: locked.minY === d.startGeo.y ? locked.maxY : locked.minY
+          };
+        }
+      }
+      pk.sel = clampBounds(geoRect(d.startGeo, end));
     } else if (d.mode === 'move') {
       var ox = geo.x - d.startGeo.x, oy = geo.y - d.startGeo.y;
       var full = pk.full, orig = d.orig;
@@ -4688,15 +4845,29 @@
         minY: orig.minY + oy, maxY: orig.maxY + oy
       };
     } else if (d.mode === 'resize') {
-      pk.sel = resizePickerSelection(d.orig, d.handle, geo, pk);
+      pk.sel = resizePickerSelection(d.orig, d.handle, geo, pk, e.shiftKey);
     }
     drawPickerSel();
     updatePickerApply();
   }
-  function resizePickerSelection(orig, handle, geo, pk) {
+  function resizePickerSelection(orig, handle, geo, pk, lockAspect) {
     if (!validBounds(orig)) return null;
     var minW = PICKER_MIN_SEL_PX / pk.p.s;
     var minH = PICKER_MIN_SEL_PX / pk.p.s;
+    // Mayús en las esquinas mantiene la proporción exacta del marco: así la
+    // zona nace ya ajustada a la plantilla y no hay que corregirla después.
+    if (lockAspect && (handle === 'nw' || handle === 'ne' || handle === 'se' || handle === 'sw')) {
+      var anchor = {
+        x: handle.indexOf('w') >= 0 ? orig.maxX : orig.minX,
+        y: handle.indexOf('n') >= 0 ? orig.minY : orig.maxY
+      };
+      var sx = handle.indexOf('e') >= 0 ? 1 : -1;
+      var sy = handle.indexOf('n') >= 0 ? 1 : -1;
+      var w = Math.max(0, sx > 0 ? geo.x - anchor.x : anchor.x - geo.x);
+      var h = Math.max(0, sy > 0 ? geo.y - anchor.y : anchor.y - geo.y);
+      var locked = aspectRectSigned(anchor, sx, sy, w, h, frameAspect(), pk.full, minW, minH);
+      if (locked && validBounds(locked)) return locked;
+    }
     var b = cloneBounds(orig);
     if (handle.indexOf('w') >= 0) b.minX = Math.min(geo.x, b.maxX - minW);
     if (handle.indexOf('e') >= 0) b.maxX = Math.max(geo.x, b.minX + minW);
@@ -4717,6 +4888,7 @@
     if (d && d.mode === 'pinch') {
       if (!pk.touches || Object.keys(pk.touches).length < 2) {
         pk.drag = null;
+        clearPickerDragUI();
         updatePickerApply();
         updatePickerNote();
       }
@@ -4729,8 +4901,7 @@
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch (_) {}
-    var mapEl = document.getElementById('pdfx-picker-map');
-    if (mapEl) mapEl.classList.remove('is-panning');
+    clearPickerDragUI();
     if (d.mode === 'pan') { schedulePickerPaint(); return; }
     if (d.mode === 'draw') {
       var size = pickerSelPx(pk.sel);
@@ -4757,8 +4928,7 @@
     if (!pk) return;
     if (e && pk.touches) delete pk.touches[e.pointerId];
     pk.drag = null;
-    var mapEl = document.getElementById('pdfx-picker-map');
-    if (mapEl) mapEl.classList.remove('is-panning');
+    clearPickerDragUI();
     drawPickerSel();
     updatePickerApply();
     updatePickerNote();
@@ -4844,7 +5014,10 @@
       state.picker.space = false;
       state.picker.pointerId = null;
     }
-    if (pickerMap) pickerMap.classList.remove('is-pan', 'is-panning');
+    clearPickerDragUI();
+    if (pickerMap) pickerMap.classList.remove('is-pan');
+    setPickerPreviewVisible(true);
+    setPickerRecenterVisible(false);
     var picker = document.getElementById('pdfx-picker');
     if (picker) picker.hidden = true;
     var selEl = document.getElementById('pdfx-picker-sel');

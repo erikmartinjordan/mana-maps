@@ -334,3 +334,89 @@ test('the existing selection can be resized with its handles, moved and panned',
   await expect(page.locator('#pdfx-picker-note')).toHaveText('Zona seleccionada');
   await expect(page.locator('[data-picker-apply]')).toBeEnabled();
 });
+
+test('Shift locks the drawn zone and corner resizing to the template ratio', async ({ page }) => {
+  await bootPdfModal(page);
+  await chooseArea(page, 'region');
+  await expect(page.locator('#pdfx-picker')).toBeVisible();
+  const aspect = await page.evaluate(() => window.ManaPdfExport._debug.last.frameAspect);
+  const mapBox = await page.locator('#pdfx-picker-map').boundingBox();
+  const sel = page.locator('#pdfx-picker-sel');
+  const ratio = async () => {
+    const b = await sel.boundingBox();
+    return b.width / b.height;
+  };
+
+  // Mayús al dibujar ajusta el lado corto a la proporción del marco vigente.
+  await page.keyboard.down('Shift');
+  await page.mouse.move(mapBox.x + mapBox.width * 0.18, mapBox.y + mapBox.height * 0.18);
+  await page.mouse.down();
+  await page.mouse.move(mapBox.x + mapBox.width * 0.42, mapBox.y + mapBox.height * 0.42, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#pdfx-picker-note')).toHaveText('Zona seleccionada');
+  expect(Math.abs((await ratio()) - aspect)).toBeLessThan(0.06);
+  await expect(page.locator('#pdfx-picker-frame')).toHaveClass(/is-match/);
+
+  // Y al tirar de una esquina con Mayús la zona no pierde esa proporción.
+  const before = await sel.boundingBox();
+  const seBox = await page.locator('[data-handle="se"]').boundingBox();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(seBox.x + seBox.width / 2, seBox.y + seBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(seBox.x + seBox.width / 2 + 42, seBox.y + seBox.height / 2 + 12, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const after = await sel.boundingBox();
+  expect(after.width).toBeGreaterThan(before.width + 10);
+  expect(Math.abs((await ratio()) - aspect)).toBeLessThan(0.06);
+  await expect(page.locator('#pdfx-picker-frame')).toHaveClass(/is-match/);
+});
+
+test('the floating preview can be hidden while drawing and returns on reopen', async ({ page }) => {
+  await bootPdfModal(page);
+  await chooseArea(page, 'region');
+  await expect(page.locator('#pdfx-picker')).toBeVisible();
+  const preview = page.locator('#pdfx-preview');
+  const toggle = page.locator('[data-picker-preview]');
+  await expect(preview).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(preview).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toContainText('Mostrar vista previa');
+
+  await toggle.click();
+  await expect(preview).toBeVisible();
+  await expect(toggle).toContainText('Ocultar vista previa');
+
+  // Ocultarla no debe sobrevivir al cierre/cancelación del selector.
+  await toggle.click();
+  await expect(preview).toBeHidden();
+  await page.locator('[data-picker-cancel]').click();
+  await expect(page.locator('#pdfx-picker')).toBeHidden();
+  await chooseArea(page, 'region');
+  await expect(page.locator('#pdfx-picker')).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('reopening the picker frames the existing zone instead of the whole map', async ({ page }) => {
+  await bootPdfModal(page);
+  await chooseArea(page, 'region');
+  const mapBox = await page.locator('#pdfx-picker-map').boundingBox();
+  await page.mouse.move(mapBox.x + mapBox.width * 0.3, mapBox.y + mapBox.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(mapBox.x + mapBox.width * 0.55, mapBox.y + mapBox.height * 0.62, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('[data-picker-apply]')).toBeEnabled();
+  await page.locator('[data-picker-apply]').click();
+  await expect(page.locator('#pdfx-picker')).toBeHidden();
+
+  await chooseArea(page, 'region');
+  await expect(page.locator('#pdfx-picker')).toBeVisible();
+  await expect.poll(() => pickerZoom(page)).toBeGreaterThan(1.2);
+  await expect(page.locator('#pdfx-picker-sel')).toBeVisible();
+  await expect(page.locator('#pdfx-picker-note')).toHaveText('Zona seleccionada');
+});
