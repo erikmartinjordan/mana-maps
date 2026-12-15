@@ -609,13 +609,20 @@ body:has(> .frame) { display: flow-root; }
 }
 
 @media (max-width: 760px) {
+  /* Copyright y firma de X en la misma fila, centrados verticalmente. */
   .site-footer .site-footer__bottom {
-    display: grid;
-    grid-template-columns: 1fr;
-    justify-items: start;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
   }
+  .site-footer .site-footer__copyright {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .site-footer .site-footer__bottom .site-footer__author {
-    justify-self: end;
+    margin-left: auto;
   }
 }
