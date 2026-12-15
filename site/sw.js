@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mana-maps-pwa-v88';
+const CACHE_NAME = 'mana-maps-pwa-v89';
 const PRECACHE_URLS = [
   '/',
   '/map/',
@@ -29,7 +29,7 @@ const PRECACHE_URLS = [
   '/js/firebase.js',
   '/js/i18n.js?v=20261204c',
   '/js/basemap-config.js?v=1794000000',
-  '/js/markers.js?v=1791708010',
+  '/js/markers.js?v=20261215',
   '/js/modal.js?v=1776927826',
   '/js/map-core.js?v=20261206',
   '/js/ui-tooltip.js?v=20261202',

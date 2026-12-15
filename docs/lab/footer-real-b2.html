@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Opción B2 en el footer real · Maña Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9edf2;
+    color: #111827;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .lab-head { max-width: 1120px; margin: 0 auto; padding: 42px 24px 10px; }
+  .lab-head h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.03em; }
+  .lab-head p { margin: 0; color: #6b7280; font-size: 14px; line-height: 1.6; }
+  .lab-head code {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 6px;
+  }
+  .ctx { max-width: 1120px; margin: 34px auto 52px; padding: 0 24px; }
+  .ctx-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .ctx-tag {
+    font-family: 'DM Mono', monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    padding: 4px 9px; border-radius: 999px; background: #111827; color: #fff;
+  }
+  .ctx-tag--dark { background: #080909; color: #e8b86d; border: 1px solid rgba(255,255,255,.12); }
+  .ctx-title { font-size: 14px; font-weight: 700; color: #111827; }
+  .ctx-sub { color: #6b7280; font-size: 12.5px; }
+  .ctx-note { margin: 10px 2px 0; color: #6b7280; font-size: 12.5px; line-height: 1.5; }
+  .preview { border-radius: 18px; overflow: hidden; box-shadow: 0 14px 36px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06); }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     BASE REAL · site-footer.css + public-theme.css / home-dark.css
+     ══════════════════════════════════════════════════════════════════════ */
+  .theme-light {
+    --ground: #fbfcfd;
+    --ink: #111827;
+    --copy: #6b7280;
+    --quiet: #9ca3af;
+    --line: #e5e7eb;
+    --line-soft: #e5e7eb;
+    --accent: #0ea5e9;
+    background: #fff;
+  }
+  .theme-dark {
+    --ground: #080909;
+    --ink: #d9d5e1;
+    --bright: #f0edf4;
+    --copy: #9c9aa2;
+    --quiet: #737179;
+    --line: rgba(255, 255, 255, .08);
+    --line-soft: rgba(255, 255, 255, .045);
+    --accent: #e8b86d;
+    background: #080909;
+  }
+  .site-footer {
+    --sf-ink: var(--ink);
+    --sf-text: var(--copy);
+    --sf-muted: var(--quiet);
+    --sf-line: var(--line-soft);
+    --sf-soft: transparent;
+    --sf-sky: var(--accent);
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+    background: var(--ground);
+    color: var(--copy);
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .site-footer *,
+  .site-footer *::before,
+  .site-footer *::after { box-sizing: border-box; }
+  .site-footer a { color: inherit; text-decoration: none; }
+  .site-footer__inner {
+    width: min(1080px, calc(100% - 48px));
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 44px 0 40px;
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+    grid-template-areas: "lead groups" "bottom bottom";
+    gap: 34px 56px;
+  }
+  .site-footer__lead {
+    grid-area: lead;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 340px;
+  }
+  .site-footer__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+  }
+  .site-footer__brand img { width: 24px; height: 24px; opacity: .9; }
+  .site-footer__tagline {
+    margin: 2px 0 0;
+    color: var(--copy);
+    font-size: 13px;
+    line-height: 1.45;
+    letter-spacing: -.01em;
+  }
+  .site-footer__made { color: var(--quiet); font-size: 11.5px; letter-spacing: .03em; }
+  .site-footer__lang {
+    margin-top: 14px;
+    height: 32px;
+    padding: 0 13px;
+    line-height: 1;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    cursor: pointer;
+    transition: border-color .2s, color .2s;
+  }
+  .site-footer__lang:hover { border-color: rgba(232, 184, 109, .5); color: var(--accent); }
+  .theme-light .site-footer__lang:hover { border-color: #d1d5db; color: var(--ink); background: #f3f4f6; }
+  .site-footer__groups { grid-area: groups; display: flex; gap: 56px; }
+  .site-footer__group h2 {
+    margin: 0 0 10px;
+    color: var(--quiet);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .site-footer__links { display: grid; gap: 0; }
+  .site-footer__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    color: var(--copy);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color .2s;
+  }
+  .site-footer__links a:hover { color: #fff; }
+  .theme-light .site-footer__links a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .site-footer__bottom {
+    grid-area: bottom;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line-soft);
+    color: var(--quiet);
+    font-size: 11px;
+  }
+  .theme-light .site-footer__bottom { border-top: 1px dashed #d1d5db; }
+  @media (max-width: 760px) {
+    .site-footer__inner {
+      width: calc(100% - 40px);
+      padding: 36px 0 30px;
+      grid-template-columns: 1fr;
+      grid-template-areas: "lead" "groups" "bottom";
+      gap: 30px;
+    }
+    .site-footer__lead { padding-top: 0; gap: 6px; }
+    .site-footer__tagline { display: block; }
+    .site-footer__groups { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .site-footer__group--wide { grid-column: auto; }
+    .site-footer__links a { min-height: 44px; }
+    .site-footer__bottom {
+      align-self: auto;
+      justify-self: stretch;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     B2 · Píldora que se despliega (adaptada a ambos temas)
+     ══════════════════════════════════════════════════════════════════════ */
+  .b2__pill {
+    display: inline-flex;
+    align-items: center;
+    height: 38px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .b2__pill:hover,
+  .b2__pill:focus-within {
+    border-color: #111827;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+  }
+  .b2__pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .b2__photo {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+  }
+  .b2__reveal {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: max-width .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, padding .32s ease;
+  }
+  .b2__pill:hover .b2__reveal,
+  .b2__pill:focus-within .b2__reveal {
+    max-width: 190px;
+    opacity: 1;
+    padding: 0 8px 0 4px;
+  }
+  .b2__handle { color: var(--quiet); font-weight: 500; }
+  .b2__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #111827;
+    color: #fff;
+    flex-shrink: 0;
+    transition: background .2s, transform .2s, color .2s;
+  }
+  .b2__pill:hover .b2__icon { background: var(--accent); color: #080909; transform: rotate(-8deg); }
+  .b2__icon svg { width: 12px; height: 12px; fill: currentColor; }
+
+  /* Tema oscuro (portada) */
+  .theme-dark .b2__pill {
+    background: #111212;
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
+  }
+  .theme-dark .b2__pill:hover,
+  .theme-dark .b2__pill:focus-within {
+    border-color: rgba(232, 184, 109, .45);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+  }
+  .theme-dark .b2__photo { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+  .theme-dark .b2__handle { color: var(--quiet); }
+  .theme-dark .b2__icon { background: var(--accent); color: #080909; }
+  .theme-dark .b2__pill:hover .b2__icon { background: var(--bright); color: #080909; transform: rotate(-8deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .b2__reveal, .b2__icon, .b2__pill { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="lab-head">
+  <h1>Opción B2 integrada en el footer real</h1>
+  <p>Mismo markup, tokens y enlaces que el <code>site-footer</code> de producción, con la píldora desplegable en la barra inferior. Pasa el ratón o tabula hasta la píldora para ver cómo se despliega el nombre y el handle. Estrecha la ventana para comprobar el comportamiento móvil.</p>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     PORTADA · TEMA OSCURO
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="ctx">
+  <div class="ctx-head">
+    <span class="ctx-tag ctx-tag--dark">Tema oscuro</span>
+    <span class="ctx-title">Portada · /</span>
+    <span class="ctx-sub">home-dark.css</span>
+  </div>
+  <div class="preview theme-dark">
+    <footer class="site-footer" aria-label="Pie de página">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/">
+            <img src="../../site/favicon.svg" alt="" width="30" height="30">
+            <span>Maña Maps</span>
+          </a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button" aria-label="Cambiar idioma. Idioma actual: español. Cambiar a inglés"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group">
+            <h2>Producto</h2>
+            <div class="site-footer__links">
+              <a href="/map/">Crear mapa</a>
+              <a href="/gallery/">Galería</a>
+              <a href="/pricing/">Precios</a>
+            </div>
+          </section>
+          <section class="site-footer__group">
+            <h2>Recursos</h2>
+            <div class="site-footer__links">
+              <a href="/news/">News</a>
+              <a href="/changelog/">Changelog</a>
+              <a href="/open/">Estadísticas</a>
+              <a href="/map/?tutorial=1">Tutorial</a>
+              <a href="/tasks/">Tareas</a>
+            </div>
+          </section>
+          <section class="site-footer__group site-footer__group--wide">
+            <h2>Compañía</h2>
+            <div class="site-footer__links">
+              <a href="/about/">Acerca de</a>
+              <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+            </div>
+          </section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal"><span>Erik Martín</span><span class="b2__handle">@ErikMarJor</span></span>
+            <span class="b2__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="ctx-note">En la portada la píldora usa el fondo de panel oscuro (#111212), borde sutil y el icono de X en el ámbar de marca (#e8b86d). Al hover el borde se tiñe de ámbar y el icono invierte a blanco.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     PÁGINAS PÚBLICAS · TEMA CLARO
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="ctx">
+  <div class="ctx-head">
+    <span class="ctx-tag">Tema claro</span>
+    <span class="ctx-title">Páginas públicas · /about/ · /gallery/ · /pricing/…</span>
+    <span class="ctx-sub">site-footer.css + public-theme.css</span>
+  </div>
+  <div class="preview theme-light">
+    <footer class="site-footer" aria-label="Pie de página">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/">
+            <img src="../../site/favicon.svg" alt="" width="30" height="30">
+            <span>Maña Maps</span>
+          </a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button" aria-label="Cambiar idioma. Idioma actual: español. Cambiar a inglés"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group">
+            <h2>Producto</h2>
+            <div class="site-footer__links">
+              <a href="/map/">Crear mapa</a>
+              <a href="/gallery/">Galería</a>
+              <a href="/pricing/">Precios</a>
+            </div>
+          </section>
+          <section class="site-footer__group">
+            <h2>Recursos</h2>
+            <div class="site-footer__links">
+              <a href="/news/">News</a>
+              <a href="/changelog/">Changelog</a>
+              <a href="/open/">Estadísticas</a>
+              <a href="/map/?tutorial=1">Tutorial</a>
+              <a href="/tasks/">Tareas</a>
+            </div>
+          </section>
+          <section class="site-footer__group site-footer__group--wide">
+            <h2>Compañía</h2>
+            <div class="site-footer__links">
+              <a href="/about/">Acerca de</a>
+              <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+            </div>
+          </section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal"><span>Erik Martín</span><span class="b2__handle">@ErikMarJor</span></span>
+            <span class="b2__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="ctx-note">En las páginas públicas se mantiene la píldora blanca original con borde gris claro; al hover el contorno pasa a tinta, el icono gira ligeramente y toma el azul Maña (#0ea5e9).</p>
+</section>
+
+</body>
+</html>

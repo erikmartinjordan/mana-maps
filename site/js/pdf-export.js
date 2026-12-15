@@ -58,7 +58,7 @@
   var FRAME_ASPECT_TOLERANCE = 0.02;
 
   // Modos de calidad de la exportación. «Vectorial» conserva el pipeline
-  // jsPDF + svg2pdf y solo rasteriza lo que no es vectorizable (emoji); si el
+  // jsPDF + svg2pdf, con los marcadores del catálogo como SVG vectorial; si el
   // mapa es denso o faltan las librerías, cae al JPEG histórico. «Alta
   // calidad» mantiene el vector cuando puede y, en las zonas que hay que
   // rasterizar, escribe 300 DPI sin pérdida (FlateDecode) en vez de JPEG.
@@ -995,16 +995,117 @@
     return 'matrix(' + A.toFixed(8) + ' 0 0 ' + C.toFixed(8) + ' ' + B.toFixed(3) + ' ' + D.toFixed(3) + ')';
   }
 
-  function markerEmoji(props) {
-    var id = props._manaMarkerType || props.markerType;
-    if (!id) return '';
+  // Catálogo de marcadores (`js/markers.js`): los iconos del PDF son SVG
+  // vectoriales del propio catálogo (formas, iconos de línea y el arte SVG de
+  // los emoji), no glifos de la fuente emoji del sistema. Así la hoja se ve
+  // igual en macOS, Windows, Linux e iOS y no depende de fuentes instaladas.
+  function markerDef(props) {
+    var id = props && (props._manaMarkerType || props.markerType);
+    if (!id) return null;
     try {
-      if (typeof _mkFind === 'function') { var d = _mkFind(id); if (d && d.e) return d.e; }
+      if (typeof _mkFind === 'function') { var d = _mkFind(id); if (d) return d; }
       if (typeof MK !== 'undefined' && Array.isArray(MK)) {
-        for (var i = 0; i < MK.length; i++) if (MK[i].id === id) return MK[i].e || '';
+        for (var i = 0; i < MK.length; i++) if (MK[i].id === id) return MK[i];
       }
     } catch (e) {}
-    return '';
+    return null;
+  }
+  function markerEmoji(props) {
+    var d = markerDef(props);
+    return d && d.emoji ? (d.e || '') : '';
+  }
+  // Escala de los marcadores respecto a su tamaño en pantalla (px del editor
+  // → unidades de la hoja). Es la misma para todos para conservar el tamaño
+  // relativo entre iconos y emoji.
+  var MARKER_PRINT_SCALE = 0.42;
+  function markerEmojiRawSize(props) {
+    var n = Number(props && props._manaEmojiSize);
+    if (!(n > 0) && props && props.Area) {
+      try {
+        if (typeof _parseArea === 'function' && typeof _emojiSizeFromArea === 'function') {
+          n = _emojiSizeFromArea(_parseArea(props.Area));
+        }
+      } catch (e) {}
+    }
+    if (!(n > 0) && props && props._manaProperties && props._manaProperties.Area) {
+      try {
+        if (typeof _parseArea === 'function' && typeof _emojiSizeFromArea === 'function') {
+          n = _emojiSizeFromArea(_parseArea(props._manaProperties.Area));
+        }
+      } catch (e) {}
+    }
+    return n > 0 ? n : 34;
+  }
+  function markerEmojiPrintSize(props) {
+    // Sin recortes en el rango documentado (22–66): así el tamaño relativo
+    // entre dos puntos del mismo mapa se conserva exactamente igual que en el
+    // editor. Solo se acota lo absurdo.
+    return Math.max(7, Math.min(40, markerEmojiRawSize(props) * MARKER_PRINT_SCALE));
+  }
+  function markerShapeArt(type, color) {
+    var c = esc(color);
+    switch (type) {
+      case 'pin':
+        return { vw: 24, vh: 32, ax: 12, ay: 32, body: '<path d="M12 0C7.13 0 3 4.13 3 9c0 7.25 9 23 9 23s9-15.75 9-23c0-4.87-4.13-9-9-9z" fill="' + c + '" stroke="#ffffff" stroke-width="1.5"/><circle cx="12" cy="9" r="3.5" fill="#ffffff"/>' };
+      case 'square':
+        return { vw: 24, vh: 24, ax: 12, ay: 12, body: '<rect x="3" y="3" width="18" height="18" rx="3" fill="' + c + '" stroke="#ffffff" stroke-width="2"/>' };
+      case 'diamond':
+        return { vw: 24, vh: 24, ax: 12, ay: 12, body: '<rect x="4" y="4" width="16" height="16" rx="2" transform="rotate(45 12 12)" fill="' + c + '" stroke="#ffffff" stroke-width="2"/>' };
+      case 'triangle':
+        return { vw: 26, vh: 26, ax: 13, ay: 15, body: '<polygon points="12,3 22,21 2,21" fill="' + c + '" stroke="#ffffff" stroke-width="1.5"/>' };
+      case 'star':
+        return { vw: 26, vh: 26, ax: 13, ay: 13, body: '<polygon points="12,2 15,9 22,9 17,14 19,21 12,17 5,21 7,14 2,9 9,9" fill="' + c + '" stroke="#ffffff" stroke-width="1.2"/>' };
+      case 'hexagon':
+        return { vw: 26, vh: 26, ax: 13, ay: 13, body: '<polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="' + c + '" stroke="#ffffff" stroke-width="1.5"/>' };
+      case 'cross':
+        return { vw: 24, vh: 24, ax: 12, ay: 12, body: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="' + c + '" stroke="#ffffff" stroke-width="1.2"/>' };
+      case 'drop':
+        return { vw: 22, vh: 28, ax: 11, ay: 28, body: '<path d="M11 0C11 0 0 12 0 18a11 11 0 0022 0C22 12 11 0 11 0z" fill="' + c + '" stroke="#ffffff" stroke-width="1.5"/>' };
+      case 'flag':
+        return { vw: 24, vh: 28, ax: 4, ay: 27, body: '<line x1="4" y1="2" x2="4" y2="27" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><line x1="4" y1="2" x2="4" y2="27" stroke="' + c + '" stroke-width="1.5" stroke-linecap="round"/><path d="M4 3L20 7L4 14Z" fill="' + c + '" stroke="#ffffff" stroke-width="1.2"/>' };
+      case 'bolt':
+        return { vw: 24, vh: 26, ax: 12, ay: 13, body: '<polygon points="13,1 4,15 11,15 9,25 20,10 13,10" fill="' + c + '" stroke="#ffffff" stroke-width="1.3"/>' };
+      case 'heart':
+        return { vw: 26, vh: 26, ax: 13, ay: 22, body: '<path d="M12 21C12 21 3 14 3 8.5A4.5 4.5 0 017.5 4c1.74 0 3.41 1 4.5 2.09C13.09 5 14.76 4 16.5 4A4.5 4.5 0 0121 8.5C21 14 12 21 12 21z" fill="' + c + '" stroke="#ffffff" stroke-width="1.3"/>' };
+      default:
+        return markerShapeArt('pin', color);
+    }
+  }
+  function markerArt(props, color) {
+    var def = markerDef(props);
+    if (!def) return null;
+    if (def.emoji) {
+      if (!def.svg) return null;
+      return { id: def.id, kind: 'emoji', vw: 36, vh: 36, ax: 18, ay: 18, body: def.svg };
+    }
+    if (def.shape) {
+      if (def.id === 'circle') return null; // el punto genérico ya es un círculo
+      var shape = markerShapeArt(def.id, color);
+      shape.id = def.id; shape.kind = 'shape';
+      return shape;
+    }
+    if (!def.p) return null;
+    return {
+      id: def.id, kind: 'poi', vw: 28, vh: 28, ax: 14, ay: 14,
+      body: '<circle cx="14" cy="14" r="13" fill="' + esc(color) + '" stroke="#ffffff" stroke-width="2"/>' +
+        '<g transform="translate(4.5 4.5) scale(0.79)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="' + esc(def.p) + '"/></g>'
+    };
+  }
+  function markerPrintScale(art, props) {
+    return art.kind === 'emoji' ? markerEmojiPrintSize(props) / art.vw : MARKER_PRINT_SCALE;
+  }
+  function markerHasVector(props) {
+    return !!markerArt(props, '#000000');
+  }
+  function markerBox(art, props, x, y) {
+    var s = markerPrintScale(art, props);
+    return { x0: x - art.ax * s, y0: y - art.ay * s, w: art.vw * s, h: art.vh * s };
+  }
+  function markerSvg(art, props, x, y) {
+    var s = markerPrintScale(art, props);
+    var tx = x - art.ax * s, ty = y - art.ay * s;
+    return '<g class="pdfx-marker" data-marker-type="' + esc(art.id) + '" transform="translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ') scale(' + s.toFixed(4) + ')">' + art.body + '</g>';
   }
 
   // ── Optimización de geometría para la hoja ──
@@ -1299,9 +1400,9 @@
     // mismo criterio que alimenta leyenda, tabla, KPIs y etiquetas.
     var features = featuresInFrame(geo.features || [], opts.viewBounds);
 
-    // Presupuesto de puntos por página para la ruta vectorial. Los emoji
-    // siempre se conservan (son el marcador con significado); los puntos
-    // anónimos se muestrean de forma uniforme si exceden el límite.
+    // Presupuesto de puntos por página para la ruta vectorial. Los markers
+    // del catálogo (iconos y emoji vectoriales) siempre se conservan; los
+    // puntos anónimos se muestrean de forma uniforme si exceden el límite.
     var plainPointTotal = 0;
     if (!opts.skipPoints) {
       features.forEach(function (f) {
@@ -1309,7 +1410,7 @@
         if (pr._manaGroupHidden) return;
         var g = f.geometry;
         if (!g || (g.type !== 'Point' && g.type !== 'MultiPoint')) return;
-        if (markerEmoji(pr)) return;
+        if (markerEmoji(pr) || markerHasVector(pr)) return;
         plainPointTotal += g.type === 'Point' ? 1 : (g.coordinates || []).length;
       });
     }
@@ -1357,15 +1458,15 @@
         });
       } else if (g.type === 'Point' || g.type === 'MultiPoint') {
         // Los puntos normales de un mapa denso se rasterizan fuera del SVG.
-        if (opts.skipPoints && !markerEmoji(pr)) return;
+        var art = markerArt(pr, col);
+        if (opts.skipPoints && !art && !markerEmoji(pr)) return;
         var pts = g.type === 'Point' ? [g.coordinates] : g.coordinates;
         // Un mapa denso (antenas-moviles-espana: 70.000 puntos) con un
         // `<circle>` por punto genera un SVG de ~650 KB y seis mil nodos que
         // bloquean el hilo principal al parsear y rasterizar. Los puntos se
         // agrupan en un único `<path>` por capa con un subtrazado circular por
         // marca: mismo aspecto, una fracción de los nodos y del texto.
-        var dots = '', emojis = '';
-        var emoji = markerEmoji(pr);
+        var dots = '', markers = '';
         pts.forEach(function (c) {
           if (typeof c[0] !== 'number' || typeof c[1] !== 'number') return;
           var x = p.tx(wrapLonNear(c[0], p.lonCenter)), y = p.ty(mercY(c[1]));
@@ -1374,13 +1475,13 @@
           if (!isFinite(x) || !isFinite(y)) return;
           if (x < rect.x - 8 || x > rect.x + rect.w + 8 || y < rect.y - 8 || y > rect.y + rect.h + 8) return;
           stats.pointsIn++;
-          if (emoji) {
-            var sz = Number(pr._manaEmojiSize) || 22;
-            sz = Math.max(12, Math.min(34, sz * 0.42));
-            emojis += '<text x="' + x.toFixed(1) + '" y="' + (y + sz * 0.35).toFixed(1) + '" text-anchor="middle" font-size="' + sz.toFixed(1) + '" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,' + FONT + '">' + emoji + '</text>';
+          if (art) {
+            markers += markerSvg(art, pr, x, y);
             stats.pointsOut++;
             if (opts.labels && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
-              markerBoxes.push({ x0: x - sz / 2, y0: y - sz * 0.72, w: sz, h: sz, owner: idx });
+              var box = markerBox(art, pr, x, y);
+              box.owner = idx;
+              markerBoxes.push(box);
             }
           } else {
             if (pointStride > 1 && (plainPointIndex++ % pointStride !== 0)) return;
@@ -1402,7 +1503,7 @@
           points += '<use href="#' + dotId + '" fill="none" stroke="#fff" stroke-width="6.7" stroke-linecap="round"/>' +
             '<use href="#' + dotId + '" fill="none" stroke="' + col + '" stroke-width="4.2" stroke-linecap="round" stroke-opacity="0.92"/>';
         }
-        points += emojis;
+        points += markers;
       }
     });
 
@@ -2739,49 +2840,6 @@
       return false;
     }
   }
-  // Los emoji de marcador no son vectorizables como path: se congelan en PNG
-  // a 4× su tamaño de impresión (transparente) para que el PDF no dependa de
-  // la fuente emoji del sistema y se vean igual en macOS, Windows, Linux e iOS.
-  // En «Alta calidad» la escala sube a 300/72 (≈4,17×) para que la zona
-  // rasterizada también llegue a 300 DPI.
-  function inlineEmojiImages(svg, emojiScale) {
-    if (svg.indexOf('Emoji') === -1) return svg;
-    var scale = (typeof emojiScale === 'number' && emojiScale > 0) ? emojiScale : 4;
-    var cache = Object.create(null);
-    function emojiDataUrl(emoji, size) {
-      var key = emoji + '@' + size;
-      if (cache[key] !== undefined) return cache[key];
-      try {
-        var px = Math.max(24, Math.ceil(size * scale));
-        var canvas = document.createElement('canvas');
-        canvas.width = px; canvas.height = px;
-        var g = canvas.getContext('2d');
-        if (!g) { cache[key] = ''; return ''; }
-        g.clearRect(0, 0, px, px);
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.font = Math.round(px * 0.84) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        g.fillText(emoji, px / 2, px / 2);
-        cache[key] = canvas.toDataURL('image/png');
-      } catch (e) { cache[key] = ''; }
-      return cache[key];
-    }
-    return svg.replace(/<text\s+([^>]*font-family="[^"]*Emoji[^"]*"[^>]*)>([^<]*)<\/text>/g, function (all, attrs, emoji) {
-      var xm = /(?:^|\s)x="([^"]+)"/.exec(attrs);
-      var ym = /(?:^|\s)y="([^"]+)"/.exec(attrs);
-      var sm = /(?:^|\s)font-size="([^"]+)"/.exec(attrs);
-      var x = xm ? Number(xm[1]) : NaN;
-      var y = ym ? Number(ym[1]) : NaN;
-      var size = sm ? Number(sm[1]) : 22;
-      if (!isFinite(x) || !isFinite(y) || !isFinite(size) || !size) return all;
-      var src = emojiDataUrl(emoji, size);
-      if (!src) return all;
-      var left = (x - size / 2).toFixed(2);
-      var top = (y - size * 0.82).toFixed(2);
-      return '<image x="' + left + '" y="' + top + '" width="' + size.toFixed(2) + '" height="' + size.toFixed(2) +
-        '" preserveAspectRatio="xMidYMid meet" href="' + src + '"/>';
-    });
-  }
   function slugFilename(ctx) {
     return slugify(ctx.title) + '-mana-maps.pdf';
   }
@@ -2826,8 +2884,9 @@
     // horizontal) sale rotado a vertical. El resto de plantillas son verticales.
     var orientation = tpl.pw > tpl.ph ? 'landscape' : 'portrait';
     var doc = new window.jspdf.jsPDF({ unit: 'pt', format: [tpl.pw, tpl.ph], orientation: orientation, floatPrecision: 2 });
-    var emojiScale = (mode && mode.id === 'high') ? 300 / 72 : 4;
-    var prepared = inlineEmojiImages(svg, emojiScale);
+    // Los marcadores (incluidos los emoji) ya viajan como SVG vectorial del
+    // catálogo: no hace falta rasterizar ni depender de fuentes del sistema.
+    var prepared = svg;
     await registerPdfFonts(doc, prepared);
     if (isCancelled(cancelled)) throw abortError();
     var parsed = new DOMParser().parseFromString(prepared, 'image/svg+xml');
@@ -3006,7 +3065,7 @@
       if (pr._manaGroupHidden) return;
       var g = f.geometry;
       if (!g || (g.type !== 'Point' && g.type !== 'MultiPoint')) return;
-      if (markerEmoji(pr)) return;
+      if (markerEmoji(pr) || markerHasVector(pr)) return;
       var pts = g.type === 'Point' ? [g.coordinates] : g.coordinates;
       var kept = [];
       for (var i = 0; i < (pts || []).length; i++) {

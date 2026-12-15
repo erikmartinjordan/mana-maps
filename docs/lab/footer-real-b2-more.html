@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Más rutas cartográficas para el footer · Maña Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9edf2;
+    color: #111827;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s;
+  }
+  body.is-dark { background: #131415; color: #f0edf4; }
+
+  .lab-head { max-width: 1120px; margin: 0 auto; padding: 42px 24px 10px; }
+  .lab-head h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.03em; }
+  .lab-head p { margin: 0; color: #6b7280; font-size: 14px; line-height: 1.6; }
+  body.is-dark .lab-head p { color: #8b8e96; }
+  .lab-head code {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 6px;
+  }
+  body.is-dark .lab-head code { background: #1c1d1f; border-color: #2c2e31; color: #d9d5e1; }
+
+  .theme-switch {
+    display: inline-flex; gap: 4px; margin-top: 18px; padding: 4px;
+    border-radius: 999px; background: rgba(17, 24, 39, .08);
+  }
+  body.is-dark .theme-switch { background: rgba(255, 255, 255, .08); }
+  .theme-switch button {
+    border: 0; background: transparent; color: #6b7280;
+    font-family: 'DM Mono', monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+  }
+  body.is-dark .theme-switch button { color: #8b8e96; }
+  .theme-switch button.is-active { background: #fff; color: #111827; }
+  body.is-dark .theme-switch button.is-active { background: #e8b86d; color: #080909; }
+
+  .opt { max-width: 1120px; margin: 34px auto 50px; padding: 0 24px; }
+  .opt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .opt-tag {
+    display: inline-grid; place-items: center; min-width: 30px; height: 24px; padding: 0 8px;
+    border-radius: 999px; background: #111827; color: #fff;
+    font-family: 'DM Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  }
+  body.is-dark .opt-tag { background: #e8b86d; color: #080909; }
+  .opt-title { font-size: 14px; font-weight: 700; }
+  .opt-sub { font-size: 12.5px; color: #6b7280; }
+  body.is-dark .opt-sub { color: #8b8e96; }
+  .opt-note { margin: 10px 2px 0; color: #6b7280; font-size: 12.5px; line-height: 1.5; }
+  body.is-dark .opt-note { color: #8b8e96; }
+  .preview {
+    border-radius: 18px; overflow: hidden;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
+  }
+  body.is-dark .preview { box-shadow: 0 14px 36px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
+
+  /* Tokens reales */
+  .preview {
+    --ground: #fbfcfd;
+    --ink: #111827;
+    --bright: #f0edf4;
+    --copy: #6b7280;
+    --quiet: #9ca3af;
+    --line: #e5e7eb;
+    --line-soft: #e5e7eb;
+    --accent: #0ea5e9;
+    background: #fff;
+  }
+  body.is-dark .preview {
+    --ground: #080909;
+    --ink: #d9d5e1;
+    --bright: #f0edf4;
+    --copy: #9c9aa2;
+    --quiet: #737179;
+    --line: rgba(255, 255, 255, .08);
+    --line-soft: rgba(255, 255, 255, .045);
+    --accent: #e8b86d;
+    background: #080909;
+  }
+
+  /* Footer real */
+  .site-footer {
+    --sf-ink: var(--ink);
+    --sf-text: var(--copy);
+    --sf-muted: var(--quiet);
+    --sf-line: var(--line-soft);
+    --sf-sky: var(--accent);
+    margin: 0; padding: 0; border-top: 0;
+    background: var(--ground); color: var(--copy);
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 12.5px; line-height: 1.5; text-align: left;
+  }
+  .site-footer *, .site-footer *::before, .site-footer *::after { box-sizing: border-box; }
+  .site-footer a { color: inherit; text-decoration: none; }
+  .site-footer__inner {
+    width: min(1080px, calc(100% - 48px)); max-width: 1080px; margin: 0 auto;
+    padding: 44px 0 40px;
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+    grid-template-areas: "lead groups" "bottom bottom";
+    gap: 34px 56px;
+  }
+  .site-footer__lead {
+    grid-area: lead; display: flex; flex-direction: column; align-items: flex-start;
+    gap: 6px; max-width: 340px;
+  }
+  .site-footer__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: -.01em;
+  }
+  .site-footer__brand img { width: 24px; height: 24px; opacity: .9; }
+  .site-footer__tagline {
+    margin: 2px 0 0; color: var(--copy); font-size: 13px; line-height: 1.45; letter-spacing: -.01em;
+  }
+  .site-footer__made { color: var(--quiet); font-size: 11.5px; letter-spacing: .03em; }
+  .site-footer__lang {
+    margin-top: 14px; height: 32px; padding: 0 13px; line-height: 1;
+    border: 1px solid var(--line); border-radius: 999px; background: transparent;
+    color: var(--ink); font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 600;
+    letter-spacing: .08em; cursor: pointer; transition: border-color .2s, color .2s;
+  }
+  .site-footer__lang:hover { border-color: var(--line); color: var(--ink); }
+  body.is-dark .site-footer__lang:hover { border-color: rgba(232, 184, 109, .5); color: var(--accent); }
+  .site-footer__groups { grid-area: groups; display: flex; gap: 56px; }
+  .site-footer__group h2 {
+    margin: 0 0 10px; color: var(--quiet); font-size: 11px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  .site-footer__links { display: grid; gap: 0; }
+  .site-footer__links a {
+    display: inline-flex; align-items: center; min-height: 34px;
+    color: var(--copy); font-size: 13px; transition: color .2s;
+  }
+  .site-footer__links a:hover { color: var(--ink); }
+  body.is-dark .site-footer__links a:hover { color: #fff; }
+  .site-footer__bottom {
+    grid-area: bottom; display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding-top: 20px; border-top: 1px solid var(--line-soft);
+    color: var(--quiet); font-size: 11px;
+  }
+  body:not(.is-dark) .site-footer__bottom { border-top: 1px dashed #d1d5db; }
+  @media (max-width: 760px) {
+    .site-footer__inner {
+      width: calc(100% - 40px); padding: 36px 0 30px;
+      grid-template-columns: 1fr; grid-template-areas: "lead" "groups" "bottom"; gap: 30px;
+    }
+    .site-footer__lead { padding-top: 0; gap: 6px; }
+    .site-footer__tagline { display: block; }
+    .site-footer__groups { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .site-footer__group--wide { grid-column: auto; }
+    .site-footer__links a { min-height: 44px; }
+    .site-footer__bottom {
+      align-self: auto; justify-self: stretch; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin: 0;
+    }
+  }
+
+  /* Base B2 · píldora colapsada que se disuelve y libera la composición */
+  .b2__pill {
+    position: relative;
+    display: inline-flex; align-items: center;
+    height: 38px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: #fff; color: var(--ink);
+    font-size: 12px; font-weight: 600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+    transition: background .22s, border-color .22s, box-shadow .22s;
+  }
+  body.is-dark .b2__pill { background: #111212; box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
+  .b2__pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .free-pill:hover, .free-pill:focus-within {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .b2__photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
+  body.is-dark .b2__photo { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+  .b2__reveal {
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    transition: max-width .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, padding .32s ease;
+  }
+  .free-pill:hover .b2__reveal,
+  .free-pill:focus-within .b2__reveal { max-width: 220px; opacity: 1; padding: 0 10px 0 4px; }
+  .b2__icon {
+    display: inline-grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #111827; color: #fff; flex-shrink: 0;
+    transition: background .2s, color .2s;
+  }
+  .b2__icon svg { width: 12px; height: 12px; fill: currentColor; }
+  body.is-dark .b2__icon { background: var(--accent); color: #080909; }
+
+  /* Texto limpio en dos líneas, siempre alineado */
+  .free-label {
+    position: relative; z-index: 3;
+    flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1;
+  }
+  .free-name {
+    display: block; color: var(--ink); font-size: 11.5px; font-weight: 700;
+    letter-spacing: -.01em; line-height: 1.15;
+  }
+  .free-handle {
+    display: block; color: var(--quiet); font-family: 'DM Mono', monospace;
+    font-size: 9.5px; font-weight: 500; line-height: 1.2;
+  }
+  .free-pill:hover .free-label,
+  .free-pill:focus-within .free-label {
+    padding: 0 10px 0 4px;
+    text-shadow: 0 0 5px var(--ground), 0 0 5px var(--ground), 0 0 2px var(--ground);
+  }
+
+  /* Piezas libres */
+  .free-photo {
+    position: relative; z-index: 4;
+    transform: translate(var(--pX, 0px), var(--pY, 0px)) rotate(var(--pRot, 0deg)) scale(var(--pScale, 1));
+    transition: transform .55s cubic-bezier(.2, 1.35, .3, 1);
+  }
+  .free-icon {
+    position: relative; z-index: 4;
+    transform: translate(var(--xX, 0px), var(--xY, 0px)) rotate(var(--xRot, 0deg)) scale(var(--xScale, 1));
+    transition: transform .55s cubic-bezier(.2, 1.35, .3, 1), background .2s, color .2s;
+  }
+  .free-pill:hover .free-icon,
+  .free-pill:focus-within .free-icon { background: var(--accent); color: #080909; }
+  body.is-dark .free-pill:hover .free-icon,
+  body.is-dark .free-pill:focus-within .free-icon { background: var(--bright); color: #080909; }
+
+  /* Ruta SVG común */
+  .free-route {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    overflow: visible; pointer-events: none;
+    color: var(--accent);
+    opacity: 0; transition: opacity .15s ease;
+    z-index: 1;
+  }
+  .free-pill.is-route .free-route { opacity: .95; }
+  .free-route-path {
+    fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round;
+    stroke-dasharray: 0.016 0.015;
+  }
+  .free-route-mask-path {
+    fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round;
+    stroke-dasharray: 1; stroke-dashoffset: 1;
+  }
+  .free-pill.is-route .free-route-mask-path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset .6s cubic-bezier(.3, .1, .2, 1);
+  }
+
+  /* N1 · explorador caminando por la ruta */
+  .n1__walker {
+    fill: var(--accent); stroke: var(--ground); stroke-width: 1.4;
+    opacity: 0;
+  }
+  .free-pill.is-route .n1__walker { opacity: 1; }
+
+  /* N2 · curvas de nivel */
+  .n2__topo {
+    position: absolute; inset: -34px -18px;
+    width: calc(100% + 36px); height: calc(100% + 68px);
+    pointer-events: none; overflow: visible;
+    color: var(--accent);
+    opacity: 0; transform: scale(.96);
+    transition: opacity .45s ease, transform .65s cubic-bezier(.2, .8, .2, 1);
+    z-index: 0;
+  }
+  .n2__pill:hover .n2__topo,
+  .n2__pill:focus-within .n2__topo { opacity: .38; transform: scale(1); }
+  .n2__topo path { fill: none; stroke: currentColor; stroke-width: .85; vector-effect: non-scaling-stroke; }
+
+  /* N3 · ruta con giro y flecha */
+  .n3__arrow-head { fill: var(--accent); }
+
+  /* N4 · brújula / rumbo */
+  .n4__name-row { display: inline-flex; align-items: center; gap: 5px; }
+  .n4__compass {
+    display: inline-grid; place-items: center;
+    width: 11px; height: 11px; color: var(--accent); flex-shrink: 0;
+  }
+  .n4__compass svg {
+    width: 100%; height: 100%;
+    transform: rotate(var(--bearing, 0deg));
+    transition: transform .65s cubic-bezier(.2, 1.2, .3, 1);
+  }
+  .n4__handle { padding-left: 16px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .free-photo, .free-icon, .n2__topo, .n4__compass svg { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="lab-head">
+  <h1>Más alternativas cartográficas para el footer real</h1>
+  <p>Cuatro variantes nuevas de la familia «la píldora se disuelve y la ruta conecta foto y X». Pasa el ratón o tabula por cada una; la pose y el trazado cambian en cada pasada. El nombre y el handle se mantienen siempre limpios y alineados.</p>
+  <div class="theme-switch" role="group" aria-label="Tema del footer">
+    <button type="button" data-theme="light" class="is-active">Claro</button>
+    <button type="button" data-theme="dark">Oscuro</button>
+  </div>
+</header>
+
+<!-- N1 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">N1</span><span class="opt-title">Explorador en ruta</span><span class="opt-sub">un punto recorre el camino aleatorio</span></div>
+  <div class="preview">
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill free-pill n1__pill" data-variant="n1" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo free-photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal free-label"><span class="free-name">Erik Martín</span><span class="free-handle">@ErikMarJor</span></span>
+            <span class="b2__icon free-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+            <svg class="free-route" aria-hidden="true" focusable="false">
+              <defs><mask id="route-mask-n1" maskUnits="userSpaceOnUse" x="-60" y="-60" width="360" height="160"><path class="free-route-mask-path" pathLength="1" d=""></path></mask></defs>
+              <path class="free-route-path" pathLength="1" mask="url(#route-mask-n1)" d=""></path>
+              <circle class="n1__walker" r="3"></circle>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Misma composición libre, pero además un punto viaja por la ruta recién dibujada de la foto hasta la X, como un marcador recorriendo el trayecto.</p>
+</section>
+
+<!-- N2 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">N2</span><span class="opt-title">Curvas de nivel</span><span class="opt-sub">topografía tenue detrás de la ruta</span></div>
+  <div class="preview">
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill free-pill n2__pill" data-variant="n2" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo free-photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal free-label"><span class="free-name">Erik Martín</span><span class="free-handle">@ErikMarJor</span></span>
+            <span class="b2__icon free-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+            <svg class="n2__topo" viewBox="0 0 260 104" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path d="M-10 74 C 18 50, 44 84, 72 66 S 118 30, 148 52 S 196 92, 228 58 S 256 30, 280 44"></path>
+              <path d="M-10 86 C 20 66, 46 96, 76 78 S 120 46, 152 66 S 198 102, 232 70 S 258 46, 280 60"></path>
+              <path d="M-10 62 C 16 34, 48 68, 78 52 S 122 14, 150 38 S 194 78, 226 44 S 252 12, 280 28"></path>
+              <path d="M14 48 C 36 26, 62 50, 88 38 S 130 4, 158 26 S 198 64, 228 30 S 250 2, 274 16"></path>
+            </svg>
+            <svg class="free-route" aria-hidden="true" focusable="false">
+              <defs><mask id="route-mask-n2" maskUnits="userSpaceOnUse" x="-60" y="-60" width="360" height="160"><path class="free-route-mask-path" pathLength="1" d=""></path></mask></defs>
+              <path class="free-route-path" pathLength="1" mask="url(#route-mask-n2)" d=""></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Al desaparecer la píldora emergen detrás unas curvas de nivel tenues en el color de acento, que enmarcan la ruta sin añadir ninguna caja ni fondo.</p>
+</section>
+
+<!-- N3 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">N3</span><span class="opt-title">Ruta con giro y flecha</span><span class="opt-sub">trazado aleatorio con lazada y dirección</span></div>
+  <div class="preview">
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill free-pill n3__pill" data-variant="n3" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo free-photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal free-label"><span class="free-name">Erik Martín</span><span class="free-handle">@ErikMarJor</span></span>
+            <span class="b2__icon free-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+            <svg class="free-route" aria-hidden="true" focusable="false">
+              <defs>
+                <mask id="route-mask-n3" maskUnits="userSpaceOnUse" x="-60" y="-60" width="360" height="160"><path class="free-route-mask-path" pathLength="1" d=""></path></mask>
+                <marker id="n3-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path class="n3__arrow-head" d="M0 0L10 5L0 10z"></path></marker>
+              </defs>
+              <path class="free-route-path n3__path" pathLength="1" mask="url(#route-mask-n3)" marker-end="url(#n3-arrow)" d=""></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">La ruta puede hacer una lazada/giro amplio antes de llegar a la X, que queda marcada con una pequeña punta de flecha en el color de acento.</p>
+</section>
+
+<!-- N4 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">N4</span><span class="opt-title">Brújula y rumbo</span><span class="opt-sub">la aguja apunta hacia el icono de X</span></div>
+  <div class="preview">
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill free-pill n4__pill" data-variant="n4" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo free-photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal free-label">
+              <span class="n4__name-row">
+                <span class="n4__compass" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12L19 5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></span>
+                <span class="free-name">Erik Martín</span>
+              </span>
+              <span class="free-handle n4__handle">@ErikMarJor</span>
+            </span>
+            <span class="b2__icon free-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+            <svg class="free-route" aria-hidden="true" focusable="false">
+              <defs><mask id="route-mask-n4" maskUnits="userSpaceOnUse" x="-60" y="-60" width="360" height="160"><path class="free-route-mask-path" pathLength="1" d=""></path></mask></defs>
+              <path class="free-route-path" pathLength="1" mask="url(#route-mask-n4)" d=""></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Junto al nombre aparece una brújula mínima cuya aguja gira hasta apuntar en la dirección real que une la foto con el icono de X en cada pose aleatoria. El handle queda alineado bajo el nombre.</p>
+</section>
+
+<script>
+  document.querySelectorAll('.theme-switch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var dark = btn.getAttribute('data-theme') === 'dark';
+      document.body.classList.toggle('is-dark', dark);
+      document.querySelectorAll('.theme-switch button').forEach(function (b) {
+        b.classList.toggle('is-active', b === btn);
+      });
+    });
+  });
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  document.querySelectorAll('.free-pill').forEach(function (pill) {
+    var variant = pill.getAttribute('data-variant');
+    var svg = pill.querySelector('.free-route');
+    var routePath = pill.querySelector('.free-route-path');
+    var maskPath = pill.querySelector('.free-route-mask-path');
+    var maskEl = pill.querySelector('mask');
+    var timer = null;
+    var pose = {};
+
+    function smoothPath(pts) {
+      if (pts.length < 2) return '';
+      var d = 'M ' + pts[0].x.toFixed(2) + ' ' + pts[0].y.toFixed(2);
+      for (var i = 0; i < pts.length - 1; i++) {
+        var p0 = pts[Math.max(i - 1, 0)];
+        var p1 = pts[i];
+        var p2 = pts[i + 1];
+        var p3 = pts[Math.min(i + 2, pts.length - 1)];
+        var cp1x = p1.x + (p2.x - p0.x) / 6;
+        var cp1y = p1.y + (p2.y - p0.y) / 6;
+        var cp2x = p2.x - (p3.x - p1.x) / 6;
+        var cp2y = p2.y - (p3.y - p1.y) / 6;
+        d += ' C ' + cp1x.toFixed(2) + ' ' + cp1y.toFixed(2) + ', ' +
+             cp2x.toFixed(2) + ' ' + cp2y.toFixed(2) + ', ' +
+             p2.x.toFixed(2) + ' ' + p2.y.toFixed(2);
+      }
+      return d;
+    }
+
+    function randomizePose() {
+      var dir = Math.random() < 0.5 ? 1 : -1;
+      var pY = -dir * (11 + Math.random() * 8);
+      var xY =  dir * (11 + Math.random() * 8);
+      var pX = (Math.random() - 0.5) * 14;
+      var xX = (Math.random() - 0.5) * 14;
+      var pRot = -dir * (8 + Math.random() * 12);
+      var xRot =  dir * (12 + Math.random() * 16);
+      var pScale = 1.04 + Math.random() * 0.08;
+      var xScale = 1.05 + Math.random() * 0.12;
+
+      pill.style.setProperty('--pX', pX.toFixed(2) + 'px');
+      pill.style.setProperty('--pY', pY.toFixed(2) + 'px');
+      pill.style.setProperty('--pRot', pRot.toFixed(2) + 'deg');
+      pill.style.setProperty('--pScale', pScale.toFixed(3));
+      pill.style.setProperty('--xX', xX.toFixed(2) + 'px');
+      pill.style.setProperty('--xY', xY.toFixed(2) + 'px');
+      pill.style.setProperty('--xRot', xRot.toFixed(2) + 'deg');
+      pill.style.setProperty('--xScale', xScale.toFixed(3));
+
+      pose = { pY: pY, xY: xY, pX: pX, xX: xX, pScale: pScale, xScale: xScale };
+
+      if (variant === 'n4') {
+        var dx = (pill.offsetWidth || 221) - 36 + (xX - pX);
+        var dy = (xY - pY);
+        var bearing = Math.atan2(dy, dx) * 180 / Math.PI;
+        pill.style.setProperty('--bearing', bearing.toFixed(1) + 'deg');
+      }
+    }
+
+    function buildRoute() {
+      var w = pill.offsetWidth || 200;
+      var h = pill.offsetHeight || 38;
+      if (w < 100) return;
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      maskEl.setAttribute('x', -80);
+      maskEl.setAttribute('y', -80);
+      maskEl.setAttribute('width', w + 160);
+      maskEl.setAttribute('height', h + 160);
+
+      var r = 9.8 * pose.pScale;
+      var rx = 9.8 * pose.xScale;
+      var startX = 18 + pose.pX + r;
+      var startY = 19 + pose.pY + r;
+      var endX = w - 18 + pose.xX - rx;
+      var endY = 19 + pose.xY + rx;
+      var inner = 9 + Math.floor(Math.random() * 5);
+      var waves = 3 + Math.random() * 3.2;
+      var amplitude = 3.4 + Math.random() * 2.8;
+      var phase = Math.random() * Math.PI * 2;
+      var pts = [{ x: startX, y: startY }];
+
+      for (var i = 1; i <= inner; i++) {
+        var t = i / (inner + 1);
+        var envelope = Math.sin(Math.PI * t);
+        var linearY = startY + (endY - startY) * t;
+        var wobble = Math.sin(t * 11.3 + phase * 1.9) * 0.8;
+        var wave = (amplitude + wobble) * envelope * Math.sin(waves * Math.PI * 2 * t + phase);
+        var jitter = (Math.random() - 0.5) * 2.8 * envelope;
+        var xJitter = (Math.random() - 0.5) * 4.5 * envelope;
+        pts.push({
+          x: startX + (endX - startX) * t + xJitter,
+          y: linearY + wave + jitter
+        });
+      }
+
+      if (variant === 'n3') {
+        // Añade una lazada amplia a mitad de camino
+        var loopSide = Math.random() < 0.5 ? 1 : -1;
+        var midT = 0.52;
+        var mx = startX + (endX - startX) * midT;
+        var my = startY + (endY - startY) * midT;
+        var loop = {
+          a: { x: mx - 26, y: my + loopSide * 18 },
+          b: { x: mx + 26, y: my - loopSide * 22 },
+          c: { x: mx + 6, y: my + loopSide * 6 }
+        };
+        var insertAt = Math.max(2, Math.round(pts.length * 0.5));
+        pts.splice(insertAt, 0, loop.a, loop.b, loop.c);
+      }
+
+      pts.push({ x: endX, y: endY });
+
+      var d = smoothPath(pts);
+      routePath.setAttribute('d', d);
+      maskPath.setAttribute('d', d);
+
+      if (variant === 'n1') {
+        var walker = svg.querySelector('.n1__walker');
+        if (walker) {
+          walker.innerHTML = '';
+          var anim = document.createElementNS(SVG_NS, 'animateMotion');
+          anim.setAttribute('dur', '1.15s');
+          anim.setAttribute('path', d);
+          anim.setAttribute('fill', 'freeze');
+          walker.appendChild(anim);
+          if (typeof anim.beginElement === 'function') anim.beginElement();
+        }
+      }
+
+      pill.classList.add('is-route');
+    }
+
+    function openRoute() {
+      clearTimeout(timer);
+      pill.classList.remove('is-route');
+      randomizePose();
+      timer = setTimeout(buildRoute, 330);
+    }
+    function closeRoute() {
+      clearTimeout(timer);
+      pill.classList.remove('is-route');
+      ['--pX','--pY','--pRot','--pScale','--xX','--xY','--xRot','--xScale'].forEach(function (v) {
+        pill.style.removeProperty(v);
+      });
+      if (variant === 'n1') {
+        var walker = svg.querySelector('.n1__walker');
+        if (walker) walker.innerHTML = '';
+      }
+    }
+
+    pill.addEventListener('mouseenter', openRoute);
+    pill.addEventListener('mouseleave', closeRoute);
+    pill.addEventListener('focusin', openRoute);
+    pill.addEventListener('focusout', closeRoute);
+  });
+</script>
+</body>
+</html>

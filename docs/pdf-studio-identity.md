@@ -177,16 +177,19 @@ La hoja se diseña en píxeles CSS a 1x. La descarga usa un pipeline **vectorial
 (jsPDF + svg2pdf): el mapa viaja como paths, las tarjetas como rectángulos y el
 texto como texto real con DM Sans/DM Mono embebidas (solo las variantes que la
 hoja usa). Así el PDF es seleccionable/buscable y sigue nítido al ampliar. Los
-emoji de marcador se congelan en PNG a 4× su tamaño de impresión para no
-depender de la fuente emoji del sistema. El raster a 2x (2.2x el cartel) queda
-como respaldo cuando los recursos no están disponibles o el mapa es muy denso.
+marcadores (formas, iconos de línea y emoji) se pintan como SVG vectorial del
+catálogo `site/js/markers.js`: los emoji llevan su arte vectorial incrustado en
+el propio catálogo, así que no dependen de la fuente emoji del sistema y la hoja
+se ve igual en macOS, Windows, Linux e iOS. El raster a 2x (2.2x el cartel)
+queda como respaldo cuando los recursos no están disponibles o el mapa es muy
+denso.
 
 El estudio ofrece tres modos de calidad:
 
 - **Vectorial** (por defecto): jsPDF + svg2pdf; si el mapa es denso o faltan las
   librerías, cae al JPEG histórico a 2x.
 - **Alta calidad (300 DPI)**: conserva el vector cuando puede y, en las zonas
-  que hay que rasterizar (mapas densos, emoji), usa 300 DPI sin pérdida
+  que hay que rasterizar (mapas densos), usa 300 DPI sin pérdida
   (`FlateDecode`, equivalente a PNG) en lugar de JPEG.
 - **Borrador**: evita el vector y rasteriza a 96 DPI JPEG para obtener el
   archivo más ligero.

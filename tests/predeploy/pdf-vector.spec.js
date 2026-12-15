@@ -96,6 +96,7 @@ test('the downloaded PDF is vector, embeds DM Sans and stays searchable', async 
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#pdfx-download').click();
+  await expect(page.locator('#pdfx-status')).toHaveText('PDF descargado ✓');
   const download = await downloadPromise;
   const file = await download.path();
 
@@ -117,24 +118,34 @@ test('the downloaded PDF is vector, embeds DM Sans and stays searchable', async 
   const debug = await page.evaluate(() => JSON.parse(JSON.stringify(window.ManaPdfExport._debug.last)));
   expect(debug.vector).toBe(true);
   expect(debug.buildBytes).toBeGreaterThan(1_000);
-
-  await expect(page.locator('#pdfx-status')).toHaveText('PDF descargado ✓');
 });
 
-test('emoji markers are frozen as high-resolution images, not system-font text', async ({ page }) => {
+test('emoji markers travel as catalog vector SVG, not images or system-font text', async ({ page }) => {
   await bootVector(page, POINT_GEO);
+
+  // El preview ya sustituye el emoji por el SVG vectorial del catálogo.
+  const preview = await page.evaluate(async () => {
+    const img = document.querySelector('#pdfx-preview img');
+    if (!img || !img.src) return '';
+    const res = await fetch(img.src);
+    return res.text();
+  });
+  expect(preview).toContain('data-marker-type="emoji_building"');
+  expect(preview).not.toContain('🏢');
+  expect(preview).not.toMatch(/font-family="[^"]*Emoji/);
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#pdfx-download').click();
   const download = await downloadPromise;
   const { text } = readPdf(await download.path());
 
-  // El emoji viaja como imagen PNG incrustada (sin depender del font emoji del
-  // sistema) y el resto de la página sigue siendo vectorial.
-  expect((text.match(/\/Subtype \/Image/g) || []).length).toBeGreaterThanOrEqual(1);
+  // Ni imágenes ni texto con fuente emoji: el marcador es un grupo de paths
+  // vectoriales del catálogo y el resto de la página sigue siendo vectorial.
+  expect(text).not.toMatch(/\/Subtype \/Image/);
   expect(text).not.toMatch(/DCTDecode/);
   expect(text).toMatch(/\/BaseFont \/DM#20Sans/);
   expect((text.match(/T[jJ]/g) || []).length).toBeGreaterThan(3);
+  expect((text.match(/\/MediaBox \[0 0 595\.28/) || []).length).toBe(1);
 });
 
 test('the vector PDF weighs less than the raster fallback for the same page', async ({ page }) => {
@@ -158,4 +169,85 @@ test('the vector PDF weighs less than the raster fallback for the same page', as
   expect(rasterDebug.vector).not.toBe(true);
   // El criterio del BACKLOG: el vector no solo es nítido, también pesa menos.
   expect(vectorBytes.length).toBeLessThan(rasterBytes.length);
+});
+
+test('catalog shape and line markers are drawn as vector icons in the sheet', async ({ page }) => {
+  const iconGeo = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {
+          _manaName: 'Pin de prueba',
+          _manaColor: '#c98474',
+          Dato: 'Marcador de forma',
+          _manaGroupName: 'Iconos',
+          _manaGroupId: 'iconos',
+          _manaMarkerType: 'pin',
+        },
+        geometry: { type: 'Point', coordinates: [-4, 40] },
+      },
+      {
+        type: 'Feature',
+        properties: {
+          _manaName: 'Casa de prueba',
+          _manaColor: '#7fb3d5',
+          Dato: 'Icono de catálogo',
+          _manaGroupName: 'Iconos',
+          _manaGroupId: 'iconos',
+          _manaMarkerType: 'home',
+        },
+        geometry: { type: 'Point', coordinates: [-2, 39] },
+      },
+      {
+        type: 'Feature',
+        properties: {
+          _manaName: 'Sol de prueba',
+          _manaColor: '#e8b86d',
+          Dato: 'Emoji con círculos',
+          _manaGroupName: 'Iconos',
+          _manaGroupId: 'iconos',
+          _manaMarkerType: 'emoji_sun',
+          _manaEmojiSize: 30,
+        },
+        geometry: { type: 'Point', coordinates: [0, 41] },
+      },
+      {
+        type: 'Feature',
+        properties: {
+          _manaName: 'Juego de prueba',
+          _manaColor: '#9fb98a',
+          Dato: 'Emoji con grupos',
+          _manaGroupName: 'Iconos',
+          _manaGroupId: 'iconos',
+          _manaMarkerType: 'emoji_game',
+          _manaEmojiSize: 44,
+        },
+        geometry: { type: 'Point', coordinates: [2, 41] },
+      },
+    ],
+  };
+  await bootVector(page, iconGeo);
+
+  const preview = await page.evaluate(async () => {
+    const img = document.querySelector('#pdfx-preview img');
+    if (!img || !img.src) return '';
+    const res = await fetch(img.src);
+    return res.text();
+  });
+  expect(preview).toContain('data-marker-type="pin"');
+  expect(preview).toContain('data-marker-type="home"');
+  expect(preview).toContain('data-marker-type="emoji_sun"');
+  expect(preview).toContain('data-marker-type="emoji_game"');
+  expect(preview).not.toContain('☀️');
+  expect(preview).not.toContain('🎮');
+  expect(preview).not.toContain('pdfx-clip-dossier-dots-0');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pdfx-download').click();
+  const download = await downloadPromise;
+  const { text } = readPdf(await download.path());
+  expect(text).not.toMatch(/\/Subtype \/Image/);
+  expect(text).not.toMatch(/DCTDecode/);
+  expect(text).toMatch(/\/BaseFont \/DM#20Sans/);
 });

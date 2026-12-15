@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B2 · variantes cartográficas en el footer real · Maña Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9edf2;
+    color: #111827;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s;
+  }
+  body.is-dark { background: #131415; color: #f0edf4; }
+
+  .lab-head { max-width: 1120px; margin: 0 auto; padding: 42px 24px 10px; }
+  .lab-head h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.03em; }
+  .lab-head p { margin: 0; color: #6b7280; font-size: 14px; line-height: 1.6; }
+  body.is-dark .lab-head p { color: #8b8e96; }
+  .lab-head code {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 6px;
+  }
+  body.is-dark .lab-head code { background: #1c1d1f; border-color: #2c2e31; color: #d9d5e1; }
+
+  .theme-switch {
+    display: inline-flex; gap: 4px; margin-top: 18px; padding: 4px;
+    border-radius: 999px; background: rgba(17, 24, 39, .08);
+  }
+  body.is-dark .theme-switch { background: rgba(255, 255, 255, .08); }
+  .theme-switch button {
+    border: 0; background: transparent; color: #6b7280;
+    font-family: 'DM Mono', monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+  }
+  body.is-dark .theme-switch button { color: #8b8e96; }
+  .theme-switch button.is-active { background: #fff; color: #111827; }
+  body.is-dark .theme-switch button.is-active { background: #e8b86d; color: #080909; }
+
+  .opt { max-width: 1120px; margin: 34px auto 50px; padding: 0 24px; }
+  .opt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .opt-tag {
+    display: inline-grid; place-items: center; min-width: 28px; height: 24px; padding: 0 8px;
+    border-radius: 999px; background: #111827; color: #fff;
+    font-family: 'DM Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  }
+  body.is-dark .opt-tag { background: #e8b86d; color: #080909; }
+  .opt-title { font-size: 14px; font-weight: 700; }
+  .opt-sub { font-size: 12.5px; color: #6b7280; }
+  body.is-dark .opt-sub { color: #8b8e96; }
+  .opt-note { margin: 10px 2px 0; color: #6b7280; font-size: 12.5px; line-height: 1.5; }
+  body.is-dark .opt-note { color: #8b8e96; }
+  .preview {
+    border-radius: 18px; overflow: hidden;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
+  }
+  body.is-dark .preview { box-shadow: 0 14px 36px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     Tokens reales · claro por defecto, oscuro con body.is-dark
+     ══════════════════════════════════════════════════════════════════════ */
+  .preview {
+    --ground: #fbfcfd;
+    --ink: #111827;
+    --bright: #f0edf4;
+    --copy: #6b7280;
+    --quiet: #9ca3af;
+    --line: #e5e7eb;
+    --line-soft: #e5e7eb;
+    --accent: #0ea5e9;
+    background: #fff;
+  }
+  body.is-dark .preview {
+    --ground: #080909;
+    --ink: #d9d5e1;
+    --bright: #f0edf4;
+    --copy: #9c9aa2;
+    --quiet: #737179;
+    --line: rgba(255, 255, 255, .08);
+    --line-soft: rgba(255, 255, 255, .045);
+    --accent: #e8b86d;
+    background: #080909;
+  }
+
+  .site-footer {
+    --sf-ink: var(--ink);
+    --sf-text: var(--copy);
+    --sf-muted: var(--quiet);
+    --sf-line: var(--line-soft);
+    --sf-sky: var(--accent);
+    margin: 0; padding: 0; border-top: 0;
+    background: var(--ground);
+    color: var(--copy);
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 12.5px; line-height: 1.5; text-align: left;
+  }
+  .site-footer *, .site-footer *::before, .site-footer *::after { box-sizing: border-box; }
+  .site-footer a { color: inherit; text-decoration: none; }
+  .site-footer__inner {
+    width: min(1080px, calc(100% - 48px)); max-width: 1080px; margin: 0 auto;
+    padding: 44px 0 40px;
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+    grid-template-areas: "lead groups" "bottom bottom";
+    gap: 34px 56px;
+  }
+  .site-footer__lead {
+    grid-area: lead; display: flex; flex-direction: column; align-items: flex-start;
+    gap: 6px; max-width: 340px;
+  }
+  .site-footer__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: -.01em;
+  }
+  .site-footer__brand img { width: 24px; height: 24px; opacity: .9; }
+  .site-footer__tagline {
+    margin: 2px 0 0; color: var(--copy); font-size: 13px; line-height: 1.45; letter-spacing: -.01em;
+  }
+  .site-footer__made { color: var(--quiet); font-size: 11.5px; letter-spacing: .03em; }
+  .site-footer__lang {
+    margin-top: 14px; height: 32px; padding: 0 13px; line-height: 1;
+    border: 1px solid var(--line); border-radius: 999px; background: transparent;
+    color: var(--ink); font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 600;
+    letter-spacing: .08em; cursor: pointer; transition: border-color .2s, color .2s;
+  }
+  .site-footer__lang:hover { border-color: var(--line); color: var(--ink); }
+  body.is-dark .site-footer__lang:hover { border-color: rgba(232, 184, 109, .5); color: var(--accent); }
+  .site-footer__groups { grid-area: groups; display: flex; gap: 56px; }
+  .site-footer__group h2 {
+    margin: 0 0 10px; color: var(--quiet); font-size: 11px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  .site-footer__links { display: grid; gap: 0; }
+  .site-footer__links a {
+    display: inline-flex; align-items: center; min-height: 34px;
+    color: var(--copy); font-size: 13px; transition: color .2s;
+  }
+  .site-footer__links a:hover { color: var(--ink); }
+  body.is-dark .site-footer__links a:hover { color: #fff; }
+  .site-footer__bottom {
+    grid-area: bottom; display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding-top: 20px; border-top: 1px solid var(--line-soft);
+    color: var(--quiet); font-size: 11px;
+  }
+  body:not(.is-dark) .site-footer__bottom { border-top: 1px dashed #d1d5db; }
+  @media (max-width: 760px) {
+    .site-footer__inner {
+      width: calc(100% - 40px); padding: 36px 0 30px;
+      grid-template-columns: 1fr; grid-template-areas: "lead" "groups" "bottom"; gap: 30px;
+    }
+    .site-footer__lead { padding-top: 0; gap: 6px; }
+    .site-footer__tagline { display: block; }
+    .site-footer__groups { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .site-footer__group--wide { grid-column: auto; }
+    .site-footer__links a { min-height: 44px; }
+    .site-footer__bottom {
+      align-self: auto; justify-self: stretch; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin: 0;
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     Base B2 compartida
+     ══════════════════════════════════════════════════════════════════════ */
+  .b2__pill {
+    position: relative;
+    display: inline-flex; align-items: center;
+    height: 38px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: #fff; color: var(--ink);
+    font-size: 12px; font-weight: 600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .b2__pill:hover, .b2__pill:focus-within {
+    border-color: var(--ink);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+  }
+  body.is-dark .b2__pill {
+    background: #111212; box-shadow: 0 2px 10px rgba(0, 0, 0, .28);
+  }
+  body.is-dark .b2__pill:hover,
+  body.is-dark .b2__pill:focus-within {
+    border-color: rgba(232, 184, 109, .45);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+  }
+  .b2__pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .b2__photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
+  body.is-dark .b2__photo { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+  .b2__reveal {
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    transition: max-width .32s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, padding .32s ease;
+  }
+  .b2__pill:hover .b2__reveal,
+  .b2__pill:focus-within .b2__reveal { max-width: 220px; opacity: 1; padding: 0 8px 0 4px; }
+  .b2__handle { color: var(--quiet); font-weight: 500; }
+  .b2__icon {
+    display: inline-grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #111827; color: #fff; flex-shrink: 0;
+    transition: background .2s, transform .2s, color .2s;
+  }
+  .b2__icon svg { width: 12px; height: 12px; fill: currentColor; }
+  .b2__pill:hover .b2__icon { background: var(--accent); color: #080909; transform: rotate(-8deg); }
+  body.is-dark .b2__icon { background: var(--accent); color: #080909; }
+  body.is-dark .b2__pill:hover .b2__icon { background: var(--bright); color: #080909; transform: rotate(-8deg); }
+
+  /* ── M1 · Pin de mapa que cae sobre la foto ──────────────────────────── */
+  .m1__photo-wrap { position: relative; width: 28px; height: 28px; flex-shrink: 0; }
+  .m1__photo-wrap .b2__photo { width: 100%; height: 100%; }
+  .m1__pin {
+    position: absolute; top: -10px; left: 50%;
+    width: 14px; height: 14px; margin-left: -7px;
+    color: var(--accent);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25));
+    opacity: 0;
+    transform: translateY(-7px) scale(.55);
+    transform-origin: 50% 100%;
+    transition: opacity .18s ease, transform .22s cubic-bezier(.2, 1.4, .4, 1);
+    pointer-events: none;
+  }
+  .m1__pin svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  .b2__pill:hover .m1__pin,
+  .b2__pill:focus-within .m1__pin {
+    opacity: 1; transform: translateY(0) scale(1);
+    animation: m1drop .46s cubic-bezier(.2, 1.5, .4, 1);
+  }
+  @keyframes m1drop {
+    0% { transform: translateY(-10px) scale(.5); }
+    60% { transform: translateY(1px) scale(1.08); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  /* ── M2 · Ruta ondulada aleatoria de foto a X ────────────────────────── */
+  .m2__route {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity .15s ease;
+    z-index: 1;
+  }
+  .m2__pill.is-route .m2__route { opacity: .95; }
+  .m2__route-path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-dasharray: 0.016 0.015;
+  }
+  .m2__route-mask-path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .m2__pill.is-route .m2__route-mask-path {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset .6s cubic-bezier(.3, .1, .2, 1);
+  }
+
+  /* Al hover la píldora se disuelve: la foto, el texto y la X quedan libres */
+  .m2__pill,
+  .m2__pill:hover,
+  .m2__pill:focus-within,
+  body.is-dark .m2__pill:hover,
+  body.is-dark .m2__pill:focus-within {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    transition: background .22s ease, border-color .22s ease, box-shadow .22s ease;
+  }
+  .m2__photo {
+    position: relative;
+    z-index: 3;
+    transform: translate(var(--m2-photo-x, 0px), var(--m2-photo-y, 0px)) rotate(var(--m2-photo-rot, 0deg)) scale(var(--m2-photo-scale, 1));
+    transition: transform .55s cubic-bezier(.2, 1.35, .3, 1);
+  }
+  .m2__icon,
+  .b2__pill:hover .m2__icon,
+  .b2__pill:focus-within .m2__icon,
+  body.is-dark .b2__pill:hover .m2__icon,
+  body.is-dark .b2__pill:focus-within .m2__icon {
+    position: relative;
+    z-index: 3;
+    transform: translate(var(--m2-x-x, 0px), var(--m2-x-y, 0px)) rotate(var(--m2-x-rot, 0deg)) scale(var(--m2-x-scale, 1));
+    transition: transform .55s cubic-bezier(.2, 1.35, .3, 1), background .2s, color .2s;
+  }
+  .m2__pill:hover .m2__icon,
+  .m2__pill:focus-within .m2__icon {
+    background: var(--accent);
+    color: #080909;
+  }
+  body.is-dark .m2__pill:hover .m2__icon,
+  body.is-dark .m2__pill:focus-within .m2__icon {
+    background: var(--bright);
+    color: #080909;
+  }
+  .m2__label {
+    position: relative;
+    z-index: 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    line-height: 1;
+  }
+  .m2__label-name {
+    display: block;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.15;
+  }
+  .m2__label-handle {
+    display: block;
+    color: var(--quiet);
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+  .m2__pill:hover .m2__label,
+  .m2__pill:focus-within .m2__label {
+    padding: 0 10px 0 4px;
+    text-shadow: 0 0 5px var(--ground), 0 0 5px var(--ground), 0 0 2px var(--ground);
+  }
+
+  /* ── M3 · Coordenadas de Barcelona en dos líneas ─────────────────────── */
+  .m3__reveal {
+    display: inline-flex; align-items: center;
+    max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    transition: max-width .36s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, padding .36s ease;
+  }
+  .b2__pill:hover .m3__reveal,
+  .b2__pill:focus-within .m3__reveal { max-width: 260px; opacity: 1; padding: 0 8px 0 4px; }
+  .m3__meta { display: flex; flex-direction: column; line-height: 1.15; }
+  .m3__name { font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .m3__sub {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 1px;
+    font-family: 'DM Mono', monospace; font-size: 9.5px; font-weight: 500;
+    color: var(--quiet);
+  }
+  .m3__compass {
+    width: 10px; height: 10px; flex-shrink: 0;
+    color: var(--accent);
+    transition: transform .55s cubic-bezier(.2, .8, .2, 1);
+  }
+  .m3__compass svg { display: block; width: 100%; height: 100%; }
+  .b2__pill:hover .m3__compass,
+  .b2__pill:focus-within .m3__compass { transform: rotate(135deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .b2__reveal, .m3__reveal, .m3__compass, .b2__icon, .b2__pill, .m1__pin, .m2__trail { transition: none; }
+    .b2__pill:hover .m1__pin, .b2__pill:focus-within .m1__pin { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="lab-head">
+  <h1>B2 con ADN cartográfico · en el footer real</h1>
+  <p>Tres variantes de la píldora desplegable que ya te gusta, con un guiño sutil a los mapas. Pasa el ratón o tabula hasta cada píldora y cambia entre tema claro y oscuro.</p>
+  <div class="theme-switch" role="group" aria-label="Tema del footer">
+    <button type="button" data-theme="light" class="is-active">Claro</button>
+    <button type="button" data-theme="dark">Oscuro</button>
+  </div>
+</header>
+
+<!-- M1 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">M1</span><span class="opt-title">Pin que cae sobre la foto</span><span class="opt-sub">mismo despliegue · microdetalle de marcador</span></div>
+  <div class="preview">
+    <footer class="site-footer" aria-label="Pie de página">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <span class="m1__photo-wrap">
+              <img class="b2__photo" src="erik-profile.jpg" alt="" width="28" height="28">
+              <span class="m1__pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></span>
+            </span>
+            <span class="b2__reveal"><span>Erik Martín</span><span class="b2__handle">@ErikMarJor</span></span>
+            <span class="b2__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">La píldora es idéntica a B2; al desplegarse, un marcador de mapa cae y rebota suavemente sobre la foto. En tema claro el pin es azul Maña; en oscuro, ámbar.</p>
+</section>
+
+<!-- M2 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">M2</span><span class="opt-title">Ruta punteada hasta la X</span><span class="opt-sub">sin píldora al hover · posiciones y camino aleatorios</span></div>
+  <div class="preview">
+    <footer class="site-footer" aria-label="Pie de página">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill m2__pill" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo m2__photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="b2__reveal m2__label"><span class="m2__label-name">Erik Martín</span><span class="m2__label-handle">@ErikMarJor</span></span>
+            <span class="b2__icon m2__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+            <svg class="m2__route" aria-hidden="true" focusable="false">
+              <defs>
+                <mask id="m2-route-mask" maskUnits="userSpaceOnUse" x="-40" y="-40" width="320" height="120">
+                  <path class="m2__route-mask-path" pathLength="1" d=""></path>
+                </mask>
+              </defs>
+              <path class="m2__route-path" pathLength="1" mask="url(#m2-route-mask)" d=""></path>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Al hacer hover la píldora desaparece y la composición se libera: la foto y el icono de X se van a alturas y lados muy distintos, rotan y escalan, el nombre y el handle se apilan bien alineados en dos líneas en el centro y el camino de puntos serpentea entre ambos sin más límite que el pie. Todo —posiciones, rotaciones, escala y curva— es aleatorio en cada pasada.</p>
+</section>
+
+<!-- M3 -->
+<section class="opt">
+  <div class="opt-head"><span class="opt-tag">M3</span><span class="opt-title">Coordenadas de Barcelona</span><span class="opt-sub">mismo despliegue · segunda línea con brújula</span></div>
+  <div class="preview">
+    <footer class="site-footer" aria-label="Pie de página">
+      <div class="site-footer__inner">
+        <div class="site-footer__lead">
+          <a class="site-footer__brand" href="/"><img src="../../site/favicon.svg" alt="" width="30" height="30"><span>Maña Maps</span></a>
+          <p class="site-footer__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="site-footer__made">Hecho con ♥ en Barcelona</span>
+          <button class="site-footer__lang" type="button"><span>EN</span></button>
+        </div>
+        <nav class="site-footer__groups" aria-label="Enlaces del pie">
+          <section class="site-footer__group"><h2>Producto</h2><div class="site-footer__links"><a href="/map/">Crear mapa</a><a href="/gallery/">Galería</a><a href="/pricing/">Precios</a></div></section>
+          <section class="site-footer__group"><h2>Recursos</h2><div class="site-footer__links"><a href="/news/">News</a><a href="/changelog/">Changelog</a><a href="/open/">Estadísticas</a><a href="/map/?tutorial=1">Tutorial</a><a href="/tasks/">Tareas</a></div></section>
+          <section class="site-footer__group site-footer__group--wide"><h2>Compañía</h2><div class="site-footer__links"><a href="/about/">Acerca de</a><a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a></div></section>
+        </nav>
+        <div class="site-footer__bottom">
+          <span class="site-footer__copyright">© 2026 Maña Maps</span>
+          <a class="b2__pill" href="https://x.com/ErikMarJor" target="_blank" rel="noopener" aria-label="Erik Martín en X (@ErikMarJor)">
+            <img class="b2__photo" src="erik-profile.jpg" alt="" width="28" height="28">
+            <span class="m3__reveal">
+              <span class="m3__meta">
+                <span class="m3__name">Erik Martín</span>
+                <span class="m3__sub">
+                  <span class="m3__compass" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="currentColor" stroke="none"/></svg></span>
+                  <span>@ErikMarJor · 41.39°N 2.17°E</span>
+                </span>
+              </span>
+            </span>
+            <span class="b2__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Al hover se revela una etiqueta de dos líneas: nombre y, debajo en DM Mono, el handle con las coordenadas de Barcelona y una brújula que gira hasta el noreste.</p>
+</section>
+
+<script>
+  document.querySelectorAll('.theme-switch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var dark = btn.getAttribute('data-theme') === 'dark';
+      document.body.classList.toggle('is-dark', dark);
+      document.querySelectorAll('.theme-switch button').forEach(function (b) {
+        b.classList.toggle('is-active', b === btn);
+      });
+    });
+  });
+
+  // M2 · ruta ondulada aleatoria que se dibuja tras desplegar la píldora
+  document.querySelectorAll('.m2__pill').forEach(function (pill) {
+    var svg = pill.querySelector('.m2__route');
+    var routePath = pill.querySelector('.m2__route-path');
+    var maskPath = pill.querySelector('.m2__route-mask-path');
+    var maskEl = pill.querySelector('mask');
+    var timer = null;
+    var offsets = { pY: 0, xY: 0 };
+
+    function smoothPath(pts) {
+      if (pts.length < 2) return '';
+      var d = 'M ' + pts[0].x.toFixed(2) + ' ' + pts[0].y.toFixed(2);
+      for (var i = 0; i < pts.length - 1; i++) {
+        var p0 = pts[i > 0 ? i - 1 : i];
+        var p1 = pts[i];
+        var p2 = pts[i + 1];
+        var p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
+        var cp1x = p1.x + (p2.x - p0.x) / 6;
+        var cp1y = p1.y + (p2.y - p0.y) / 6;
+        var cp2x = p2.x - (p3.x - p1.x) / 6;
+        var cp2y = p2.y - (p3.y - p1.y) / 6;
+        d += ' C ' + cp1x.toFixed(2) + ' ' + cp1y.toFixed(2) + ', ' +
+             cp2x.toFixed(2) + ' ' + cp2y.toFixed(2) + ', ' +
+             p2.x.toFixed(2) + ' ' + p2.y.toFixed(2);
+      }
+      return d;
+    }
+
+    var pose = { pY: 0, xY: 0, pX: 0, xX: 0, pScale: 1, xScale: 1 };
+
+    function randomizePose() {
+      var dir = Math.random() < 0.5 ? 1 : -1;
+      // Sin píldora: la foto y la X se van a alturas y lados muy distintos
+      var pY = -dir * (11 + Math.random() * 8);      // 11–19 px
+      var xY =  dir * (11 + Math.random() * 8);
+      var pX = (Math.random() - 0.5) * 14;           // ±7 px
+      var xX = (Math.random() - 0.5) * 14;
+      var pRot = -dir * (8 + Math.random() * 12);    // 8–20°
+      var xRot =  dir * (12 + Math.random() * 16);   // 12–28°
+      var pScale = 1.04 + Math.random() * 0.08;
+      var xScale = 1.05 + Math.random() * 0.12;
+
+      pill.style.setProperty('--m2-photo-x', pX.toFixed(2) + 'px');
+      pill.style.setProperty('--m2-photo-y', pY.toFixed(2) + 'px');
+      pill.style.setProperty('--m2-photo-rot', pRot.toFixed(2) + 'deg');
+      pill.style.setProperty('--m2-photo-scale', pScale.toFixed(3));
+      pill.style.setProperty('--m2-x-x', xX.toFixed(2) + 'px');
+      pill.style.setProperty('--m2-x-y', xY.toFixed(2) + 'px');
+      pill.style.setProperty('--m2-x-rot', xRot.toFixed(2) + 'deg');
+      pill.style.setProperty('--m2-x-scale', xScale.toFixed(3));
+
+      pose = { pY: pY, xY: xY, pX: pX, xX: xX, pScale: pScale, xScale: xScale };
+    }
+
+    function buildWave() {
+      var w = pill.offsetWidth || 200;
+      var h = pill.offsetHeight || 38;
+      if (w < 100) return;
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      maskEl.setAttribute('x', -60);
+      maskEl.setAttribute('y', -60);
+      maskEl.setAttribute('width', w + 120);
+      maskEl.setAttribute('height', h + 120);
+
+      // El trazado nace en el borde de la foto y muere en el borde del icono de X
+      var r = 9.8 * pose.pScale;
+      var rx = 9.8 * pose.xScale;
+      var startX = 18 + pose.pX + r;
+      var startY = 19 + pose.pY + r;
+      var endX = w - 18 + pose.xX - rx;
+      var endY = 19 + pose.xY + rx;
+      var inner = 9 + Math.floor(Math.random() * 5); // 9–13 puntos intermedios
+      var waves = 3 + Math.random() * 3.2;
+      var amplitude = 3.4 + Math.random() * 2.8;
+      var phase = Math.random() * Math.PI * 2;
+      var pts = [{ x: startX, y: startY }];
+
+      for (var i = 1; i <= inner; i++) {
+        var t = i / (inner + 1);
+        var envelope = Math.sin(Math.PI * t);
+        var linearY = startY + (endY - startY) * t;
+        var wobble = Math.sin(t * 11.3 + phase * 1.9) * 0.8;
+        var wave = (amplitude + wobble) * envelope * Math.sin(waves * Math.PI * 2 * t + phase);
+        var jitter = (Math.random() - 0.5) * 2.8 * envelope;
+        var xJitter = (Math.random() - 0.5) * 4.5 * envelope;
+        pts.push({
+          x: startX + (endX - startX) * t + xJitter,
+          y: linearY + wave + jitter
+        });
+      }
+      pts.push({ x: endX, y: endY });
+
+      var d = smoothPath(pts);
+      routePath.setAttribute('d', d);
+      maskPath.setAttribute('d', d);
+      pill.classList.add('is-route');
+    }
+
+    function openRoute() {
+      clearTimeout(timer);
+      pill.classList.remove('is-route');
+      randomizePose();
+      timer = setTimeout(buildWave, 330);
+    }
+    function closeRoute() {
+      clearTimeout(timer);
+      pill.classList.remove('is-route');
+      pill.style.setProperty('--m2-photo-x', '0px');
+      pill.style.setProperty('--m2-photo-y', '0px');
+      pill.style.setProperty('--m2-photo-rot', '0deg');
+      pill.style.setProperty('--m2-photo-scale', '1');
+      pill.style.setProperty('--m2-x-x', '0px');
+      pill.style.setProperty('--m2-x-y', '0px');
+      pill.style.setProperty('--m2-x-rot', '0deg');
+      pill.style.setProperty('--m2-x-scale', '1');
+    }
+
+    pill.addEventListener('mouseenter', openRoute);
+    pill.addEventListener('mouseleave', closeRoute);
+    pill.addEventListener('focusin', openRoute);
+    pill.addEventListener('focusout', closeRoute);
+  });
+</script>
+</body>
+</html>

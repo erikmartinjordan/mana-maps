@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Footer con foto y X · propuestas · Maña Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #eef2f6;
+    color: #111827;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .lab-head {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 40px 24px 8px;
+  }
+  .lab-head h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.03em; }
+  .lab-head p { margin: 0; color: #6b7280; font-size: 14px; line-height: 1.6; }
+  .lab-head code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .opt {
+    max-width: 1120px;
+    margin: 28px auto 48px;
+    padding: 0 24px;
+  }
+  .opt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #6b7280;
+    font-family: 'DM Mono', monospace;
+  }
+  .opt-label b {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #111827;
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .opt-note { margin: 10px 2px 0; color: #6b7280; font-size: 12.5px; line-height: 1.5; }
+  .preview {
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 12px 34px rgba(15, 23, 42, .10), 0 2px 6px rgba(15, 23, 42, .05);
+    background: #fbfcfd;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     BASE COMÚN (tokens del site-footer actual)
+     ══════════════════════════════════════════════════════════════════════ */
+  .fo {
+    --sf-ink: #111827;
+    --sf-text: #6b7280;
+    --sf-muted: #9ca3af;
+    --sf-line: #e5e7eb;
+    --sf-soft: #fbfcfd;
+    --sf-sky: #0ea5e9;
+    background: var(--sf-soft);
+    border-top: 1px solid var(--sf-line);
+    color: var(--sf-text);
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .fo a { color: inherit; text-decoration: none; }
+  .fo button { font-family: inherit; }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     OPCIÓN A · Firma compacta dentro del bloque lead
+     ══════════════════════════════════════════════════════════════════════ */
+  .fo-a__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 30px clamp(24px, 4vw, 40px) 24px;
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 700px);
+    gap: 28px 56px;
+    align-items: start;
+  }
+  .fo-a__lead { display: flex; flex-direction: column; gap: 14px; }
+  .fo-a__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--sf-ink); font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .fo-a__brand img { width: 30px; height: 30px; display: block; }
+  .fo-a__tagline { margin: 0; color: #374151; font-size: 15px; line-height: 1.45; letter-spacing: -.01em; }
+  .fo-a__author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--sf-line);
+    max-width: 320px;
+  }
+  .fo-a__photo {
+    width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #e5e7eb, 0 6px 16px rgba(15, 23, 42, .14);
+    background: #e5e7eb;
+  }
+  .fo-a__who { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .fo-a__who strong { color: var(--sf-ink); font-size: 13px; font-weight: 700; }
+  .fo-a__x {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-left: auto;
+    height: 32px;
+    padding: 0 12px 0 10px;
+    border: 1px solid var(--sf-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--sf-ink);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, transform .15s;
+  }
+  .fo-a__x svg { width: 13px; height: 13px; fill: currentColor; }
+  .fo-a__x:hover { background: #111827; border-color: #111827; color: #fff; transform: translateY(-1px); }
+  .fo-a__x:focus-visible { outline: 2px solid var(--sf-sky); outline-offset: 2px; }
+  .fo-a__groups {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 36px;
+  }
+  .fo-a__group h2 {
+    margin: 0 0 6px;
+    color: var(--sf-ink);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fo-a__group a {
+    display: flex; align-items: center; min-height: 36px;
+    color: var(--sf-text); font-size: 13px; font-weight: 500;
+  }
+  .fo-a__group a:hover { color: var(--sf-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .fo-a__bottom {
+    max-width: 1120px; margin: 0 auto;
+    padding: 16px clamp(24px, 4vw, 40px) 22px;
+    border-top: 1px dashed #d1d5db;
+    color: var(--sf-muted); font-size: 11px;
+  }
+  @media (max-width: 820px) {
+    .fo-a__inner { grid-template-columns: 1fr; gap: 22px; }
+    .fo-a__groups { gap: 20px; }
+  }
+  @media (max-width: 520px) {
+    .fo-a__groups { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     OPCIÓN B · Píldora de autor en la barra inferior
+     ══════════════════════════════════════════════════════════════════════ */
+  .fo-b__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 32px clamp(24px, 4vw, 40px) 22px;
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 700px);
+    gap: 28px 56px;
+  }
+  .fo-b__lead { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .fo-b__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--sf-ink); font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .fo-b__brand img { width: 30px; height: 30px; display: block; }
+  .fo-b__tagline { margin: 2px 0 0; color: #374151; font-size: 15px; line-height: 1.45; letter-spacing: -.01em; }
+  .fo-b__made { color: var(--sf-muted); font-size: 11.5px; }
+  .fo-b__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+  .fo-b__group h2 {
+    margin: 0 0 6px; color: var(--sf-ink);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fo-b__group a {
+    display: flex; align-items: center; min-height: 36px;
+    color: var(--sf-text); font-size: 13px; font-weight: 500;
+  }
+  .fo-b__group a:hover { color: var(--sf-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .fo-b__bottom {
+    max-width: 1120px; margin: 0 auto;
+    padding: 14px clamp(24px, 4vw, 40px) 20px;
+    border-top: 1px dashed #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    color: var(--sf-muted);
+    font-size: 11px;
+  }
+  .fo-b__author {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px 5px 5px;
+    border: 1px solid var(--sf-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--sf-ink);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .fo-b__author:hover {
+    border-color: #111827;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, .10);
+    transform: translateY(-1px);
+  }
+  .fo-b__author:focus-visible { outline: 2px solid var(--sf-sky); outline-offset: 2px; }
+  .fo-b__photo {
+    width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: block; background: #e5e7eb;
+  }
+  .fo-b__handle { color: var(--sf-muted); font-weight: 500; }
+  .fo-b__xicon {
+    display: inline-grid; place-items: center;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #111827; color: #fff;
+    margin-left: 2px;
+  }
+  .fo-b__xicon svg { width: 12px; height: 12px; fill: currentColor; }
+  @media (max-width: 820px) {
+    .fo-b__inner { grid-template-columns: 1fr; gap: 24px; }
+    .fo-b__groups { gap: 22px; }
+  }
+  @media (max-width: 520px) {
+    .fo-b__groups { grid-template-columns: 1fr 1fr; }
+    .fo-b__tagline { display: none; }
+    .fo-b__bottom { flex-direction: column-reverse; align-items: flex-start; }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     OPCIÓN C · Tarjeta de autor destacada
+     ══════════════════════════════════════════════════════════════════════ */
+  .fo-c__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 34px clamp(24px, 4vw, 40px) 24px;
+    display: grid;
+    grid-template-columns: minmax(300px, 1.05fr) minmax(0, 1fr);
+    gap: 32px 56px;
+    align-items: start;
+  }
+  .fo-c__lead { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  .fo-c__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--sf-ink); font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .fo-c__brand img { width: 30px; height: 30px; display: block; }
+  .fo-c__card {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    width: 100%;
+    max-width: 400px;
+    padding: 16px;
+    border: 1px solid var(--sf-line);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+  }
+  .fo-c__photo-wrap { position: relative; flex-shrink: 0; }
+  .fo-c__photo {
+    width: 64px; height: 64px; border-radius: 16px; object-fit: cover; display: block; background: #e5e7eb;
+  }
+  .fo-c__badge {
+    position: absolute; right: -6px; bottom: -6px;
+    width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #111827; color: #fff;
+    border: 2px solid #fff;
+  }
+  .fo-c__badge svg { width: 11px; height: 11px; fill: currentColor; }
+  .fo-c__meta { min-width: 0; }
+  .fo-c__meta strong { display: block; color: var(--sf-ink); font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+  .fo-c__bio { margin: 3px 0 8px; color: var(--sf-text); font-size: 12px; line-height: 1.45; }
+  .fo-c__follow {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 30px; padding: 0 12px;
+    border-radius: 999px;
+    background: #111827;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: background .15s, transform .15s;
+  }
+  .fo-c__follow svg { width: 12px; height: 12px; fill: currentColor; }
+  .fo-c__follow:hover { background: #0ea5e9; transform: translateY(-1px); }
+  .fo-c__follow:focus-visible { outline: 2px solid var(--sf-sky); outline-offset: 2px; }
+  .fo-c__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+  .fo-c__group h2 {
+    margin: 0 0 6px; color: var(--sf-ink);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fo-c__group a {
+    display: flex; align-items: center; min-height: 36px;
+    color: var(--sf-text); font-size: 13px; font-weight: 500;
+  }
+  .fo-c__group a:hover { color: var(--sf-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .fo-c__bottom {
+    max-width: 1120px; margin: 0 auto;
+    padding: 16px clamp(24px, 4vw, 40px) 22px;
+    border-top: 1px dashed #d1d5db;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    color: var(--sf-muted); font-size: 11px;
+  }
+  @media (max-width: 820px) {
+    .fo-c__inner { grid-template-columns: 1fr; gap: 24px; }
+    .fo-c__groups { gap: 22px; }
+  }
+  @media (max-width: 520px) {
+    .fo-c__groups { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     OPCIÓN D · Foto superpuesta en el borde superior
+     ══════════════════════════════════════════════════════════════════════ */
+  .fo-d { padding-top: 34px; }
+  .fo-d__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 clamp(24px, 4vw, 40px) 22px;
+    display: grid;
+    grid-template-columns: minmax(250px, 1fr) minmax(0, 700px);
+    gap: 28px 56px;
+    align-items: start;
+  }
+  .fo-d__lead {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  }
+  .fo-d__avatar {
+    position: relative;
+    margin-top: -52px;
+    margin-bottom: 2px;
+  }
+  .fo-d__photo {
+    display: block;
+    width: 76px; height: 76px;
+    border-radius: 24px;
+    object-fit: cover;
+    background: #e5e7eb;
+    border: 4px solid #fbfcfd;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, .16);
+    transform: rotate(-2deg);
+    transition: transform .2s ease;
+  }
+  .fo-d__avatar:hover .fo-d__photo { transform: rotate(0deg) translateY(-1px); }
+  .fo-d__brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--sf-ink); font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  }
+  .fo-d__brand img { width: 26px; height: 26px; display: block; }
+  .fo-d__author-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fo-d__name { color: #374151; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+  .fo-d__x {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: var(--sf-ink);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 0;
+    border-bottom: 1px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  .fo-d__x svg { width: 12px; height: 12px; fill: currentColor; }
+  .fo-d__x:hover { color: var(--sf-sky); border-color: var(--sf-sky); }
+  .fo-d__x:focus-visible { outline: 2px solid var(--sf-sky); outline-offset: 3px; border-radius: 3px; }
+  .fo-d__made { color: var(--sf-muted); font-size: 11.5px; }
+  .fo-d__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+  .fo-d__group h2 {
+    margin: 0 0 6px; color: var(--sf-ink);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .fo-d__group a {
+    display: flex; align-items: center; min-height: 36px;
+    color: var(--sf-text); font-size: 13px; font-weight: 500;
+  }
+  .fo-d__group a:hover { color: var(--sf-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .fo-d__bottom {
+    max-width: 1120px; margin: 0 auto;
+    padding: 16px clamp(24px, 4vw, 40px) 22px;
+    border-top: 1px dashed #d1d5db;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    color: var(--sf-muted); font-size: 11px;
+  }
+  @media (max-width: 820px) {
+    .fo-d__inner { grid-template-columns: 1fr; gap: 20px; }
+    .fo-d__groups { gap: 22px; }
+  }
+  @media (max-width: 520px) {
+    .fo-d__groups { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="lab-head">
+  <h1>Footer con foto y enlace a X · 4 propuestas</h1>
+  <p>Prototipos aislados sobre los tokens del <code>site-footer</code> actual. Cambia <code>/assets/erik.jpg</code> por la ruta real de tu foto y ajusta el enlace <code>https://x.com/erikmartinjrdn</code> si hace falta.</p>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     OPCIÓN A
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="opt">
+  <div class="opt-label"><b>A</b> Firma compacta en la columna de marca</div>
+  <div class="preview">
+    <footer class="fo fo-a">
+      <div class="fo-a__inner">
+        <div class="fo-a__lead">
+          <a class="fo-a__brand" href="/">
+            <img src="../../site/assets/brand/mana-logo.svg" alt="" width="30" height="30">
+            <span>Maña Maps</span>
+          </a>
+          <p class="fo-a__tagline">Mapas claros, decisiones acertadas.</p>
+          <div class="fo-a__author">
+            <img class="fo-a__photo" src="/assets/erik.jpg" alt="Erik Martín Jordán" width="44" height="44"
+                 onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22><rect width=%2288%22 height=%2288%22 fill=%22%23e5e7eb%22/><circle cx=%2244%22 cy=%2234%22 r=%2214%22 fill=%22%239ca3af%22/><path d=%22M16 78c4-16 14-24 28-24s24 8 28 24%22 fill=%22%239ca3af%22/></svg>'">
+            <span class="fo-a__who">
+              <strong>Erik Martín Jordán</strong>
+              <span>Hecho con ♥ en Barcelona</span>
+            </span>
+            <a class="fo-a__x" href="https://x.com/erikmartinjrdn" target="_blank" rel="noopener" aria-label="Seguir a Erik Martín Jordán en X">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>X</span>
+            </a>
+          </div>
+        </div>
+        <nav class="fo-a__groups" aria-label="Enlaces del pie">
+          <section class="fo-a__group">
+            <h2>Producto</h2>
+            <a href="/map/">Crear mapa</a>
+            <a href="/gallery/">Galería</a>
+            <a href="/pricing/">Precios</a>
+          </section>
+          <section class="fo-a__group">
+            <h2>Recursos</h2>
+            <a href="/news/">News</a>
+            <a href="/changelog/">Changelog</a>
+            <a href="/open/">Estadísticas</a>
+          </section>
+          <section class="fo-a__group">
+            <h2>Compañía</h2>
+            <a href="/about/">Acerca de</a>
+            <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+          </section>
+        </nav>
+      </div>
+      <div class="fo-a__bottom">© 2026 Maña Maps</div>
+    </footer>
+  </div>
+  <p class="opt-note">La opción más integrada con el pie actual: sustituye «Hecho con ♥» por una firma con foto, nombre y botón X con la misma altura que el botón de idioma.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     OPCIÓN B
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="opt">
+  <div class="opt-label"><b>B</b> Píldora de autor en la barra inferior</div>
+  <div class="preview">
+    <footer class="fo fo-b">
+      <div class="fo-b__inner">
+        <div class="fo-b__lead">
+          <a class="fo-b__brand" href="/">
+            <img src="../../site/assets/brand/mana-logo.svg" alt="" width="30" height="30">
+            <span>Maña Maps</span>
+          </a>
+          <p class="fo-b__tagline">Mapas claros, decisiones acertadas.</p>
+          <span class="fo-b__made">Hecho con ♥ en Barcelona</span>
+        </div>
+        <nav class="fo-b__groups" aria-label="Enlaces del pie">
+          <section class="fo-b__group">
+            <h2>Producto</h2>
+            <a href="/map/">Crear mapa</a>
+            <a href="/gallery/">Galería</a>
+            <a href="/pricing/">Precios</a>
+          </section>
+          <section class="fo-b__group">
+            <h2>Recursos</h2>
+            <a href="/news/">News</a>
+            <a href="/changelog/">Changelog</a>
+            <a href="/open/">Estadísticas</a>
+          </section>
+          <section class="fo-b__group">
+            <h2>Compañía</h2>
+            <a href="/about/">Acerca de</a>
+            <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+          </section>
+        </nav>
+      </div>
+      <div class="fo-b__bottom">
+        <span>© 2026 Maña Maps</span>
+        <a class="fo-b__author" href="https://x.com/erikmartinjrdn" target="_blank" rel="noopener" aria-label="Erik Martín Jordán en X (@erikmartinjrdn)">
+          <img class="fo-b__photo" src="/assets/erik.jpg" alt="" width="28" height="28"
+               onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2256%22><rect width=%2256%22 height=%2256%22 fill=%22%23e5e7eb%22/><circle cx=%2228%22 cy=%2222%22 r=%229%22 fill=%22%239ca3af%22/><path d=%22M10 50c3-10 9-15 18-15s15 5 18 15%22 fill=%22%239ca3af%22/></svg>'">
+          <span>Erik Martín Jordán</span>
+          <span class="fo-b__handle">@erikmartinjrdn</span>
+          <span class="fo-b__xicon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </span>
+        </a>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Discreta y muy clara: toda la firma vive en la fila inferior como una píldora clicable. En móvil se coloca encima del copyright.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     OPCIÓN C
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="opt">
+  <div class="opt-label"><b>C</b> Tarjeta de autor destacada</div>
+  <div class="preview">
+    <footer class="fo fo-c">
+      <div class="fo-c__inner">
+        <div class="fo-c__lead">
+          <a class="fo-c__brand" href="/">
+            <img src="../../site/assets/brand/mana-logo.svg" alt="" width="30" height="30">
+            <span>Maña Maps</span>
+          </a>
+          <div class="fo-c__card">
+            <div class="fo-c__photo-wrap">
+              <img class="fo-c__photo" src="/assets/erik.jpg" alt="Erik Martín Jordán" width="64" height="64"
+                   onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22128%22 height=%22128%22><rect width=%22128%22 height=%22128%22 fill=%22%23e5e7eb%22/><circle cx=%2264%22 cy=%2248%22 r=%2220%22 fill=%22%239ca3af%22/><path d=%22M24 116c5-22 20-34 40-34s35 12 40 34%22 fill=%22%239ca3af%22/></svg>'">
+              <span class="fo-c__badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              </span>
+            </div>
+            <div class="fo-c__meta">
+              <strong>Erik Martín Jordán</strong>
+              <p class="fo-c__bio">Creador de Maña Maps. Mapas claros, decisiones acertadas.</p>
+              <a class="fo-c__follow" href="https://x.com/erikmartinjrdn" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                <span>Seguir en X</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <nav class="fo-c__groups" aria-label="Enlaces del pie">
+          <section class="fo-c__group">
+            <h2>Producto</h2>
+            <a href="/map/">Crear mapa</a>
+            <a href="/gallery/">Galería</a>
+            <a href="/pricing/">Precios</a>
+          </section>
+          <section class="fo-c__group">
+            <h2>Recursos</h2>
+            <a href="/news/">News</a>
+            <a href="/changelog/">Changelog</a>
+            <a href="/open/">Estadísticas</a>
+          </section>
+          <section class="fo-c__group">
+            <h2>Compañía</h2>
+            <a href="/about/">Acerca de</a>
+            <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+          </section>
+        </nav>
+      </div>
+      <div class="fo-c__bottom">
+        <span>© 2026 Maña Maps</span>
+        <span>Hecho con ♥ en Barcelona</span>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">Más personal y editorial: foto cuadrada redondeada, bio corta y CTA «Seguir en X». Útil si quieres que la autoría tenga más peso en la marca.</p>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     OPCIÓN D
+     ══════════════════════════════════════════════════════════════════════ -->
+<section class="opt">
+  <div class="opt-label"><b>D</b> Foto superpuesta en el borde superior</div>
+  <div class="preview">
+    <footer class="fo fo-d">
+      <div class="fo-d__inner">
+        <div class="fo-d__lead">
+          <a class="fo-d__avatar" href="https://x.com/erikmartinjrdn" target="_blank" rel="noopener" aria-label="Erik Martín Jordán en X">
+            <img class="fo-d__photo" src="/assets/erik.jpg" alt="Erik Martín Jordán" width="76" height="76"
+                 onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22152%22 height=%22152%22><rect width=%22152%22 height=%22152%22 fill=%22%23e5e7eb%22/><circle cx=%2276%22 cy=%2256%22 r=%2224%22 fill=%22%239ca3af%22/><path d=%22M28 138c6-26 24-40 48-40s42 14 48 40%22 fill=%22%239ca3af%22/></svg>'">
+          </a>
+          <a class="fo-d__brand" href="/">
+            <img src="../../site/assets/brand/mana-logo.svg" alt="" width="26" height="26">
+            <span>Maña Maps</span>
+          </a>
+          <div class="fo-d__author-line">
+            <span class="fo-d__name">Erik Martín Jordán</span>
+            <a class="fo-d__x" href="https://x.com/erikmartinjrdn" target="_blank" rel="noopener" aria-label="Abrir el perfil de X de Erik Martín Jordán">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>@erikmartinjrdn</span>
+            </a>
+          </div>
+          <span class="fo-d__made">Hecho con ♥ en Barcelona</span>
+        </div>
+        <nav class="fo-d__groups" aria-label="Enlaces del pie">
+          <section class="fo-d__group">
+            <h2>Producto</h2>
+            <a href="/map/">Crear mapa</a>
+            <a href="/gallery/">Galería</a>
+            <a href="/pricing/">Precios</a>
+          </section>
+          <section class="fo-d__group">
+            <h2>Recursos</h2>
+            <a href="/news/">News</a>
+            <a href="/changelog/">Changelog</a>
+            <a href="/open/">Estadísticas</a>
+          </section>
+          <section class="fo-d__group">
+            <h2>Compañía</h2>
+            <a href="/about/">Acerca de</a>
+            <a href="https://github.com/erikmartinjordan/mana-maps" target="_blank" rel="noopener">GitHub</a>
+          </section>
+        </nav>
+      </div>
+      <div class="fo-d__bottom">
+        <span>© 2026 Maña Maps</span>
+        <span>Mapas claros, decisiones acertadas.</span>
+      </div>
+    </footer>
+  </div>
+  <p class="opt-note">La foto «asoma» sobre el borde superior del pie, ligeramente rotada, y enlaza a X. El handle aparece como enlace tipográfico mono, sin botón extra.</p>
+</section>
+
+</body>
+</html>

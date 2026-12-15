@@ -302,21 +302,25 @@ test('a map mixing polygons and emoji points keeps the icons and downloads', asy
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expectPainted(page);
 
-  // Los tres puntos usan iconos del catálogo (no el punto genérico).
+  // Los tres puntos usan iconos vectoriales del catálogo (no el punto genérico
+  // ni texto con la fuente emoji del sistema).
   const svg = await previewSvg(page);
-  expect(svg).toContain('🏔️');
-  expect(svg).toContain('🏠');
+  expect((svg.match(/data-marker-type="emoji_mountain"/g) || []).length).toBe(2);
+  expect(svg).toContain('data-marker-type="emoji_home"');
+  expect(svg).not.toContain('🏔️');
+  expect(svg).not.toContain('🏠');
+  expect(svg).not.toMatch(/font-family="[^"]*Emoji/);
   expect(svg).not.toContain('pdfx-clip-dossier-dots-0');
 
   // Las etiquetas se activan solas en mapas pequeños y conviven con los iconos.
   expect(svg).toContain('Mont Blanc');
   await page.locator('#pdfx-opt-labels').uncheck();
   await expect.poll(() => previewSvg(page)).not.toContain('Mont Blanc');
-  expect(await previewSvg(page)).toContain('🏔️');
+  expect(await previewSvg(page)).toContain('data-marker-type="emoji_mountain"');
   await page.locator('#pdfx-opt-labels').check();
   await expect.poll(() => previewSvg(page)).toContain('Mont Blanc');
   const labeled = await previewSvg(page);
-  expect(labeled).toContain('🏔️');
+  expect(labeled).toContain('data-marker-type="emoji_mountain"');
   expect(labeled).toContain('Oficina de prueba');
 
   await expectPainted(page);
