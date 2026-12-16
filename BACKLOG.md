@@ -516,7 +516,7 @@
   macOS, Windows, Linux e iOS y no dependa de la fuente de emoji. Criterio:
   mismo icono y tamaño relativo que en el editor.
 
-- [ ] **Callouts manuales (líneas de guía)**. Añadir una capa de anotaciones
+- [x] **Callouts manuales (líneas de guía)**. Añadir una capa de anotaciones (16-12)
   independiente de las etiquetas: elegir una feature desde una lista o haciendo
   clic en el preview, escribir el texto del callout, situar la etiqueta y el
   ancla, elegir lado (izquierda/derecha/arriba/abajo) y estilo de línea (recta,
