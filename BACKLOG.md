@@ -524,7 +524,7 @@
   borrarse. Criterio: se pueden añadir 2–5 callouts a un mapa sin tocar el
   GeoJSON ni el editor y aparecen en el PDF en la misma posición.
 
-- [ ] **Callouts automáticos para los valores destacados**. Reutilizar y
+- [x] **Callouts automáticos para los valores destacados**. Reutilizar y (16-12)
   generalizar la lógica de guías en L de `site/js/share-card.js` para proponer
   callouts de los N valores más altos (o más bajos) de la clave de leyenda, con
   colocación inteligente a izquierda/derecha, límite configurable y opción de
