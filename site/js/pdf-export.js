@@ -147,6 +147,13 @@
     calloutDraft: null,
     calloutRaf: 0,
     calloutDrag: null,
+    // Callouts automáticos: propuestas pendientes de aceptar/editar/descartar
+    // para los valores más altos (o más bajos) de la clave de leyenda.
+    autoProposals: [],
+    autoProposalSeq: 0,
+    autoLimit: 3,
+    autoMode: 'top',
+    autoEditingId: null,
     // Última proyección del mapa en la hoja (la fija `renderMap`): permite
     // convertir clics/arrastres de la vista previa a coordenadas de página y
     // vuelta al mapa sin tocar el GeoJSON.
@@ -1401,36 +1408,7 @@
     var a = labelAnchor(f.geometry, p);
     return a ? { x: a.x, y: a.y } : null;
   }
-  function calloutLayout(c, p, rect) {
-    if (!c || !p || !rect) return null;
-    var anchor = calloutAnchorPoint(c, p);
-    if (!anchor) return null;
-    var text = String(c.text == null ? '' : c.text).trim();
-    if (!text) return null;
-    var side = calloutSide(c.side);
-    var lineStyle = calloutLineStyle(c.lineStyle);
-    var size = calloutSize(c.size);
-    var lines = wrapLines(text, 190, size, 4, 700);
-    if (!lines.length) lines = [text];
-    var lineH = size * 1.22;
-    var w = 0;
-    lines.forEach(function (ln) { w = Math.max(w, measureTextWidth(ln, size, 700)); });
-    w = Math.max(w, 10);
-    var h = lines.length * lineH;
-    var gap = Math.max(22, size * 1.75);
-    var cx, cy;
-    if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
-      cx = rect.x + Number(c.label.u) * rect.w;
-      cy = rect.y + Number(c.label.v) * rect.h;
-    } else if (side === 'left') {
-      cx = anchor.x - gap - w / 2; cy = anchor.y - h / 2;
-    } else if (side === 'top') {
-      cx = anchor.x; cy = anchor.y - gap - h / 2;
-    } else if (side === 'bottom') {
-      cx = anchor.x; cy = anchor.y + gap + h / 2;
-    } else {
-      cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2;
-    }
+  function calloutBoxLayout(anchor, lines, size, lineH, w, h, side, lineStyle, cx, cy, rect) {
     // La etiqueta nunca se sale del marco del mapa: si el lado elegido la
     // empujaba fuera (p. ej. una feature pegada al borde), se recoloca dentro.
     var halfW = w / 2, halfH = h / 2;
@@ -1463,21 +1441,126 @@
       d: d, edge: edge
     };
   }
-  function renderCallouts(p, rect, opts) {
-    var list = state.callouts || [];
+  // Colocación automática (guías en L de `share-card.js` generalizadas al
+  // PDF): prueba lados y desplazamientos cercanos al ancla hasta encontrar
+  // una caja libre de etiquetas, marcadores, leyenda/tabla y otros callouts.
+  function autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles) {
+    var prefer = calloutSide(c.side);
+    var order = [];
+    function add(side) { if (order.indexOf(side) < 0) order.push(side); }
+    add(prefer);
+    if (prefer === 'left') add('right');
+    else if (prefer === 'right') add('left');
+    add('left'); add('right'); add('top'); add('bottom');
+    var blocked = obstacles || [];
+    var verticalStep = h + 8;
+    var horizontalStep = Math.max(26, w * 0.5 + 14);
+    var best = null, bestScore = Infinity;
+    for (var oi = 0; oi < order.length; oi++) {
+      var side = order[oi];
+      var offs = (side === 'left' || side === 'right')
+        ? [0, -verticalStep, verticalStep, -2 * verticalStep, 2 * verticalStep, -3 * verticalStep, 3 * verticalStep]
+        : [0, -horizontalStep, horizontalStep, -2 * horizontalStep, 2 * horizontalStep];
+      for (var k = 0; k < offs.length; k++) {
+        var off = offs[k], cx, cy;
+        if (side === 'left') { cx = anchor.x - gap - w / 2; cy = anchor.y - h / 2 + off; }
+        else if (side === 'right') { cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2 + off; }
+        else if (side === 'top') { cx = anchor.x + off; cy = anchor.y - gap - h / 2; }
+        else { cx = anchor.x + off; cy = anchor.y + gap + h / 2; }
+        var cand = build(side, cx, cy);
+        var score = 0;
+        for (var i = 0; i < blocked.length; i++) {
+          var q = blocked[i];
+          if (!q) continue;
+          var ox = Math.min(cand.box.x0 + cand.box.w, q.x0 + q.w) - Math.max(cand.box.x0, q.x0);
+          var oy = Math.min(cand.box.y0 + cand.box.h, q.y0 + q.h) - Math.max(cand.box.y0, q.y0);
+          if (ox > -3 && oy > -3) score += (Math.max(0, ox) + 3) * (Math.max(0, oy) + 3) + 1;
+        }
+        if (score < bestScore) { best = cand; bestScore = score; }
+        if (score === 0) return cand;
+      }
+    }
+    return best || build(prefer, anchor.x - w / 2, anchor.y - h / 2);
+  }
+  function calloutLayout(c, p, rect, obstacles) {
+    if (!c || !p || !rect) return null;
+    var anchor = calloutAnchorPoint(c, p);
+    if (!anchor) return null;
+    var text = String(c.text == null ? '' : c.text).trim();
+    if (!text) return null;
+    var side = calloutSide(c.side);
+    var lineStyle = calloutLineStyle(c.lineStyle);
+    var size = calloutSize(c.size);
+    var lines = wrapLines(text, 190, size, 4, 700);
+    if (!lines.length) lines = [text];
+    var lineH = size * 1.22;
+    var w = 0;
+    lines.forEach(function (ln) { w = Math.max(w, measureTextWidth(ln, size, 700)); });
+    w = Math.max(w, 10);
+    var h = lines.length * lineH;
+    var gap = Math.max(22, size * 1.75);
+    function build(layoutSide, cx, cy) {
+      return calloutBoxLayout(anchor, lines, size, lineH, w, h, layoutSide, lineStyle, cx, cy, rect);
+    }
+    if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
+      var fixedX = rect.x + Number(c.label.u) * rect.w;
+      var fixedY = rect.y + Number(c.label.v) * rect.h;
+      return build(side, fixedX, fixedY);
+    }
+    if (c.autoPlace === true) {
+      return autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles);
+    }
+    var cx, cy;
+    if (side === 'left') {
+      cx = anchor.x - gap - w / 2; cy = anchor.y - h / 2;
+    } else if (side === 'top') {
+      cx = anchor.x; cy = anchor.y - gap - h / 2;
+    } else if (side === 'bottom') {
+      cx = anchor.x; cy = anchor.y + gap + h / 2;
+    } else {
+      cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2;
+    }
+    return build(side, cx, cy);
+  }
+  function renderCallouts(p, rect, opts, obstacles) {
+    var manual = [], auto = [], proposals = [];
+    (state.callouts || []).forEach(function (c) {
+      if (!c) return;
+      if (c.source === 'auto') auto.push(c); else manual.push(c);
+    });
+    ((opts && opts.proposals) || []).forEach(function (c) {
+      if (c) proposals.push(c);
+    });
+    var list = manual.concat(auto, proposals);
     if (!list.length) return '';
+    var blocked = (obstacles || []).slice();
     var out = '<g class="pdfx-callouts">';
-    list.forEach(function (c) {
+    manual.forEach(function (c) {
       if (c.visible === false) return;
-      var L = calloutLayout(c, p, rect);
+      var L = calloutLayout(c, p, rect, null);
+      if (L) blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+    });
+    var entries = manual.map(function (c) { return { c: c, proposal: false }; })
+      .concat(auto.map(function (c) { return { c: c, proposal: false }; }))
+      .concat(proposals.map(function (c) { return { c: c, proposal: true }; }));
+    entries.forEach(function (entry) {
+      var c = entry.c;
+      if (c.visible === false) return;
+      var isAuto = entry.proposal || c.source === 'auto' || c.autoPlace === true;
+      var L = calloutLayout(c, p, rect, isAuto ? blocked : null);
       if (!L) return;
+      if (isAuto) blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
       var color = sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR);
       var halo = c.halo !== false;
       var lw = 1.6;
       var dash = L.lineStyle === 'dashed' ? ' stroke-dasharray="4 3"' : '';
       var haloW = Math.max(1.2, L.size * 0.16);
-      out += '<g class="pdfx-callout" data-callout-id="' + esc(String(c.id)) + '" data-callout-side="' + esc(L.side) +
-        '" data-callout-line="' + esc(L.lineStyle) + '">';
+      var classes = 'pdfx-callout' +
+        (entry.proposal ? ' pdfx-callout--proposal' : (c.source === 'auto' ? ' pdfx-callout--auto' : ''));
+      out += '<g class="' + classes + '" data-callout-id="' + esc(String(c.id)) + '" data-callout-side="' + esc(L.side) +
+        '" data-callout-line="' + esc(L.lineStyle) + '"' +
+        (c.source ? ' data-callout-source="' + esc(String(c.source)) + '"' : '') +
+        (entry.proposal ? ' data-callout-proposal="1"' : '') + '>';
       if (halo) {
         out += '<path d="' + L.d + '" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="' +
           (lw + 2.2).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"' + dash + '/>';
@@ -1515,7 +1598,13 @@
         ? Number(c.anchor[0]).toFixed(4) + ',' + Number(c.anchor[1]).toFixed(4) : '';
       return [c.id, calloutFeatureIndex(c), String(c.text || ''), calloutSide(c.side), calloutLineStyle(c.lineStyle),
         sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR), calloutSize(c.size), c.halo !== false ? 1 : 0,
-        c.visible !== false ? 1 : 0, label, anchor].join('~');
+        c.visible !== false ? 1 : 0, label, anchor, c.source || 'manual', c.autoPlace === true ? 1 : 0].join('~');
+    }).join('|');
+  }
+  function autoProposalsKey() {
+    return (state.autoProposals || []).map(function (c) {
+      return [c.id, calloutFeatureIndex(c), String(c.text || ''), calloutSide(c.side), calloutLineStyle(c.lineStyle),
+        sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR), calloutSize(c.size), c.halo !== false ? 1 : 0].join('~');
     }).join('|');
   }
 
@@ -1698,9 +1787,12 @@
     var lineShapes = dedupeLines(linePieces, clipId + '-line');
     stats.pathsReused += lineShapes.reused;
     out += '<g>' + (polyShapes.defs ? '<defs>' + polyShapes.defs + '</defs>' : '') + polyShapes.body + lineShapes.body + (pointDefs ? '<defs>' + pointDefs + '</defs>' : '') + points + '</g>';
-    if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, markerBoxes);
+    var labelBoxes = [];
+    if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, markerBoxes, labelBoxes);
     out += '</g>';
-    if (opts.includeCallouts !== false) out += renderCallouts(p, rect, opts);
+    if (opts.includeCallouts !== false) {
+      out += renderCallouts(p, rect, opts, (opts.reserved || []).concat(markerBoxes, labelBoxes));
+    }
     if (opts.border) out += '<rect x="' + rect.x + '" y="' + rect.y + '" width="' + rect.w + '" height="' + rect.h + '" rx="' + (opts.radius || 0) + '" fill="none" stroke="' + LINE + '"/>';
     return out;
   }
@@ -1828,7 +1920,7 @@
     if (mapLang() === 'es' && !isLineFeature(feature)) text = abbreviateToponym(text);
     return text;
   }
-  function renderLabels(geo, p, rect, opts, reserved) {
+  function renderLabels(geo, p, rect, opts, reserved, outBoxes) {
     var max = opts.maxLabels == null ? 80 : Number(opts.maxLabels);
     if (!(max > 0)) return '';
     var cands = [];
@@ -1908,7 +2000,9 @@
           if (x0 < q.x0 + q.w + 4 && x0 + w + 4 > q.x0 && y0 < q.y0 + q.h + 3 && y0 + h + 3 > q.y0) { blocked = true; break; }
         }
         if (blocked) continue;
-        placed.push({ x0: x0, y0: y0, w: w, h: h });
+        var placedBox = { x0: x0, y0: y0, w: w, h: h };
+        placed.push(placedBox);
+        if (outBoxes) outBoxes.push(placedBox);
         placedHere = true;
         count++;
         // Halo en dos copias: primero la silueta expandida (halo) y encima el
@@ -2364,7 +2458,7 @@
     var footerY = H - 34;
     var lowerH = o.includeTable ? 158 : 74;
     var mapH = Math.max(260, footerY - 24 - lowerH - 22 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
@@ -2380,7 +2474,30 @@
 
   function tplAtlas(ctx, o) {
     var W = 1123, H = 794, s = '';
-    s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, { id: 'atlas', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.08, viewBounds: o.viewBounds, skipPoints: o.skipPoints, onLayout: o.onLayout });
+    var kicker = ctx.legend.kind === 'ramp' ? ctx.legend.title : tr('Mapa', 'Map');
+    var title = fitTitle(ctx.title, W * 0.56, 54, 3, 800, 0.68);
+    var titleLineH = title.size * 1.07;
+    var titleTracking = (-1.8 * title.size / 54).toFixed(2);
+    var ty = 196;
+    var titleBottom = ty + (title.lines.length - 1) * titleLineH;
+    var subLines = wrapLines(ctx.subtitle, W * 0.50, 14, 2, 500);
+    var subTop = titleBottom + 30;
+    var panelBottom = subTop + (subLines.length - 1) * 19 + 28;
+    var cardW = 268, cardX = W - 60 - cardW, cardY = 206;
+    var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4 });
+    var cardH = Math.max(158, lg.height + 116);
+    var panelW = Math.round(W * 0.56 + 40), panelH = Math.round(panelBottom - 110);
+    // El mapa es a sangre y lleva encima el panel de título y la tarjeta de
+    // leyenda: los callouts automáticos reservan esas cajas para no taparlas.
+    s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
+      id: 'atlas', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.08,
+      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout,
+      reserved: [
+        { x0: 40, y0: 110, w: panelW, h: panelH },
+        { x0: cardX, y0: cardY, w: cardW, h: cardH },
+        { x0: 0, y0: H - 76, w: W, h: 76 }
+      ]
+    });
     s += '<defs><linearGradient id="pdfx-atlas-veil" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0" stop-color="#ffffff" stop-opacity="0.94"/>' +
       '<stop offset="0.20" stop-color="#ffffff" stop-opacity="0.55"/>' +
@@ -2391,16 +2508,7 @@
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-atlas-veil)"/>';
     s += brand(60, 48, 38);
     s += txt(W - 60, 66, ctx.date, 9.5, 600, FAINT, 'end');
-    var kicker = ctx.legend.kind === 'ramp' ? ctx.legend.title : tr('Mapa', 'Map');
-    var title = fitTitle(ctx.title, W * 0.56, 54, 3, 800, 0.68);
-    var titleLineH = title.size * 1.07;
-    var titleTracking = (-1.8 * title.size / 54).toFixed(2);
-    var ty = 196;
-    var titleBottom = ty + (title.lines.length - 1) * titleLineH;
-    var subLines = wrapLines(ctx.subtitle, W * 0.50, 14, 2, 500);
-    var subTop = titleBottom + 30;
-    var panelBottom = subTop + (subLines.length - 1) * 19 + 28;
-    s += '<rect x="40" y="110" width="' + Math.round(W * 0.56 + 40) + '" height="' + Math.round(panelBottom - 110) + '" rx="18" fill="#ffffff" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.6"/>';
+    s += '<rect x="40" y="110" width="' + panelW + '" height="' + panelH + '" rx="18" fill="#ffffff" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.6"/>';
     s += txt(60, 150, kicker.toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
     // OJO: si el kicker y el título empiezan por «Í», el conversor coloca el
     // acento del título sobre el kicker (negro, desplazado) y recorta la
@@ -2408,9 +2516,6 @@
     title.lines.forEach(function (ln, i) { s += txt(60, ty + i * titleLineH, ln.replace(/^Í/, 'I\u0301'), title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
     subLines.forEach(function (ln, i) { s += txt(60, subTop + i * 19, ln, 14, 500, '#4a5058'); });
 
-    var cardW = 268, cardX = W - 60 - cardW, cardY = 206;
-    var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4 });
-    var cardH = Math.max(158, lg.height + 116);
     s += cardFrame(cardX, cardY, cardW, cardH);
     s += lg.svg;
     var sy = cardY + 24 + lg.height + 18;
@@ -2459,7 +2564,7 @@
     var footerY = H - 34;
     var lowerH = 150;
     var mapH = Math.max(300, footerY - 30 - lowerH - 24 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var colLegend = o.includeLegend ? available * 0.26 : 0;
@@ -2510,7 +2615,7 @@
     var lowerH = (o.includeLegend ? 96 : 0) + (o.includeTable ? 150 : 0);
     var mapY = bandH;
     var mapH = Math.max(320, Math.min(o.includeLegend ? 680 : 760, H - 90 - bandH - lowerH));
-    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
     var by = mapY + mapH + 24;
     if (o.includeLegend) {
       var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3);
@@ -2537,7 +2642,7 @@
     s += brand(W - P - 114, 36, 30);
     s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + LINE + '"/>';
     s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + ACC + '" stroke-width="2.4"/>';
-    s += renderMap(ctx.geo, { x: 0, y: 262, w: W, h: 560 }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: 0, y: 262, w: W, h: 560 }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
     if (o.includeLegend) {
       var lg = ctx.legend;
       if (lg && lg.kind !== 'none') {
@@ -3515,6 +3620,24 @@
                 '<span class="pdfx-label">' + esc(tr('Anotaciones', 'Callouts')) + '</span>' +
                 '<span class="pdfx-callout-count" id="pdfx-callout-count">0</span>' +
               '</div>' +
+              '<div class="pdfx-auto-callouts" id="pdfx-auto-callouts">' +
+                '<span class="pdfx-callout-mini">' + esc(tr('Valores destacados', 'Highlights')) + '</span>' +
+                '<div class="pdfx-auto-callouts-row">' +
+                  '<label class="pdfx-auto-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Límite', 'Limit')) + '</span>' +
+                    '<input type="number" id="pdfx-auto-callout-limit" class="pdfx-number" min="1" max="12" step="1" value="3" aria-label="' +
+                    esc(tr('Límite de callouts automáticos', 'Automatic callout limit')) + '"></label>' +
+                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Criterio', 'Criterion')) + '</span>' +
+                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Valores a destacar', 'Values to highlight')) + '">' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-auto-mode="top" aria-pressed="true">' + esc(tr('Más altos', 'Highest')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-auto-mode="bottom" aria-pressed="false">' + esc(tr('Más bajos', 'Lowest')) + '</button>' +
+                    '</div></div>' +
+                '</div>' +
+                '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-auto-callout-generate">' +
+                  icon('target') + '<span>' + esc(tr('Proponer callouts', 'Propose callouts')) + '</span></button>' +
+                '<p class="pdfx-hint" id="pdfx-auto-callout-hint" role="status" aria-live="polite"></p>' +
+                '<ul class="pdfx-auto-callout-list" id="pdfx-auto-callout-list" aria-label="' +
+                  esc(tr('Callouts propuestos', 'Proposed callouts')) + '"></ul>' +
+              '</div>' +
               '<div class="pdfx-callout-form">' +
                 '<div class="pdfx-callout-pickrow">' +
                   '<label class="pdfx-field"><span>' + esc(tr('Elemento', 'Feature')) + '</span>' +
@@ -3919,7 +4042,7 @@
     };
   }
   function flagsKey(tpl) {
-    return tpl.id + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey();
+    return tpl.id + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey() + ':' + autoProposalsKey();
   }
   function optionsKey(tpl) {
     return flagsKey(tpl) + ':' + frameKey();
@@ -4349,6 +4472,195 @@
         '</li>';
     }).join('');
   }
+  // ── Callouts automáticos: propuestas y aceptar/editar/descartar ──
+  function findAutoProposal(id) {
+    if (id == null) return null;
+    var key = String(id);
+    for (var i = 0; i < state.autoProposals.length; i++) {
+      if (String(state.autoProposals[i].id) === key) return state.autoProposals[i];
+    }
+    return null;
+  }
+  function autoEditingProposal() { return findAutoProposal(state.autoEditingId); }
+  function setAutoHint(message, warning) {
+    var hint = document.getElementById('pdfx-auto-callout-hint');
+    if (!hint) return;
+    hint.textContent = message || '';
+    hint.classList.toggle('is-warning', !!warning);
+  }
+  function autoCalloutSideForFeature(index) {
+    var layout = state.mapLayout;
+    var f = calloutFeatureAt(index);
+    if (!layout || !f || !f.geometry) return 'right';
+    var a = labelAnchor(f.geometry, layout.p);
+    if (!a) return 'right';
+    var rect = layout.rect;
+    return (a.x - rect.x) >= (rect.x + rect.w - a.x) ? 'left' : 'right';
+  }
+  function autoCalloutText(index, value, legend) {
+    var name = calloutFeatureName(index);
+    var val = formatVal(value, legend.format);
+    return ((name ? name + ' · ' : '') + val).slice(0, 160);
+  }
+  function autoCalloutRows(limit, mode) {
+    var ctx = state.ctx;
+    var legend = ctx && ctx.legend;
+    if (!legend || legend.kind !== 'ramp' || !legend.key) {
+      return { error: tr('Este mapa no tiene una variable numérica con leyenda para destacar.',
+        'This map has no numeric variable with a legend to highlight.') };
+    }
+    var all = ctx.allFeats || [];
+    var source = (ctx.feats && ctx.feats.length) ? ctx.feats : all;
+    var rows = [];
+    source.forEach(function (f) {
+      var idx = all.indexOf(f);
+      if (idx < 0) return;
+      var v = parseNum((f.properties || {})[legend.key]);
+      if (!isFinite(v)) return;
+      rows.push({ index: idx, value: v });
+    });
+    var nonzero = rows.filter(function (r) { return r.value !== 0; });
+    if (nonzero.length) rows = nonzero;
+    if (!rows.length) {
+      return { error: tr('No hay valores numéricos en el encuadre para destacar.',
+        'There are no numeric values in this frame to highlight.') };
+    }
+    rows.sort(function (a, b) {
+      if (a.value !== b.value) return mode === 'bottom' ? a.value - b.value : b.value - a.value;
+      return a.index - b.index;
+    });
+    return { rows: rows.slice(0, limit), legend: legend };
+  }
+  function generateAutoCallouts() {
+    if (state.busy) return;
+    var limit = Math.max(1, Math.min(12, Math.round(Number(state.autoLimit)) || 3));
+    state.autoLimit = limit;
+    var res = autoCalloutRows(limit, state.autoMode);
+    if (res.error) {
+      state.autoProposals = [];
+      state.autoEditingId = null;
+      setAutoHint(res.error, true);
+      refreshCalloutRender();
+      return;
+    }
+    state.autoEditingId = null;
+    state.autoProposals = res.rows.map(function (row, i) {
+      return {
+        id: 'p' + (++state.autoProposalSeq),
+        featureIndex: row.index,
+        text: autoCalloutText(row.index, row.value, res.legend),
+        side: autoCalloutSideForFeature(row.index),
+        lineStyle: 'elbow',
+        color: CALLOUT_DEFAULT_COLOR,
+        size: 12,
+        halo: true,
+        visible: true, label: null, anchor: null,
+        source: 'auto', autoPlace: true,
+        metricValue: row.value, rank: i + 1
+      };
+    });
+    setAutoHint(tr('Callouts propuestos: acepta, edita o descarta cada uno.',
+      'Callouts proposed: accept, edit or discard each one.'), false);
+    refreshCalloutRender();
+  }
+  function acceptAutoProposal(id) {
+    var p = findAutoProposal(id);
+    if (!p) return;
+    if (!calloutFeatureAt(p.featureIndex)) return;
+    state.autoProposals = state.autoProposals.filter(function (item) { return String(item.id) !== String(id); });
+    state.callouts.push({
+      id: 'c' + (++state.calloutSeq),
+      featureIndex: calloutFeatureIndex(p),
+      text: String(p.text || '').trim().slice(0, 160) || calloutFeatureName(p.featureIndex),
+      side: calloutSide(p.side),
+      lineStyle: calloutLineStyle(p.lineStyle),
+      color: sanitizeColor(p.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(p.size),
+      halo: p.halo !== false,
+      visible: true, label: null, anchor: null,
+      source: 'auto', autoPlace: true,
+      metricValue: p.metricValue, rank: p.rank
+    });
+    if (String(state.autoEditingId) === String(id)) {
+      state.autoEditingId = null;
+      var draft = state.calloutDraft || calloutDraftDefaults();
+      state.calloutDraft = {
+        featureIndex: null, text: '', side: calloutSide(draft.side), lineStyle: calloutLineStyle(draft.lineStyle),
+        color: sanitizeColor(draft.color, CALLOUT_DEFAULT_COLOR), size: calloutSize(draft.size), halo: draft.halo !== false
+      };
+    }
+    setAutoHint(tr('Callout aceptado y añadido al PDF.', 'Callout accepted and added to the PDF.'), false);
+    refreshCalloutRender();
+  }
+  function discardAutoProposal(id) {
+    if (!findAutoProposal(id)) return;
+    state.autoProposals = state.autoProposals.filter(function (item) { return String(item.id) !== String(id); });
+    if (String(state.autoEditingId) === String(id)) {
+      state.autoEditingId = null;
+      state.calloutDraft = calloutDraftDefaults();
+    }
+    setAutoHint(tr('Propuesta descartada.', 'Proposal discarded.'), false);
+    refreshCalloutRender();
+  }
+  function editAutoProposal(id) {
+    var p = findAutoProposal(id);
+    if (!p) return;
+    state.autoEditingId = String(p.id);
+    state.calloutSelected = null;
+    state.calloutPick = false;
+    state.calloutDraft = {
+      featureIndex: calloutFeatureIndex(p),
+      text: p.text || '',
+      side: calloutSide(p.side),
+      lineStyle: calloutLineStyle(p.lineStyle),
+      color: sanitizeColor(p.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(p.size),
+      halo: p.halo !== false
+    };
+    setCalloutHint('', false);
+    updateCalloutUI();
+  }
+  function renderAutoCalloutList() {
+    var list = document.getElementById('pdfx-auto-callout-list');
+    if (!list) return;
+    var proposals = state.autoProposals || [];
+    list.innerHTML = proposals.map(function (p) {
+      var id = esc(String(p.id));
+      var editing = String(state.autoEditingId) === String(p.id);
+      var meta = [p.rank ? '#' + p.rank : '', calloutSideLabel(calloutSide(p.side)),
+        calloutLineStyle(p.lineStyle)].filter(Boolean).join(' · ');
+      return '<li class="pdfx-auto-callout-item' + (editing ? ' on' : '') + '" data-auto-row="' + id + '">' +
+        '<span class="pdfx-auto-callout-copy">' +
+          '<span class="pdfx-auto-callout-text">' + esc(p.text) + '</span>' +
+          '<span class="pdfx-auto-callout-meta">' + esc(meta) + '</span>' +
+        '</span>' +
+        '<span class="pdfx-auto-callout-actions">' +
+          '<button type="button" class="mana-btn mana-btn--primary mana-btn--xs pdfx-btn" data-auto-accept="' + id +
+            '" aria-label="' + esc(tr('Aceptar callout: ', 'Accept callout: ') + p.text) + '">' +
+            esc(tr('Aceptar', 'Accept')) + '</button>' +
+          '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" data-auto-edit="' + id +
+            '" aria-label="' + esc(tr('Editar callout: ', 'Edit callout: ') + p.text) + '">' +
+            esc(tr('Editar', 'Edit')) + '</button>' +
+          '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" data-auto-discard="' + id +
+            '" aria-label="' + esc(tr('Descartar callout: ', 'Discard callout: ') + p.text) + '">' +
+            esc(tr('Descartar', 'Discard')) + '</button>' +
+        '</span>' +
+        '</li>';
+    }).join('');
+  }
+  function updateAutoCalloutUI(wrap) {
+    if (!wrap) return;
+    var input = document.getElementById('pdfx-auto-callout-limit');
+    if (input) {
+      if (document.activeElement !== input) input.value = String(state.autoLimit);
+    }
+    wrap.querySelectorAll('[data-auto-mode]').forEach(function (b) {
+      var on = b.getAttribute('data-auto-mode') === state.autoMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderAutoCalloutList();
+  }
   function updateCalloutUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap || !state.ctx) return;
@@ -4386,7 +4698,7 @@
       var haloLabel = halo.closest('.pdfx-check');
       if (haloLabel) haloLabel.classList.toggle('on', draft.halo !== false);
     }
-    var editing = !!selectedCallout();
+    var editing = !!selectedCallout() || !!autoEditingProposal();
     var save = document.getElementById('pdfx-callout-save');
     if (save) {
       var label = save.querySelector('span');
@@ -4397,6 +4709,7 @@
     var count = document.getElementById('pdfx-callout-count');
     if (count) count.textContent = String((state.callouts || []).length);
     renderCalloutList();
+    updateAutoCalloutUI(wrap);
     updateCalloutPickUI();
     layoutCalloutOverlay();
   }
@@ -4432,6 +4745,7 @@
   }
   function cancelCalloutEdit() {
     state.calloutSelected = null;
+    state.autoEditingId = null;
     var draft = state.calloutDraft || calloutDraftDefaults();
     state.calloutDraft = {
       featureIndex: null, text: '', side: calloutSide(draft.side), lineStyle: calloutLineStyle(draft.lineStyle),
@@ -4462,18 +4776,27 @@
       size: calloutSize(draft.size),
       halo: draft.halo !== false
     };
-    var editing = selectedCallout();
-    if (editing) {
-      Object.keys(values).forEach(function (k) { editing[k] = values[k]; });
-      state.calloutSelected = null;
-      setCalloutHint(tr('Callout actualizado.', 'Callout updated.'), false);
+    var proposal = autoEditingProposal();
+    if (proposal) {
+      Object.keys(values).forEach(function (k) { proposal[k] = values[k]; });
+      state.autoEditingId = null;
+      setCalloutHint(tr('Propuesta actualizada.', 'Proposal updated.'), false);
+      setAutoHint(tr('Propuesta editada. Acéptala o descártala en Destacados.',
+        'Proposal edited. Accept or discard it in Highlights.'), false);
     } else {
-      state.callouts.push(Object.assign({
-        id: 'c' + (++state.calloutSeq),
-        visible: true, label: null, anchor: null
-      }, values));
-      state.calloutSelected = null;
-      setCalloutHint(tr('Callout añadido.', 'Callout added.'), false);
+      var editing = selectedCallout();
+      if (editing) {
+        Object.keys(values).forEach(function (k) { editing[k] = values[k]; });
+        state.calloutSelected = null;
+        setCalloutHint(tr('Callout actualizado.', 'Callout updated.'), false);
+      } else {
+        state.callouts.push(Object.assign({
+          id: 'c' + (++state.calloutSeq),
+          visible: true, label: null, anchor: null
+        }, values));
+        state.calloutSelected = null;
+        setCalloutHint(tr('Callout añadido.', 'Callout added.'), false);
+      }
     }
     state.calloutDraft = {
       featureIndex: null, text: '', side: values.side, lineStyle: values.lineStyle,
@@ -4485,6 +4808,7 @@
     var c = findCallout(id);
     if (!c) return;
     state.calloutSelected = String(c.id);
+    state.autoEditingId = null;
     state.calloutPick = false;
     state.calloutDraft = {
       featureIndex: calloutFeatureIndex(c),
@@ -4628,9 +4952,16 @@
     state.calloutPick = false;
     state.calloutDraft = calloutDraftDefaults();
     state.calloutDrag = null;
+    state.autoProposals = [];
+    state.autoProposalSeq = 0;
+    state.autoLimit = 3;
+    state.autoMode = 'top';
+    state.autoEditingId = null;
     state.mapLayout = null;
     var overlay = document.getElementById('pdfx-callout-overlay');
     if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
+    var autoHint = document.getElementById('pdfx-auto-callout-hint');
+    if (autoHint) { autoHint.textContent = ''; autoHint.classList.remove('is-warning'); }
     var prev = document.getElementById('pdfx-preview');
     if (prev) prev.classList.remove('is-picking-callout');
   }
@@ -4699,6 +5030,34 @@
       if (toggle) { toggleCalloutVisible(toggle.getAttribute('data-callout-toggle')); return; }
       var del = e.target.closest('[data-callout-delete]');
       if (del) { deleteCallout(del.getAttribute('data-callout-delete')); }
+    });
+    var autoLimit = wrap.querySelector('#pdfx-auto-callout-limit');
+    if (autoLimit) autoLimit.addEventListener('input', function (e) {
+      var n = Math.round(Number(e.target.value));
+      state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
+    });
+    if (autoLimit) autoLimit.addEventListener('change', function (e) {
+      var n = Math.round(Number(e.target.value));
+      state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
+      e.target.value = String(state.autoLimit);
+    });
+    wrap.querySelectorAll('[data-auto-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.busy) return;
+        state.autoMode = btn.getAttribute('data-auto-mode') === 'bottom' ? 'bottom' : 'top';
+        updateAutoCalloutUI(wrap);
+      });
+    });
+    var autoGenerate = wrap.querySelector('#pdfx-auto-callout-generate');
+    if (autoGenerate) autoGenerate.addEventListener('click', generateAutoCallouts);
+    var autoList = wrap.querySelector('#pdfx-auto-callout-list');
+    if (autoList) autoList.addEventListener('click', function (e) {
+      var accept = e.target.closest('[data-auto-accept]');
+      if (accept) { acceptAutoProposal(accept.getAttribute('data-auto-accept')); return; }
+      var edit = e.target.closest('[data-auto-edit]');
+      if (edit) { editAutoProposal(edit.getAttribute('data-auto-edit')); return; }
+      var discard = e.target.closest('[data-auto-discard]');
+      if (discard) { discardAutoProposal(discard.getAttribute('data-auto-discard')); }
     });
     var preview = wrap.querySelector('#pdfx-preview');
     if (preview) preview.addEventListener('click', onCalloutPreviewClick);
@@ -5994,6 +6353,7 @@
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
       includeCallouts: true,
+      proposals: state.autoProposals,
       viewBounds: crop || frameBounds(),
       maxLabels: labelMax(),
       // La composición entrega el rectángulo real del mapa en la hoja: su
@@ -6039,6 +6399,7 @@
       includeLabels: false,
       includeTable: opts.includeTable,
       includeCallouts: true,
+      proposals: state.autoProposals,
       viewBounds: opts.viewBounds,
       onLayout: captureMapFrame
     });

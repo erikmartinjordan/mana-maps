@@ -521,6 +521,25 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-callouts-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pdfx-callout-count{font-family:'DM Mono',ui-monospace,monospace;font-size:9.5px;font-weight:600;
   color:var(--pdfx-faint);min-width:18px;text-align:right}
+.pdfx-auto-callouts{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--pdfx-line);
+  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-auto-callouts-row{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.pdfx-auto-callout-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pdfx-auto-callout-field .pdfx-number{width:58px}
+.pdfx-auto-callouts .pdfx-callout-field{flex:1;min-width:132px}
+.pdfx-auto-callouts .mana-btn{white-space:nowrap}
+.pdfx-auto-callouts .pdfx-ico{width:12px;height:12px}
+.pdfx-auto-callout-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;
+  max-height:150px;overflow-y:auto;scrollbar-width:thin}
+.pdfx-auto-callout-list:empty{display:none}
+.pdfx-auto-callout-item{display:flex;align-items:center;gap:5px;padding:5px 6px;border:1px solid var(--pdfx-line);
+  border-radius:7px;background:var(--pdfx-card)}
+.pdfx-auto-callout-item.on{border-color:var(--pdfx-gold-border);background:var(--pdfx-gold-bg)}
+.pdfx-auto-callout-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pdfx-auto-callout-text{font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-auto-callout-meta{font-size:9.5px;color:var(--pdfx-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-auto-callout-actions{display:flex;align-items:center;gap:3px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+.pdfx-auto-callout-actions .mana-btn{padding:4px 6px;font-size:9.5px}
 .pdfx-callout-form{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--pdfx-line);
   border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
 .pdfx-field,.pdfx-callout-field{display:flex;flex-direction:column;gap:3px;min-width:0}
