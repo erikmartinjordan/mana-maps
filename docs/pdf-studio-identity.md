@@ -523,3 +523,27 @@ raster queda marcado como no fiel para que no se cuele una hoja borrosa.
 `scripts/tools/check-pdf-fidelity.js` lo aplica a un archivo descargado; el
 checklist manual al 400–800 % y en impresión está en
 [`pdf-fidelity.md`](pdf-fidelity.md).
+
+## 13. Callouts y valores destacados
+
+Las anotaciones del estudio viven en `state.callouts` (capa independiente del
+GeoJSON) y se dibujan con la misma tinta, halo y tipografía de la hoja:
+
+- **Manuales**: elemento desde la lista o clic en la vista previa, texto
+  editable, lado izquierda/derecha/arriba/abajo, línea recta/codo/punteada,
+  halo, color y tamaño. Se pueden mover (etiqueta y ancla), ocultar, editar y
+  borrar.
+- **Automáticos**: `Generar propuestas` en «Valores destacados» toma los N
+  valores más altos o más bajos (1–12) de la clave numérica de la leyenda y
+  propone guías en L con el nombre y el valor formateado. Cada propuesta se
+  acepta, se edita o se descarta; las propuestas solo se ven en la vista previa
+  (`pdfx-callout--proposal`) y nunca se exportan al PDF hasta aceptarlas
+  (`pdfx-callout--auto`).
+- **Colocación**: las guías automáticas prueban primero el lado preferido
+  (izquierda/derecha según la mitad del mapa) y desplazamientos cercanos al
+  ancla, evitando etiquetas, marcadores, callouts manuales y las zonas
+  reservadas de cada plantilla (panel de título y tarjeta de leyenda en Atlas).
+  Los callouts manuales tienen prioridad y conservan su posición fija.
+- **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (manuales) y
+  `tests/predeploy/pdf-auto-callouts.spec.js` (propuestas, límite, criterio,
+  aceptar/editar/descartar y exportación solo de aceptados).
