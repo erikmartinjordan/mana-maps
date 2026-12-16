@@ -105,7 +105,10 @@
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/>',
-    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    target: '<circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.5"/>'
   };
   function icon(name) {
     return '<svg class="pdfx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -135,6 +138,19 @@
     group: null,
     groupBounds: null,
     mapViewBounds: null,
+    // Capa de anotaciones manuales (callouts) independiente de las etiquetas:
+    // vive solo en el estudio y nunca modifica el GeoJSON ni el editor.
+    callouts: [],
+    calloutSeq: 0,
+    calloutSelected: null,
+    calloutPick: false,
+    calloutDraft: null,
+    calloutRaf: 0,
+    calloutDrag: null,
+    // Última proyección del mapa en la hoja (la fija `renderMap`): permite
+    // convertir clics/arrastres de la vista previa a coordenadas de página y
+    // vuelta al mapa sin tocar el GeoJSON.
+    mapLayout: null,
     cache: {},
     previewUrl: null,
     thumbUrls: {},
@@ -1340,6 +1356,169 @@
     return { defs: defs, body: body, reused: reused };
   }
 
+  // ── Callouts manuales (anotaciones) ──
+  // Capa independiente de las etiquetas: cada callout referencia una feature
+  // por índice dentro del contexto saneado (`allFeats`), guarda su propio
+  // texto, lado, estilo de línea, color, tamaño y halo, y puede fijar una
+  // posición de etiqueta y un ancla propios (sin tocar el GeoJSON).
+  var CALLOUT_SIDES = ['left', 'right', 'top', 'bottom'];
+  var CALLOUT_LINES = ['straight', 'elbow', 'dashed'];
+  var CALLOUT_DEFAULT_COLOR = '#111214';
+  function calloutDraftDefaults() {
+    return { featureIndex: null, text: '', side: 'right', lineStyle: 'straight', color: CALLOUT_DEFAULT_COLOR, size: 13, halo: true };
+  }
+  function calloutSize(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return 13;
+    return Math.max(8, Math.min(32, Math.round(n)));
+  }
+  function calloutLineStyle(v) {
+    return CALLOUT_LINES.indexOf(v) >= 0 ? v : 'straight';
+  }
+  function calloutSide(v) {
+    return CALLOUT_SIDES.indexOf(v) >= 0 ? v : 'right';
+  }
+  function calloutFeatureIndex(c) {
+    var n = Number(c && c.featureIndex);
+    return isFinite(n) && n >= 0 ? Math.round(n) : -1;
+  }
+  function calloutFeature(c) {
+    var all = (state.ctx && state.ctx.allFeats) || [];
+    var idx = calloutFeatureIndex(c);
+    return (idx >= 0 && idx < all.length) ? all[idx] : null;
+  }
+  function calloutAnchorPoint(c, p) {
+    if (!p) return null;
+    if (Array.isArray(c.anchor) && c.anchor.length >= 2 &&
+        isFinite(Number(c.anchor[0])) && isFinite(Number(c.anchor[1]))) {
+      return {
+        x: p.tx(wrapLonNear(Number(c.anchor[0]), p.lonCenter)),
+        y: p.ty(mercY(Number(c.anchor[1])))
+      };
+    }
+    var f = calloutFeature(c);
+    if (!f || !f.geometry) return null;
+    var a = labelAnchor(f.geometry, p);
+    return a ? { x: a.x, y: a.y } : null;
+  }
+  function calloutLayout(c, p, rect) {
+    if (!c || !p || !rect) return null;
+    var anchor = calloutAnchorPoint(c, p);
+    if (!anchor) return null;
+    var text = String(c.text == null ? '' : c.text).trim();
+    if (!text) return null;
+    var side = calloutSide(c.side);
+    var lineStyle = calloutLineStyle(c.lineStyle);
+    var size = calloutSize(c.size);
+    var lines = wrapLines(text, 190, size, 4, 700);
+    if (!lines.length) lines = [text];
+    var lineH = size * 1.22;
+    var w = 0;
+    lines.forEach(function (ln) { w = Math.max(w, measureTextWidth(ln, size, 700)); });
+    w = Math.max(w, 10);
+    var h = lines.length * lineH;
+    var gap = Math.max(22, size * 1.75);
+    var cx, cy;
+    if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
+      cx = rect.x + Number(c.label.u) * rect.w;
+      cy = rect.y + Number(c.label.v) * rect.h;
+    } else if (side === 'left') {
+      cx = anchor.x - gap - w / 2; cy = anchor.y - h / 2;
+    } else if (side === 'top') {
+      cx = anchor.x; cy = anchor.y - gap - h / 2;
+    } else if (side === 'bottom') {
+      cx = anchor.x; cy = anchor.y + gap + h / 2;
+    } else {
+      cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2;
+    }
+    // La etiqueta nunca se sale del marco del mapa: si el lado elegido la
+    // empujaba fuera (p. ej. una feature pegada al borde), se recoloca dentro.
+    var halfW = w / 2, halfH = h / 2;
+    cx = Math.max(rect.x + halfW + 4, Math.min(rect.x + rect.w - halfW - 4, cx));
+    cy = Math.max(rect.y + halfH + 4, Math.min(rect.y + rect.h - halfH - 4, cy));
+    var box = { x0: cx - halfW, y0: cy - halfH, w: w, h: h };
+    var edge;
+    if (side === 'left') edge = { x: box.x0 + box.w, y: cy };
+    else if (side === 'right') edge = { x: box.x0, y: cy };
+    else if (side === 'top') edge = { x: cx, y: box.y0 + box.h };
+    else edge = { x: cx, y: box.y0 };
+    var d;
+    if (lineStyle === 'elbow') {
+      if (side === 'left' || side === 'right') {
+        d = 'M' + anchor.x.toFixed(1) + ' ' + anchor.y.toFixed(1) +
+          'L' + edge.x.toFixed(1) + ' ' + anchor.y.toFixed(1) +
+          'L' + edge.x.toFixed(1) + ' ' + edge.y.toFixed(1);
+      } else {
+        d = 'M' + anchor.x.toFixed(1) + ' ' + anchor.y.toFixed(1) +
+          'L' + anchor.x.toFixed(1) + ' ' + edge.y.toFixed(1) +
+          'L' + edge.x.toFixed(1) + ' ' + edge.y.toFixed(1);
+      }
+    } else {
+      d = 'M' + anchor.x.toFixed(1) + ' ' + anchor.y.toFixed(1) +
+        'L' + edge.x.toFixed(1) + ' ' + edge.y.toFixed(1);
+    }
+    return {
+      anchor: anchor, box: box, cx: cx, cy: cy, w: w, h: h,
+      lines: lines, size: size, lineH: lineH, side: side, lineStyle: lineStyle,
+      d: d, edge: edge
+    };
+  }
+  function renderCallouts(p, rect, opts) {
+    var list = state.callouts || [];
+    if (!list.length) return '';
+    var out = '<g class="pdfx-callouts">';
+    list.forEach(function (c) {
+      if (c.visible === false) return;
+      var L = calloutLayout(c, p, rect);
+      if (!L) return;
+      var color = sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR);
+      var halo = c.halo !== false;
+      var lw = 1.6;
+      var dash = L.lineStyle === 'dashed' ? ' stroke-dasharray="4 3"' : '';
+      var haloW = Math.max(1.2, L.size * 0.16);
+      out += '<g class="pdfx-callout" data-callout-id="' + esc(String(c.id)) + '" data-callout-side="' + esc(L.side) +
+        '" data-callout-line="' + esc(L.lineStyle) + '">';
+      if (halo) {
+        out += '<path d="' + L.d + '" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="' +
+          (lw + 2.2).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"' + dash + '/>';
+      }
+      out += '<path d="' + L.d + '" fill="none" stroke="' + esc(color) + '" stroke-width="' + lw.toFixed(1) +
+        '" stroke-linecap="round" stroke-linejoin="round"' + dash + '/>';
+      var r = 3.4;
+      if (halo) {
+        out += '<circle cx="' + L.anchor.x.toFixed(1) + '" cy="' + L.anchor.y.toFixed(1) + '" r="' +
+          (r + 1.5).toFixed(1) + '" fill="#ffffff"/>';
+      }
+      out += '<circle cx="' + L.anchor.x.toFixed(1) + '" cy="' + L.anchor.y.toFixed(1) + '" r="' + r.toFixed(1) +
+        '" fill="' + esc(color) + '"/>';
+      L.lines.forEach(function (ln, i) {
+        var x = L.cx.toFixed(1);
+        var y = (L.box.y0 + (i + 0.5) * L.lineH + L.size * 0.34).toFixed(1);
+        var base = 'x="' + x + '" y="' + y + '" text-anchor="middle" font-family="' + FONT +
+          '" font-size="' + L.size.toFixed(1) + '" font-weight="700" ';
+        if (halo) {
+          out += '<text ' + base + 'fill="#ffffff" stroke="#ffffff" stroke-width="' + haloW.toFixed(1) +
+            '" paint-order="stroke" stroke-linejoin="round">' + esc(ln) + '</text>';
+        }
+        out += '<text ' + base + 'fill="' + esc(color) + '">' + esc(ln) + '</text>';
+      });
+      out += '</g>';
+    });
+    out += '</g>';
+    return out;
+  }
+  function calloutsKey() {
+    return (state.callouts || []).map(function (c) {
+      var label = (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v)))
+        ? Number(c.label.u).toFixed(3) + ',' + Number(c.label.v).toFixed(3) : '';
+      var anchor = (Array.isArray(c.anchor) && c.anchor.length >= 2)
+        ? Number(c.anchor[0]).toFixed(4) + ',' + Number(c.anchor[1]).toFixed(4) : '';
+      return [c.id, calloutFeatureIndex(c), String(c.text || ''), calloutSide(c.side), calloutLineStyle(c.lineStyle),
+        sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR), calloutSize(c.size), c.halo !== false ? 1 : 0,
+        c.visible !== false ? 1 : 0, label, anchor].join('~');
+    }).join('|');
+  }
+
   function renderMap(geo, rect, opts) {
     opts = opts || {};
     var b = validBounds(opts.viewBounds) ? opts.viewBounds : fitBounds(bounds(geo));
@@ -1521,6 +1700,7 @@
     out += '<g>' + (polyShapes.defs ? '<defs>' + polyShapes.defs + '</defs>' : '') + polyShapes.body + lineShapes.body + (pointDefs ? '<defs>' + pointDefs + '</defs>' : '') + points + '</g>';
     if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, markerBoxes);
     out += '</g>';
+    if (opts.includeCallouts !== false) out += renderCallouts(p, rect, opts);
     if (opts.border) out += '<rect x="' + rect.x + '" y="' + rect.y + '" width="' + rect.w + '" height="' + rect.h + '" rx="' + (opts.radius || 0) + '" fill="none" stroke="' + LINE + '"/>';
     return out;
   }
@@ -3239,6 +3419,7 @@
         '<div class="pdfx-main">' +
           '<div class="pdfx-preview-wrap">' +
             '<div class="pdfx-preview" id="pdfx-preview"><div class="pdfx-spinner"></div></div>' +
+            '<div class="pdfx-callout-overlay" id="pdfx-callout-overlay" hidden aria-hidden="true"></div>' +
             '<div class="pdfx-caption" id="pdfx-caption"></div>' +
             '<div class="pdfx-picker" id="pdfx-picker" hidden>' +
               '<div class="pdfx-picker-head">' +
@@ -3329,6 +3510,52 @@
                 '</div>' +
               '</div>' +
             '</div>' +
+            '<div class="pdfx-callouts" id="pdfx-callouts">' +
+              '<div class="pdfx-callouts-head">' +
+                '<span class="pdfx-label">' + esc(tr('Anotaciones', 'Callouts')) + '</span>' +
+                '<span class="pdfx-callout-count" id="pdfx-callout-count">0</span>' +
+              '</div>' +
+              '<div class="pdfx-callout-form">' +
+                '<div class="pdfx-callout-pickrow">' +
+                  '<label class="pdfx-field"><span>' + esc(tr('Elemento', 'Feature')) + '</span>' +
+                    '<select id="pdfx-callout-feature" class="pdfx-select"></select></label>' +
+                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn pdfx-callout-pick" id="pdfx-callout-pick" aria-pressed="false" title="' +
+                    esc(tr('Elegir un elemento haciendo clic en la vista previa', 'Pick a feature by clicking the preview')) + '">' +
+                    icon('target') + '<span>' + esc(tr('Elegir en el mapa', 'Pick on map')) + '</span></button>' +
+                '</div>' +
+                '<label class="pdfx-field"><span>' + esc(tr('Texto', 'Text')) + '</span>' +
+                  '<input type="text" id="pdfx-callout-text" class="pdfx-input" maxlength="140" placeholder="' +
+                    esc(tr('Escribe la anotación', 'Write the callout')) + '"></label>' +
+                '<div class="pdfx-callout-grid">' +
+                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Lado', 'Side')) + '</span>' +
+                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Lado del callout', 'Callout side')) + '">' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="left" aria-pressed="false" aria-label="' + esc(tr('Izquierda', 'Left')) + '" title="' + esc(tr('Izquierda', 'Left')) + '">←</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="right" aria-pressed="true" aria-label="' + esc(tr('Derecha', 'Right')) + '" title="' + esc(tr('Derecha', 'Right')) + '">→</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="top" aria-pressed="false" aria-label="' + esc(tr('Arriba', 'Up')) + '" title="' + esc(tr('Arriba', 'Up')) + '">↑</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="bottom" aria-pressed="false" aria-label="' + esc(tr('Abajo', 'Down')) + '" title="' + esc(tr('Abajo', 'Down')) + '">↓</button>' +
+                    '</div></div>' +
+                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Línea', 'Line')) + '</span>' +
+                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Estilo de línea', 'Line style')) + '">' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="straight" aria-pressed="true">' + esc(tr('Recta', 'Straight')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="elbow" aria-pressed="false">' + esc(tr('Codo', 'Elbow')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="dashed" aria-pressed="false">' + esc(tr('Punteada', 'Dashed')) + '</button>' +
+                    '</div></div>' +
+                '</div>' +
+                '<div class="pdfx-callout-meta">' +
+                  '<label class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Color', 'Color')) + '</span>' +
+                    '<input type="color" id="pdfx-callout-color" class="pdfx-color" value="#111214" aria-label="' + esc(tr('Color del callout', 'Callout color')) + '"></label>' +
+                  '<label class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Tamaño', 'Size')) + '</span>' +
+                    '<input type="number" id="pdfx-callout-size" class="pdfx-number" min="8" max="32" step="1" value="13" aria-label="' + esc(tr('Tamaño del texto', 'Text size')) + '"></label>' +
+                  '<label class="mana-check pdfx-check pdfx-callout-halo on"><input type="checkbox" id="pdfx-callout-halo" checked> <span class="pdfx-check-label">' + esc(tr('Halo', 'Halo')) + '</span></label>' +
+                '</div>' +
+                '<div class="pdfx-callout-actions">' +
+                  '<button type="button" class="mana-btn mana-btn--primary mana-btn--xs pdfx-btn" id="pdfx-callout-save">' + icon('plus') + '<span>' + esc(tr('Añadir callout', 'Add callout')) + '</span></button>' +
+                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-cancel" hidden>' + esc(tr('Cancelar', 'Cancel')) + '</button>' +
+                '</div>' +
+                '<p class="pdfx-hint" id="pdfx-callout-hint" role="status" aria-live="polite"></p>' +
+              '</div>' +
+              '<ul class="pdfx-callout-list" id="pdfx-callout-list" aria-label="' + esc(tr('Callouts del mapa', 'Map callouts')) + '"></ul>' +
+            '</div>' +
             '<button type="button" class="pdfx-more" id="pdfx-more" aria-expanded="false" aria-controls="pdfx-advanced">' +
               '<span>' + esc(tr('Más opciones', 'More options')) + '</span>' +
               '<span class="pdfx-more-sum" id="pdfx-more-sum"></span>' +
@@ -3399,6 +3626,7 @@
       updateMoreUI();
       clearSessionTimers();
       hidePickerUI();
+      resetCalloutState();
       releaseUrls();
       clearShareArtifact();
       state.picker = null;
@@ -3462,6 +3690,18 @@
       if (picker && !picker.hidden) {
         e.preventDefault();
         cancelRegionPicker();
+        return;
+      }
+      if (state.calloutPick) {
+        e.preventDefault();
+        state.calloutPick = false;
+        updateCalloutPickUI();
+        setCalloutHint('', false);
+        return;
+      }
+      if (state.calloutSelected) {
+        e.preventDefault();
+        cancelCalloutEdit();
         return;
       }
       close();
@@ -3621,6 +3861,7 @@
         if (pickerMapEl) { try { pickerMapEl.focus({ preventScroll: true }); } catch (e) {} }
       });
     }
+    bindCalloutControls(wrap);
     var previewToggle = wrap.querySelector('[data-picker-preview]');
     if (previewToggle) {
       previewToggle.addEventListener('click', function () {
@@ -3672,12 +3913,13 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeCallouts: true,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
   }
   function flagsKey(tpl) {
-    return tpl.id + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity;
+    return tpl.id + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey();
   }
   function optionsKey(tpl) {
     return flagsKey(tpl) + ':' + frameKey();
@@ -3906,6 +4148,7 @@
     updateAreaUI();
     updateContentUI();
     updateDensityUI();
+    updateCalloutUI();
     var hint = document.getElementById('pdfx-frame-hint');
     if (hint) {
       if (state.frame === 'view') hint.textContent = state.publicCtx
@@ -3977,6 +4220,495 @@
       if (label) label.classList.toggle('on', !!pair[1]);
     });
   }
+  // ── Callouts: estado, formulario y edición en la vista previa ──
+  function calloutFeatureAt(index) {
+    var all = (state.ctx && state.ctx.allFeats) || [];
+    var i = Number(index);
+    return (isFinite(i) && i >= 0 && i < all.length) ? all[Math.round(i)] : null;
+  }
+  function calloutFeatureName(index) {
+    var f = calloutFeatureAt(index);
+    if (!f) return tr('Elemento', 'Item') + ' ' + (Number(index) + 1);
+    return displayName(f) || (tr('Elemento', 'Item') + ' ' + (Number(index) + 1));
+  }
+  function calloutSideLabel(side) {
+    if (side === 'left') return tr('Izq.', 'Left');
+    if (side === 'top') return tr('Arriba', 'Up');
+    if (side === 'bottom') return tr('Abajo', 'Down');
+    return tr('Der.', 'Right');
+  }
+  function findCallout(id) {
+    if (id == null) return null;
+    var key = String(id);
+    for (var i = 0; i < state.callouts.length; i++) {
+      if (String(state.callouts[i].id) === key) return state.callouts[i];
+    }
+    return null;
+  }
+  function selectedCallout() { return findCallout(state.calloutSelected); }
+  function setCalloutHint(message, warning) {
+    var hint = document.getElementById('pdfx-callout-hint');
+    if (!hint) return;
+    hint.textContent = message || '';
+    hint.classList.toggle('is-warning', !!warning);
+  }
+  function calloutFeatureOptions() {
+    var ctx = state.ctx;
+    var out = [], seen = {};
+    if (!ctx) return out;
+    var all = ctx.allFeats || [];
+    var source = (ctx.feats && ctx.feats.length) ? ctx.feats : all;
+    source.forEach(function (f) {
+      var idx = all.indexOf(f);
+      if (idx < 0 || seen[idx]) return;
+      seen[idx] = true;
+      out.push({ index: idx, name: calloutFeatureName(idx) });
+    });
+    if (out.length > 200) out = out.slice(0, 200);
+    var draft = state.calloutDraft;
+    if (draft && draft.featureIndex != null && !seen[draft.featureIndex] && calloutFeatureAt(draft.featureIndex)) {
+      out.push({ index: Number(draft.featureIndex), name: calloutFeatureName(draft.featureIndex) });
+    }
+    return out;
+  }
+  function updateCalloutPickUI() {
+    var btn = document.getElementById('pdfx-callout-pick');
+    if (btn) {
+      btn.classList.toggle('on', !!state.calloutPick);
+      btn.setAttribute('aria-pressed', state.calloutPick ? 'true' : 'false');
+    }
+    var prev = document.getElementById('pdfx-preview');
+    if (prev) prev.classList.toggle('is-picking-callout', !!state.calloutPick);
+  }
+  function layoutCalloutOverlay() {
+    var overlay = document.getElementById('pdfx-callout-overlay');
+    if (!overlay) return;
+    if (!isOpen() || pickerOpen()) {
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+      return;
+    }
+    var c = selectedCallout();
+    var layout = state.mapLayout;
+    var img = document.querySelector('#pdfx-preview img');
+    var wrap = document.querySelector('.pdfx-preview-wrap');
+    if (!c || c.visible === false || !layout || !img || !wrap) {
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+      return;
+    }
+    var L = calloutLayout(c, layout.p, layout.rect);
+    if (!L) {
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+      return;
+    }
+    var ir = img.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+    if (!ir.width || !ir.height || !wr.width || !wr.height) {
+      overlay.hidden = true;
+      overlay.innerHTML = '';
+      return;
+    }
+    var tpl = templateById(state.template);
+    var sx = ir.width / tpl.w, sy = ir.height / tpl.h;
+    var ox = ir.left - wr.left, oy = ir.top - wr.top;
+    var ax = ox + L.anchor.x * sx, ay = oy + L.anchor.y * sy;
+    var lx = ox + L.cx * sx, ly = oy + L.cy * sy;
+    overlay.hidden = false;
+    overlay.innerHTML =
+      '<span class="pdfx-callout-handle pdfx-callout-handle--anchor" data-callout-handle="anchor" style="left:' +
+        ax.toFixed(1) + 'px;top:' + ay.toFixed(1) + 'px" title="' +
+        esc(tr('Mover ancla', 'Move anchor')) + '"></span>' +
+      '<span class="pdfx-callout-handle pdfx-callout-handle--label" data-callout-handle="label" style="left:' +
+        lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px" title="' +
+        esc(tr('Mover etiqueta', 'Move label')) + '"></span>';
+  }
+  function renderCalloutList() {
+    var list = document.getElementById('pdfx-callout-list');
+    if (!list) return;
+    var callouts = state.callouts || [];
+    list.innerHTML = callouts.map(function (c) {
+      var id = esc(String(c.id));
+      var isSelected = String(state.calloutSelected) === String(c.id);
+      var hidden = c.visible === false;
+      var meta = calloutFeatureName(calloutFeatureIndex(c)) + ' · ' + calloutSideLabel(calloutSide(c.side)) +
+        ' · ' + calloutLineStyle(c.lineStyle);
+      return '<li class="pdfx-callout-item' + (isSelected ? ' on' : '') + (hidden ? ' is-hidden' : '') +
+        '" data-callout-row="' + id + '">' +
+        '<button type="button" class="pdfx-callout-edit" data-callout-edit="' + id + '" aria-label="' +
+          esc(tr('Editar callout: ', 'Edit callout: ') + c.text) + '">' +
+          '<span class="pdfx-callout-item-text">' + esc(c.text) + '</span>' +
+          '<span class="pdfx-callout-item-meta">' + esc(meta) + '</span>' +
+        '</button>' +
+        '<button type="button" class="pdfx-icon-mini" data-callout-toggle="' + id + '" aria-pressed="' +
+          (hidden ? 'false' : 'true') + '" aria-label="' +
+          esc(hidden ? tr('Mostrar callout', 'Show callout') : tr('Ocultar callout', 'Hide callout')) + '">' +
+          icon(hidden ? 'eyeOff' : 'eye') + '</button>' +
+        '<button type="button" class="pdfx-icon-mini" data-callout-delete="' + id + '" aria-label="' +
+          esc(tr('Eliminar callout', 'Delete callout')) + '">' + icon('trash') + '</button>' +
+        '</li>';
+    }).join('');
+  }
+  function updateCalloutUI() {
+    var wrap = document.getElementById('pdfx-modal');
+    if (!wrap || !state.ctx) return;
+    if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+    var draft = state.calloutDraft;
+    var select = document.getElementById('pdfx-callout-feature');
+    if (select) {
+      var opts = calloutFeatureOptions();
+      var current = draft.featureIndex != null && calloutFeatureAt(draft.featureIndex) ? String(draft.featureIndex) : '';
+      select.innerHTML = '<option value="">' + esc(tr('Elige un elemento…', 'Choose a feature…')) + '</option>' +
+        opts.map(function (o) {
+          return '<option value="' + o.index + '">' + esc(o.name) + '</option>';
+        }).join('');
+      select.value = current;
+    }
+    var text = document.getElementById('pdfx-callout-text');
+    if (text && text.value !== (draft.text || '')) text.value = draft.text || '';
+    wrap.querySelectorAll('[data-callout-side]').forEach(function (b) {
+      var on = b.getAttribute('data-callout-side') === calloutSide(draft.side);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    wrap.querySelectorAll('[data-callout-line]').forEach(function (b) {
+      var on = b.getAttribute('data-callout-line') === calloutLineStyle(draft.lineStyle);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var color = document.getElementById('pdfx-callout-color');
+    if (color) color.value = sanitizeColor(draft.color, CALLOUT_DEFAULT_COLOR);
+    var size = document.getElementById('pdfx-callout-size');
+    if (size) size.value = String(calloutSize(draft.size));
+    var halo = document.getElementById('pdfx-callout-halo');
+    if (halo) {
+      halo.checked = draft.halo !== false;
+      var haloLabel = halo.closest('.pdfx-check');
+      if (haloLabel) haloLabel.classList.toggle('on', draft.halo !== false);
+    }
+    var editing = !!selectedCallout();
+    var save = document.getElementById('pdfx-callout-save');
+    if (save) {
+      var label = save.querySelector('span');
+      if (label) label.textContent = editing ? tr('Guardar cambios', 'Save changes') : tr('Añadir callout', 'Add callout');
+    }
+    var cancel = document.getElementById('pdfx-callout-cancel');
+    if (cancel) cancel.hidden = !editing;
+    var count = document.getElementById('pdfx-callout-count');
+    if (count) count.textContent = String((state.callouts || []).length);
+    renderCalloutList();
+    updateCalloutPickUI();
+    layoutCalloutOverlay();
+  }
+  function refreshCalloutRender() {
+    state.cache = {};
+    clearShareArtifact();
+    updateCalloutUI();
+    renderPreview();
+    renderThumbs();
+  }
+  function scheduleCalloutRender() {
+    if (state.calloutRaf) return;
+    var run = function () {
+      state.calloutRaf = 0;
+      if (!isOpen()) return;
+      state.cache = {};
+      clearShareArtifact();
+      renderPreview();
+      renderThumbs();
+    };
+    if (typeof requestAnimationFrame === 'function') state.calloutRaf = requestAnimationFrame(run);
+    else state.calloutRaf = setTimeout(run, 16);
+  }
+  function setCalloutDraftFeature(index) {
+    if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+    var draft = state.calloutDraft;
+    if (index == null || index === '') { draft.featureIndex = null; return; }
+    var n = Number(index);
+    if (!calloutFeatureAt(n)) return;
+    var oldName = draft.featureIndex != null ? calloutFeatureName(draft.featureIndex) : '';
+    draft.featureIndex = n;
+    if (!draft.text || draft.text === oldName) draft.text = calloutFeatureName(n);
+  }
+  function cancelCalloutEdit() {
+    state.calloutSelected = null;
+    var draft = state.calloutDraft || calloutDraftDefaults();
+    state.calloutDraft = {
+      featureIndex: null, text: '', side: calloutSide(draft.side), lineStyle: calloutLineStyle(draft.lineStyle),
+      color: sanitizeColor(draft.color, CALLOUT_DEFAULT_COLOR), size: calloutSize(draft.size), halo: draft.halo !== false
+    };
+    setCalloutHint('', false);
+    updateCalloutUI();
+  }
+  function saveCalloutDraft() {
+    if (state.busy) return;
+    var draft = state.calloutDraft || calloutDraftDefaults();
+    if (draft.featureIndex == null || !calloutFeatureAt(draft.featureIndex)) {
+      setCalloutHint(tr('Elige un elemento del mapa para el callout.', 'Choose a map feature for the callout.'), true);
+      return;
+    }
+    var text = String(draft.text == null ? '' : draft.text).trim();
+    if (!text) text = calloutFeatureName(draft.featureIndex);
+    if (!text) {
+      setCalloutHint(tr('Escribe el texto del callout.', 'Write the callout text.'), true);
+      return;
+    }
+    var values = {
+      featureIndex: Math.round(Number(draft.featureIndex)),
+      text: text.slice(0, 160),
+      side: calloutSide(draft.side),
+      lineStyle: calloutLineStyle(draft.lineStyle),
+      color: sanitizeColor(draft.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(draft.size),
+      halo: draft.halo !== false
+    };
+    var editing = selectedCallout();
+    if (editing) {
+      Object.keys(values).forEach(function (k) { editing[k] = values[k]; });
+      state.calloutSelected = null;
+      setCalloutHint(tr('Callout actualizado.', 'Callout updated.'), false);
+    } else {
+      state.callouts.push(Object.assign({
+        id: 'c' + (++state.calloutSeq),
+        visible: true, label: null, anchor: null
+      }, values));
+      state.calloutSelected = null;
+      setCalloutHint(tr('Callout añadido.', 'Callout added.'), false);
+    }
+    state.calloutDraft = {
+      featureIndex: null, text: '', side: values.side, lineStyle: values.lineStyle,
+      color: values.color, size: values.size, halo: values.halo
+    };
+    refreshCalloutRender();
+  }
+  function selectCalloutForEdit(id) {
+    var c = findCallout(id);
+    if (!c) return;
+    state.calloutSelected = String(c.id);
+    state.calloutPick = false;
+    state.calloutDraft = {
+      featureIndex: calloutFeatureIndex(c),
+      text: c.text || '',
+      side: calloutSide(c.side),
+      lineStyle: calloutLineStyle(c.lineStyle),
+      color: sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(c.size),
+      halo: c.halo !== false
+    };
+    setCalloutHint('', false);
+    updateCalloutUI();
+  }
+  function toggleCalloutVisible(id) {
+    var c = findCallout(id);
+    if (!c) return;
+    c.visible = c.visible === false;
+    setCalloutHint(c.visible === false ? tr('Callout oculto.', 'Callout hidden.') : tr('Callout visible.', 'Callout shown.'), false);
+    refreshCalloutRender();
+  }
+  function deleteCallout(id) {
+    var c = findCallout(id);
+    if (!c) return;
+    state.callouts = state.callouts.filter(function (item) { return String(item.id) !== String(id); });
+    if (String(state.calloutSelected) === String(id)) {
+      state.calloutSelected = null;
+      var draft = state.calloutDraft || calloutDraftDefaults();
+      state.calloutDraft = {
+        featureIndex: null, text: '', side: calloutSide(draft.side), lineStyle: calloutLineStyle(draft.lineStyle),
+        color: sanitizeColor(draft.color, CALLOUT_DEFAULT_COLOR), size: calloutSize(draft.size), halo: draft.halo !== false
+      };
+    }
+    setCalloutHint(tr('Callout eliminado.', 'Callout deleted.'), false);
+    refreshCalloutRender();
+  }
+  function previewPagePoint(e) {
+    var img = document.querySelector('#pdfx-preview img');
+    if (!img) return null;
+    var r = img.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var tpl = templateById(state.template);
+    return { x: (e.clientX - r.left) / r.width * tpl.w, y: (e.clientY - r.top) / r.height * tpl.h };
+  }
+  function pagePointToGeo(x, y, p) {
+    if (!p || !p.s) return null;
+    var lon = p.minX + (x - p.ox) / p.s;
+    var m = p.maxY - (y - p.oy) / p.s;
+    var lat = (2 * Math.atan(Math.exp(m / DEG)) - Math.PI / 2) * DEG;
+    if (!isFinite(lon) || !isFinite(lat)) return null;
+    return { lon: wrapLon(lon), lat: Math.max(-90, Math.min(90, lat)) };
+  }
+  function nearestCalloutFeature(pt) {
+    var layout = state.mapLayout;
+    var ctx = state.ctx;
+    if (!layout || !ctx) return null;
+    var all = ctx.allFeats || [];
+    var source = (ctx.feats && ctx.feats.length) ? ctx.feats : all;
+    var best = null, bestD = Infinity;
+    source.forEach(function (f) {
+      var idx = all.indexOf(f);
+      if (idx < 0) return;
+      var a = labelAnchor(f.geometry, layout.p);
+      if (!a) return;
+      var dx = a.x - pt.x, dy = a.y - pt.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bestD) { bestD = d; best = { index: idx }; }
+    });
+    return best;
+  }
+  function onCalloutPreviewClick(e) {
+    if (!state.calloutPick || state.busy) return;
+    if (e.target && e.target.closest && e.target.closest('[data-callout-handle]')) return;
+    var pt = previewPagePoint(e);
+    if (!pt) return;
+    var hit = nearestCalloutFeature(pt);
+    if (!hit) {
+      setCalloutHint(tr('No hay ningún elemento en el encuadre.', 'There is no feature in this frame.'), true);
+      return;
+    }
+    setCalloutDraftFeature(hit.index);
+    state.calloutPick = false;
+    updateCalloutUI();
+    setCalloutHint(tr('Elemento elegido en el mapa.', 'Feature picked on the map.'), false);
+  }
+  function onCalloutHandleDown(e) {
+    var handle = e.target && e.target.closest ? e.target.closest('[data-callout-handle]') : null;
+    if (!handle) return;
+    var c = selectedCallout();
+    if (!c) return;
+    e.preventDefault();
+    e.stopPropagation();
+    state.calloutDrag = {
+      id: String(c.id),
+      kind: handle.getAttribute('data-callout-handle'),
+      pointerId: e.pointerId
+    };
+    try { if (handle.setPointerCapture) handle.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+  }
+  function onCalloutDragMove(e) {
+    var d = state.calloutDrag;
+    if (!d) return;
+    if (d.pointerId != null && e.pointerId != null && d.pointerId !== e.pointerId) return;
+    var c = findCallout(d.id);
+    var layout = state.mapLayout;
+    if (!c || !layout) return;
+    var pt = previewPagePoint(e);
+    if (!pt) return;
+    if (d.kind === 'label') {
+      var u = (pt.x - layout.rect.x) / layout.rect.w;
+      var v = (pt.y - layout.rect.y) / layout.rect.h;
+      c.label = { u: Math.max(0.02, Math.min(0.98, u)), v: Math.max(0.02, Math.min(0.98, v)) };
+    } else if (d.kind === 'anchor') {
+      var geo = pagePointToGeo(pt.x, pt.y, layout.p);
+      if (geo) c.anchor = [geo.lon, geo.lat];
+    }
+    scheduleCalloutRender();
+  }
+  function onCalloutDragEnd() {
+    if (!state.calloutDrag) return;
+    state.calloutDrag = null;
+    if (state.calloutRaf) {
+      try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(state.calloutRaf); } catch (e) {}
+      clearTimeout(state.calloutRaf);
+      state.calloutRaf = 0;
+    }
+    if (!isOpen()) return;
+    state.cache = {};
+    clearShareArtifact();
+    renderPreview();
+    renderThumbs();
+  }
+  function resetCalloutState() {
+    if (state.calloutRaf) {
+      try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(state.calloutRaf); } catch (e) {}
+      clearTimeout(state.calloutRaf);
+      state.calloutRaf = 0;
+    }
+    state.callouts = [];
+    state.calloutSeq = 0;
+    state.calloutSelected = null;
+    state.calloutPick = false;
+    state.calloutDraft = calloutDraftDefaults();
+    state.calloutDrag = null;
+    state.mapLayout = null;
+    var overlay = document.getElementById('pdfx-callout-overlay');
+    if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
+    var prev = document.getElementById('pdfx-preview');
+    if (prev) prev.classList.remove('is-picking-callout');
+  }
+  function bindCalloutControls(wrap) {
+    var select = wrap.querySelector('#pdfx-callout-feature');
+    if (select) select.addEventListener('change', function (e) {
+      setCalloutDraftFeature(e.target.value);
+      updateCalloutUI();
+    });
+    var textInput = wrap.querySelector('#pdfx-callout-text');
+    if (textInput) textInput.addEventListener('input', function (e) {
+      if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+      state.calloutDraft.text = e.target.value;
+    });
+    wrap.querySelectorAll('[data-callout-side]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.busy) return;
+        if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+        state.calloutDraft.side = calloutSide(btn.getAttribute('data-callout-side'));
+        updateCalloutUI();
+      });
+    });
+    wrap.querySelectorAll('[data-callout-line]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.busy) return;
+        if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+        state.calloutDraft.lineStyle = calloutLineStyle(btn.getAttribute('data-callout-line'));
+        updateCalloutUI();
+      });
+    });
+    var color = wrap.querySelector('#pdfx-callout-color');
+    if (color) color.addEventListener('input', function (e) {
+      if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+      state.calloutDraft.color = e.target.value;
+    });
+    var size = wrap.querySelector('#pdfx-callout-size');
+    if (size) size.addEventListener('input', function (e) {
+      if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+      state.calloutDraft.size = e.target.value;
+    });
+    var halo = wrap.querySelector('#pdfx-callout-halo');
+    if (halo) halo.addEventListener('change', function (e) {
+      if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
+      state.calloutDraft.halo = !!e.target.checked;
+      var label = e.target.closest('.pdfx-check');
+      if (label) label.classList.toggle('on', !!e.target.checked);
+    });
+    var save = wrap.querySelector('#pdfx-callout-save');
+    if (save) save.addEventListener('click', saveCalloutDraft);
+    var cancel = wrap.querySelector('#pdfx-callout-cancel');
+    if (cancel) cancel.addEventListener('click', cancelCalloutEdit);
+    var pick = wrap.querySelector('#pdfx-callout-pick');
+    if (pick) pick.addEventListener('click', function () {
+      if (state.busy) return;
+      state.calloutPick = !state.calloutPick;
+      updateCalloutPickUI();
+      setCalloutHint(state.calloutPick
+        ? tr('Haz clic en un elemento de la vista previa.', 'Click a feature in the preview.')
+        : '', false);
+    });
+    var list = wrap.querySelector('#pdfx-callout-list');
+    if (list) list.addEventListener('click', function (e) {
+      var edit = e.target.closest('[data-callout-edit]');
+      if (edit) { selectCalloutForEdit(edit.getAttribute('data-callout-edit')); return; }
+      var toggle = e.target.closest('[data-callout-toggle]');
+      if (toggle) { toggleCalloutVisible(toggle.getAttribute('data-callout-toggle')); return; }
+      var del = e.target.closest('[data-callout-delete]');
+      if (del) { deleteCallout(del.getAttribute('data-callout-delete')); }
+    });
+    var preview = wrap.querySelector('#pdfx-preview');
+    if (preview) preview.addEventListener('click', onCalloutPreviewClick);
+    var overlay = wrap.querySelector('#pdfx-callout-overlay');
+    if (overlay) overlay.addEventListener('pointerdown', onCalloutHandleDown);
+    window.addEventListener('pointermove', onCalloutDragMove);
+    window.addEventListener('pointerup', onCalloutDragEnd);
+    window.addEventListener('pointercancel', onCalloutDragEnd);
+  }
+
   // ── Encuadre por capa ──
   // El desplegable «Ajustar a…» lista cada `_manaGroupName` visible (sanitizeGeo
   // ya descartó las capas ocultas) y encuadra el mapa sobre sus bounds, sin
@@ -5136,6 +5868,8 @@
     var holder = preview ? preview.parentNode : null;
     if (holder && holder.classList) holder.classList.add('is-picking');
     if (preview) preview.setAttribute('data-tag', tr('Vista previa', 'Preview'));
+    var calloutOverlay = document.getElementById('pdfx-callout-overlay');
+    if (calloutOverlay) { calloutOverlay.hidden = true; calloutOverlay.innerHTML = ''; }
     picker.hidden = false;
     if (fresh) { initPickerSession(); paintPicker(); }
     updateFrameUI();
@@ -5211,6 +5945,12 @@
     if (state.previewUrl) revokeUrl(state.previewUrl);
     state.previewUrl = svgUrl(svg);
     box.innerHTML = '<img alt="' + esc(templateName(tpl)) + '" src="' + state.previewUrl + '">';
+    var previewImg = box.querySelector('img');
+    if (previewImg) {
+      previewImg.addEventListener('load', layoutCalloutOverlay);
+      if (previewImg.complete) layoutCalloutOverlay();
+      else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(layoutCalloutOverlay);
+    }
     var cap = document.getElementById('pdfx-caption');
     if (cap) cap.textContent = (crop ? tr('Zona', 'Area') + ' · ' : '') + templateName(tpl) + ' · ' + tpl.size;
     if (debug.last && debug.last.firstPaintMs == null) {
@@ -5225,6 +5965,13 @@
     if (!rect || !(rect.w > 0) || !(rect.h > 0)) return;
     var aspect = rect.w / rect.h;
     if (isFinite(aspect) && aspect > 0) state.mapFrameAspect = aspect;
+    if (p) {
+      state.mapLayout = {
+        p: p,
+        rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
+        template: state.template
+      };
+    }
   }
 
   function renderPreview(cropBounds) {
@@ -5246,6 +5993,7 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeCallouts: true,
       viewBounds: crop || frameBounds(),
       maxLabels: labelMax(),
       // La composición entrega el rectángulo real del mapa en la hoja: su
@@ -5290,6 +6038,7 @@
       includeLegend: opts.includeLegend,
       includeLabels: false,
       includeTable: opts.includeTable,
+      includeCallouts: true,
       viewBounds: opts.viewBounds,
       onLayout: captureMapFrame
     });
@@ -5324,6 +6073,7 @@
             var sample = sampledContext(state.ctx, 'thumb');
             var thumbOpts = currentOptions();
             thumbOpts.includeLabels = false;
+            thumbOpts.includeCallouts = false;
             svg = buildSvg(sample.ctx, tpl, thumbOpts);
             state.cache[key] = svg;
             if (debug.last) {
@@ -5788,6 +6538,7 @@
     state.picker = null;
     state.pickerSnapshot = null;
     state.mapFrameAspect = null;
+    resetCalloutState();
     state.mapViewBounds = state.publicCtx ? publicViewBounds(state.publicCtx) : getMapViewBounds();
     var initial = buildContext(null);
     if (!initial.feats.length) {

@@ -514,6 +514,65 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
    acción disponible que no hace nada al pulsarla. */
 .pdfx-picker-foot .pdfx-link:disabled{color:var(--pdfx-faint);opacity:.55;cursor:default}
 
+/* ── Callouts manuales (anotaciones) ──
+   Capa independiente de las etiquetas: formulario compacto, lista de callouts
+   y asas sobre la vista previa para mover etiqueta y ancla. */
+.pdfx-callouts{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.pdfx-callouts-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pdfx-callout-count{font-family:'DM Mono',ui-monospace,monospace;font-size:9.5px;font-weight:600;
+  color:var(--pdfx-faint);min-width:18px;text-align:right}
+.pdfx-callout-form{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--pdfx-line);
+  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-field,.pdfx-callout-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pdfx-field>span,.pdfx-callout-mini{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--pdfx-faint);line-height:1.2}
+.pdfx-select,.pdfx-input,.pdfx-number{width:100%;min-width:0;height:27px;padding:0 7px;border-radius:7px;
+  border:1px solid var(--pdfx-control-line);background:var(--pdfx-card);color:var(--pdfx-ink);
+  font:inherit;font-size:11px;font-weight:600}
+.pdfx-select:focus-visible,.pdfx-input:focus-visible,.pdfx-number:focus-visible,
+.pdfx-color:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-callout-pickrow{display:flex;align-items:flex-end;gap:6px}
+.pdfx-callout-pickrow .pdfx-field{flex:1}
+.pdfx-callout-pickrow .mana-btn{flex:0 0 auto;white-space:nowrap}
+.pdfx-callout-pick .pdfx-ico{width:12px;height:12px}
+.pdfx-callout-pick[aria-pressed="true"]{border-color:var(--pdfx-gold);background:var(--pdfx-gold-bg);color:var(--pdfx-ink)}
+.pdfx-callout-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:6px;align-items:end}
+.pdfx-callout-seg .mana-seg-btn{padding:5px 3px;font-size:9.5px;white-space:nowrap}
+.pdfx-callout-meta{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.pdfx-color{width:34px;height:27px;padding:2px;border:1px solid var(--pdfx-control-line);border-radius:7px;
+  background:var(--pdfx-card);cursor:pointer}
+.pdfx-number{width:58px}
+.pdfx-callout-halo{align-self:flex-end;padding:5px 8px;font-size:10.5px}
+.pdfx-callout-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pdfx-callout-actions .mana-btn{white-space:nowrap}
+.pdfx-callout-actions .pdfx-ico{width:12px;height:12px}
+.pdfx-callout-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;
+  max-height:148px;overflow-y:auto;scrollbar-width:thin}
+.pdfx-callout-list:empty{display:none}
+.pdfx-callout-item{display:flex;align-items:center;gap:3px;padding:4px 5px;border:1px solid var(--pdfx-line);
+  border-radius:7px;background:var(--pdfx-card)}
+.pdfx-callout-item.on{border-color:var(--pdfx-gold-border);background:var(--pdfx-gold-bg)}
+.pdfx-callout-item.is-hidden{opacity:.55}
+.pdfx-callout-edit{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;
+  padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pdfx-callout-edit:focus-visible,.pdfx-icon-mini:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-callout-item-text{font-size:11px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-callout-item-meta{font-size:9.5px;color:var(--pdfx-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-icon-mini{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 auto;
+  padding:0;border:0;border-radius:6px;background:none;color:var(--pdfx-muted);cursor:pointer}
+.pdfx-icon-mini:hover{background:var(--pdfx-control-hover);color:var(--pdfx-ink)}
+.pdfx-icon-mini .pdfx-ico{width:13px;height:13px;opacity:1}
+.pdfx-callout-overlay{position:absolute;inset:0;z-index:4;pointer-events:none}
+.pdfx-callout-overlay[hidden]{display:none}
+.pdfx-callout-handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+  border:2px solid var(--pdfx-gold);background:var(--pdfx-card);box-shadow:0 2px 6px var(--pdfx-shadow-mid);
+  pointer-events:auto;cursor:grab;touch-action:none}
+.pdfx-callout-handle--anchor{width:14px;height:14px;margin:-7px 0 0 -7px;background:var(--pdfx-gold)}
+.pdfx-callout-handle--label{border-style:dashed;background:var(--pdfx-primary-text)}
+.pdfx-callout-handle:active{cursor:grabbing;background:var(--pdfx-gold-soft)}
+.pdfx-preview.is-picking-callout img{cursor:crosshair}
+.pdfx-hint.is-warning{color:var(--pdfx-warning)}
+
 /* ── Microinteracciones ──
    Entradas suaves y coherentes con los modales de la app: el papel aparece,
    el selector sube 4 px y el pie cambia de color sin saltos. Todo se anula con
