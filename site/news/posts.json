@@ -1,5 +1,32 @@
 [
   {
+    "date": "2026-12-16",
+    "event": "La CNMC publicó el 14-12-2026 la nota de telecomunicaciones del tercer trimestre de 2026: el tráfico 5G creció un 56% interanual y supone el 26,8% de todo el tráfico móvil registrado en España (3,2 millones de terabytes, +19,5% interanual), frente al 73,2% que sigue fuera del 5G. Los ingresos minoristas de telecomunicaciones fueron de 5.529 millones de euros, un 0,8% menos interanual; Movistar, Vodafone, Orange España y DIGI concentraron el 86,2% de los ingresos, con DIGI creciendo un 14,2%. En fija, el parque de banda ancha fue de 20,3 millones de líneas, de las que el 91,6% era fibra (FTTH), con 90 millones de accesos NGA instalados y 82,4 millones de FTTH; 19,7 millones de líneas tenían 100 Mbps o más y 8,2 millones 1 Gbps o más. El parque móvil alcanzó 65 millones de líneas, el 90% con banda ancha móvil; las líneas de voz con banda ancha móvil sumaron 58,5 millones (+2,7%). Cálculo propio sobre el GeoJSON del mapa de antenas (Infoantenas/VCTEL, consulta del 9-11-2026; 220 agregados operador-provincia; 69.785 antenas): Vodafone 25.192 (36,1%), Movistar 23.058 (33,0%), Orange 19.021 (27,3%), Digi 2.065 (3,0%), Yoigo 443 (0,6%) y Otros 6 (0,0%); los tres primeros suman 67.271 (96,4%) y los cuatro operadores citados por la CNMC, 69.336 (99,4%). Por provincias, Madrid 7.581 y Barcelona 5.913; Digi aparece en 50 de las 52 provincias y la diferencia entre Vodafone y Movistar (2.134 antenas) supera todo su parque (2.065). Cuota 5G implícita hace un año = 26,8 % × 1,195 / 1,56 = 20,5 %; ganancia = 6,3 puntos porcentuales.",
+    "type": "news",
+    "format": "noticia",
+    "topic": "tech",
+    "mapSlug": "antenas-moviles-espana",
+    "sourceUrls": [
+      "https://www.cnmc.es/prensa/datos-telecos-3T-20261214",
+      "https://data.cnmc.es/",
+      "https://geoportal.minetur.gob.es/VCTEL/vcne.do"
+    ],
+    "translations": {
+      "es": {
+        "slug": "5g-cuarto-trafico-movil-espana",
+        "url": "/news/5g-cuarto-trafico-movil-espana/",
+        "title": "El 5G ya mueve el 26,8% del tráfico móvil en España",
+        "description": "El tráfico 5G creció un 56% interanual y concentra el 26,8% del móvil en el tercer trimestre, según la CNMC. El mapa muestra las antenas por operador."
+      },
+      "en": {
+        "slug": "5g-quarter-mobile-traffic-spain",
+        "url": "/en/news/5g-quarter-mobile-traffic-spain/",
+        "title": "5G now carries 26.8% of mobile traffic in Spain",
+        "description": "5G traffic grew 56% year on year and accounts for 26.8% of all mobile data in Spain in the third quarter, the CNMC says. The map shows antennas by operator."
+      }
+    }
+  },
+  {
     "date": "2026-12-15",
     "event": "Hydro-Québec ha pedido a la Régie de l'énergie de Quebec (expediente R-4333-2026, presentado en febrero) una tarifa para centros de datos de 5 MW o más: media de 13 céntimos de dólar canadiense por kWh frente a los 6,82 actuales, con cinco años para que los sitios existentes se adapten. Coste medio de la energía de la empresa: unos 12 céntimos/kWh y subiendo; los centros afectados consumen unos 190 MW en punta y la previsión es de 1.000 MW en 2035. En la vista del 10-12-2026, Rachel Wilson (desarrollo de mercados energéticos de Google) dijo que Google ofreció primas por la energía de su centro de Beauharnois —proyecto de 735 millones de CAD anunciado en 2021, parcela de 63 ha, aún sin acceso a electricidad ni obras— y que marcharse de Quebec está «within the realm of possibility», aunque no es lo más probable; preguntada por un acuerdo especial, respondió «That's correct. Yes.» Sarah Trabelsi (Hydro-Québec): «The era of energy surpluses is now behind us». La Régie no ha anunciado fecha de resolución. El 10-12-2026 Toronto aprobó una pausa de un año a nuevos centros de datos de gran tamaño en zonas de empleo designadas (iPhone in Canada). Cálculo propio sobre el GeoJSON del mapa de presas hidroeléctricas (Wikipedia, «List of conventional hydroelectric power stations», consulta octubre 2026, a partir del ICOLD World Register of Dams; descargado 15-12-2026; 50 centrales): potencia total = suma de los 50 valores = 266.996,5 MW. China 18 centrales y 120.349 MW (45,1 %); Brasil 7 propias y 37.796 MW (14,2 %), más Itaipú compartida con Paraguay (14.000 MW, 3.ª); Rusia 7 y 28.959 MW (10,8 %); Canadá 7 y 24.433 MW (9,2 %). Quebec: Robert-Bourassa 5.616 MW (15.ª), La Grande-4 2.779 MW (40.ª) y La Grande-3 2.418 MW (50.ª) = 10.813 MW, 4,1 % del total y 44,3 % de Canadá. 190 MW = 1,8 % de las tres presas de La Grande y 3,4 % de Robert-Bourassa; 1.000 MW = 9,2 % y 17,8 % respectivamente. Tarifa: 13/6,82 = 1,906 (+90,6 %); 6,82/12 = 56,8 % del coste medio aproximado; 13/12 = 108,3 %.",
     "type": "news",
