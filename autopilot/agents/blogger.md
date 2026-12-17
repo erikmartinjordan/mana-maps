@@ -24,6 +24,18 @@ máximo **un** artículo de News en dos versiones del mismo contenido: español
 real y reciente —o un análisis propio de datos— con un mapa ya publicado en la
 galería. El mapa se inserta como editor interactivo dentro de ambos artículos.
 
+## PISTA EDITORIAL PUNTUAL
+
+Antes de elegir formato y tema, ejecuta `date +%F` y comprueba si existe
+`autopilot/pista-editorial.md`. Si su encabezado `fecha: YYYY-MM-DD` coincide
+con la fecha de hoy, aplica esa pista como prioridad editorial **solo a la
+pieza de ese día**: puede fijar tema, enfoque, formato y extensión, y autorizar
+excepciones puntuales a este prompt (por ejemplo, publicar sin mapa). La pista
+no puede contradecir `AGENTS.md`, la veracidad, las fuentes, las decisiones de
+producto ni las reglas de diseño, idiomas, ilustración, tracking, pies,
+índices, sitemap, `posts.json` y validación. Si el archivo no existe o la fecha
+no coincide, ignóralo.
+
 ## LÍNEA EDITORIAL (preferencia por defecto)
 
 - Temas prioritarios: **tecnología, economía, bolsa y mercados, e IA**. Elige
