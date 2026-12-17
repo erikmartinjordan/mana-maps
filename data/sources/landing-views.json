@@ -4,7 +4,7 @@
     "active-volcanoes-world": 36,
     "ai-labs-headquarters": 19,
     "air-pollution-pm25-world": 9,
-    "airports-world": 14,
+    "airports-world": 15,
     "alcohol-consumption-world": 2,
     "antenas-moviles-espana": 14,
     "bibliotecas-barcelona": 50,
@@ -28,7 +28,7 @@
     "infant-mortality-world": 6,
     "inflation-world": 30,
     "internet-users-world": 15,
-    "largest-hydro-dams-world": 11,
+    "largest-hydro-dams-world": 13,
     "largest-islands-world": 2,
     "largest-observatories-world": 1,
     "life-expectancy-world": 8,
@@ -37,7 +37,7 @@
     "longest-rivers-world": 4,
     "major-deserts-world": 8,
     "meat-consumption-world": 2,
-    "minimum-wage-by-country": 26,
+    "minimum-wage-by-country": 28,
     "most-populated-cities-world": 3,
     "most-visited-museums-world": 4,
     "nuclear-energy-world": 9,
@@ -60,6 +60,6 @@
     "voto-exterior-espana": 1,
     "water-sanitation-access-world": 4,
     "women-in-parliament-world": 5,
-    "worst-wildfires-world": 33
+    "worst-wildfires-world": 34
   }
 }
