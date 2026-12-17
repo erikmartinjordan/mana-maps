@@ -465,12 +465,16 @@ async function restoreFromURL() {
     // Reset leyenda declarada; los flujos por gallery la vuelven a poblar si el
     // mapa declara legendKey (evita mostrar la rampa de un mapa anterior).
     window.MANA_LOADED_LEGEND = null;
+    // Configuración guardada del estudio PDF en el documento del mapa, si la
+    // trae: sirve de respaldo cuando no hay nada local para ese mapa.
+    window.MANA_LOADED_PDF_CONFIG = null;
     const personalMapId = search.get('load');
     if (personalMapId) {
       await waitForPersonalMaps(5000);
       if (window.manaMaps && typeof window.manaMaps.getMap === 'function') {
         const personalMap = await window.manaMaps.getMap(personalMapId);
         if (personalMap && personalMap.geojson && personalMap.geojson.features && personalMap.geojson.features.length) {
+          window.MANA_LOADED_PDF_CONFIG = personalMap.pdfConfig || null;
           await _importRestoredGeoJSON(personalMap.geojson);
           syncEditorRenderer();
           waitForMapLoaded();
@@ -493,6 +497,7 @@ async function restoreFromURL() {
       if (db) {
         const galleryDoc = await db.collection(MAPS_COLLECTION).doc(gallerySlug).get();
         const galleryPayload = galleryDoc && galleryDoc.exists ? galleryDoc.data() : null;
+        window.MANA_LOADED_PDF_CONFIG = (galleryPayload && galleryPayload.pdfConfig) || null;
         // Exponer los metadatos de leyenda del mapa cargado para que la vista
         // del editor (/map/) pueda pintar la rampa numérica declarada (legendKey).
         window.MANA_LOADED_LEGEND = (galleryPayload && galleryPayload.legendKey)

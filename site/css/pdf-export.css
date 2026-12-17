@@ -581,6 +581,12 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
   padding:0;border:0;border-radius:6px;background:none;color:var(--pdfx-muted);cursor:pointer}
 .pdfx-icon-mini:hover{background:var(--pdfx-control-hover);color:var(--pdfx-ink)}
 .pdfx-icon-mini .pdfx-ico{width:13px;height:13px;opacity:1}
+.pdfx-callout-templates{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--pdfx-line);
+  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-callout-template-save,.pdfx-callout-template-row{display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap}
+.pdfx-callout-template-save .pdfx-field,.pdfx-callout-template-row .pdfx-field{flex:1;min-width:110px}
+.pdfx-callout-template-save .mana-btn,.pdfx-callout-template-row .mana-btn{flex:0 0 auto;white-space:nowrap}
+.pdfx-callout-template-save .pdfx-ico,.pdfx-callout-template-row .pdfx-ico{width:12px;height:12px}
 .pdfx-callout-overlay{position:absolute;inset:0;z-index:4;pointer-events:none}
 .pdfx-callout-overlay[hidden]{display:none}
 .pdfx-callout-handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;padding:0;border-radius:50%;

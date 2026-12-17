@@ -557,7 +557,19 @@ GeoJSON) y se dibujan con la misma tinta, halo y tipografía de la hoja:
   enfocables: las flechas mueven la etiqueta o el ancla (Mayús multiplica el
   paso) y `#pdfx-callout-hint` (`role="status"`) anuncia la nueva posición, con
   el foco conservado tras cada repintado.
-- **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (manuales),
+- **Persistencia y plantillas**: la configuración de exportación (plantilla,
+  calidad, contenido, densidad y automatización) y los callouts aceptados se
+  guardan por mapa en `localStorage` (`mana-pdf-studio:v1:<slug|mapId|título>`)
+  al editarlos, de modo que cerrar y reabrir el estudio no pierde las
+  anotaciones; el encuadre/zona sigue siendo efímero. Si el documento del mapa
+  trae `pdfConfig` (se incluye al guardar/publicar desde el editor y en
+  `/maps/{slug}`), se usa como respaldo cuando no hay estado local. Un set de
+  callouts se guarda como plantilla con nombre en
+  `mana-pdf-callout-templates:v1` y se aplica resolviendo cada elemento por
+  `featureName` (o índice), además de poder eliminarse.
+- **Regresión**: `tests/predeploy/pdf-callout-persistence.spec.js`
+  (persistencia local y del mapa, cerrar/reabrir, plantillas),
+  `tests/predeploy/pdf-callouts.spec.js` (manuales),
   `tests/predeploy/pdf-callouts-accessible.spec.js` (vectores con nombres
   accesibles, PDF sin imágenes, movimiento con teclado y anuncio de estado),
   `tests/predeploy/pdf-auto-callouts.spec.js` (propuestas, límite, criterio,

@@ -80,7 +80,7 @@
     const db = getDb();
     if (!db) throw new Error('firestore-unavailable');
 
-    const { title, description, geojson } = options;
+    const { title, description, geojson, pdfConfig } = options;
     let mapId = options.mapId;
     const isNew = !mapId;
 
@@ -123,6 +123,10 @@
       payload.public = false;
       payload.likes = 0;
       payload.views = 0;
+    }
+    if (pdfConfig && typeof pdfConfig === 'object') {
+      const cleanPdfConfig = _sanitizePlainObject(pdfConfig);
+      if (cleanPdfConfig) payload.pdfConfig = cleanPdfConfig;
     }
 
     const docRef = db.collection(USERS_COL).doc(handle)

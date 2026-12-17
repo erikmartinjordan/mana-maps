@@ -1187,12 +1187,14 @@
         return;
       }
       var opened = window.ManaPdfExport.openPublic({
+        slug: item.slug || item.id || '',
         geo: d.geo,
         title: title,
         lang: item.lang || 'es',
         legend: pdfLegendFor(item),
         source: item.dataSource || '',
         date: item.dataDate || '',
+        pdfConfig: item.pdfConfig || null,
         viewBounds: pdfViewBounds
       });
       if (!opened) galleryToast(tr('No se pudo abrir el PDF. Inténtalo de nuevo.', 'Could not open the PDF. Please try again.'));

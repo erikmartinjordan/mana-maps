@@ -566,6 +566,8 @@
       updatedAtMs: Date.now()
     };
     if (!existingId) payload.createdAtMs = Date.now();
+    var savedPdfConfig = pdfConfigSnapshot();
+    if (savedPdfConfig) payload.pdfConfig = savedPdfConfig;
 
     const useChunkedGeo = geoFieldSize > FIRESTORE_FIELD_MAX_BYTES;
     if (!useChunkedGeo) {
@@ -790,6 +792,16 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  function pdfConfigSnapshot() {
+    try {
+      if (window.ManaPdfExport && typeof window.ManaPdfExport.getSavedConfig === 'function') {
+        var cfg = window.ManaPdfExport.getSavedConfig();
+        if (cfg && typeof cfg === 'object') return sanitizeFirestorePayload(cfg);
+      }
+    } catch (e) { /* el estudio aún no está cargado */ }
+    return null;
+  }
+
   async function savePrivateMap() {
     const geo = getCurrentGeo();
     if (!geo) throw new Error('empty-map');
@@ -801,6 +813,7 @@
       title: meta.name,
       description: '',
       geojson: geo,
+      pdfConfig: pdfConfigSnapshot(),
       onUploadProgress: function(progress) { updateUploadStatus('private', progress); }
     });
     setLastPrivateMapId(saved.mapId);

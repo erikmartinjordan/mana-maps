@@ -1396,6 +1396,279 @@
     var idx = calloutFeatureIndex(c);
     return (idx >= 0 && idx < all.length) ? all[idx] : null;
   }
+
+  // ── Persistencia local de anotaciones y configuración del estudio ──
+  // El estudio recuerda por mapa la configuración de exportación (plantilla,
+  // calidad, contenido, densidad y automatización) y los callouts aceptados.
+  // La zona/encuadre sigue siendo efímero a propósito: «Cancelar» y cerrar
+  // deben dejar el encuadre limpio (ver pdf-modal-cleanup). El estado se
+  // guarda en localStorage con una clave por mapa (slug público, id privado o
+  // título) y, cuando el mapa trae `pdfConfig` de Firestore, se usa como
+  // respaldo si aún no hay nada local. Los «sets» de callouts se guardan como
+  // plantillas reutilizables en otra clave global.
+  var PDF_CONFIG_KEY_PREFIX = 'mana-pdf-studio:v1:';
+  var CALLOUT_TEMPLATES_KEY = 'mana-pdf-callout-templates:v1';
+
+  function storageGetItem(key) {
+    try { return (typeof localStorage !== 'undefined') ? localStorage.getItem(key) : null; }
+    catch (e) { return null; }
+  }
+  function storageSetItem(key, value) {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      localStorage.setItem(key, value);
+      return true;
+    } catch (e) { return false; }
+  }
+  function pdfMapScope() {
+    var pub = state.publicCtx;
+    if (pub) {
+      return 'public:' + slugify(pub.slug || pub.id || pub.title || 'mapa');
+    }
+    var id = '';
+    try {
+      if (typeof getLastPrivateMapId === 'function') id = getLastPrivateMapId() || '';
+    } catch (e) { id = ''; }
+    if (!id) {
+      try {
+        var search = new URLSearchParams(window.location.search || '');
+        id = search.get('load') || search.get('slug') || search.get('map') || search.get('gallery') || '';
+      } catch (e) { id = ''; }
+    }
+    if (id) return 'map:' + id;
+    var name = '';
+    try { name = (typeof getProjectName === 'function' && getProjectName()) || ''; } catch (e) { name = ''; }
+    return 'title:' + slugify(name || 'mapa');
+  }
+  function storedFeatureName(f) {
+    if (!f) return '';
+    try { return String(displayName(f) || '').slice(0, 200); } catch (e) { return ''; }
+  }
+  function calloutFeatureNameStored(c) {
+    return storedFeatureName(calloutFeature(c));
+  }
+  function serializeCallout(c) {
+    if (!c || typeof c !== 'object') return null;
+    var idx = calloutFeatureIndex(c);
+    if (idx < 0) return null;
+    var text = String(c.text == null ? '' : c.text).trim().slice(0, 160);
+    if (!text) return null;
+    var out = {
+      id: String(c.id == null ? '' : c.id),
+      featureIndex: idx,
+      featureName: calloutFeatureNameStored(c),
+      text: text,
+      side: calloutSide(c.side),
+      lineStyle: calloutLineStyle(c.lineStyle),
+      color: sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(c.size),
+      halo: c.halo !== false,
+      visible: c.visible !== false
+    };
+    if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
+      out.label = {
+        u: Math.max(0.02, Math.min(0.98, Number(c.label.u))),
+        v: Math.max(0.02, Math.min(0.98, Number(c.label.v)))
+      };
+    }
+    if (Array.isArray(c.anchor) && c.anchor.length >= 2 &&
+        isFinite(Number(c.anchor[0])) && isFinite(Number(c.anchor[1]))) {
+      out.anchor = [Number(c.anchor[0]), Number(c.anchor[1])];
+    }
+    if (c.source === 'auto') out.source = 'auto';
+    if (c.autoPlace === true) out.autoPlace = true;
+    if (isFinite(Number(c.metricValue))) out.metricValue = Number(c.metricValue);
+    if (isFinite(Number(c.rank))) out.rank = Number(c.rank);
+    return out;
+  }
+  // Normaliza un callout serializado sin depender del mapa actual: sirve para
+  // el estado guardado y para las plantillas (que pueden aplicarse en otro
+  // mapa y se resuelven por nombre de elemento).
+  function cleanCalloutRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var idx = Math.round(Number(raw.featureIndex));
+    if (!isFinite(idx) || idx < 0) return null;
+    var text = String(raw.text == null ? '' : raw.text).trim().slice(0, 160);
+    if (!text) return null;
+    var out = {
+      id: String(raw.id == null ? '' : raw.id),
+      featureIndex: idx,
+      featureName: raw.featureName ? String(raw.featureName).slice(0, 200) : '',
+      text: text,
+      side: calloutSide(raw.side),
+      lineStyle: calloutLineStyle(raw.lineStyle),
+      color: sanitizeColor(raw.color, CALLOUT_DEFAULT_COLOR),
+      size: calloutSize(raw.size),
+      halo: raw.halo !== false,
+      visible: raw.visible !== false
+    };
+    if (raw.label && isFinite(Number(raw.label.u)) && isFinite(Number(raw.label.v))) {
+      out.label = {
+        u: Math.max(0.02, Math.min(0.98, Number(raw.label.u))),
+        v: Math.max(0.02, Math.min(0.98, Number(raw.label.v)))
+      };
+    }
+    if (Array.isArray(raw.anchor) && raw.anchor.length >= 2 &&
+        isFinite(Number(raw.anchor[0])) && isFinite(Number(raw.anchor[1]))) {
+      out.anchor = [Number(raw.anchor[0]), Number(raw.anchor[1])];
+    }
+    if (raw.source === 'auto') out.source = 'auto';
+    if (raw.autoPlace === true) out.autoPlace = true;
+    if (isFinite(Number(raw.metricValue))) out.metricValue = Number(raw.metricValue);
+    if (isFinite(Number(raw.rank))) out.rank = Number(raw.rank);
+    return out;
+  }
+  function resolveStoredFeatureIndex(raw) {
+    var idx = Math.round(Number(raw && raw.featureIndex));
+    if (!isFinite(idx) || idx < 0) return -1;
+    var name = raw && raw.featureName ? String(raw.featureName) : '';
+    var current = calloutFeatureAt(idx);
+    if (current && (!name || calloutFeatureName(idx) === name)) return idx;
+    if (name) {
+      var all = (state.ctx && state.ctx.allFeats) || [];
+      for (var i = 0; i < all.length; i++) {
+        var f = all[i];
+        var fname = '';
+        try { fname = String(displayName(f) || ''); } catch (e) { fname = ''; }
+        if (fname === name) return i;
+      }
+    }
+    return current ? idx : -1;
+  }
+  function deserializeCallouts(list, opts) {
+    opts = opts || {};
+    var out = [], used = {};
+    (Array.isArray(list) ? list : []).forEach(function (raw) {
+      var clean = cleanCalloutRecord(raw);
+      if (!clean) return;
+      var idx = resolveStoredFeatureIndex(clean);
+      if (idx < 0) return;
+      clean.featureIndex = idx;
+      var id = clean.id;
+      if (opts.keepIds !== false && id && !used[id]) {
+        used[id] = true;
+      } else {
+        id = '';
+      }
+      if (!id) {
+        do { id = 'c' + (++state.calloutSeq); } while (used[id]);
+        used[id] = true;
+      } else {
+        var m = /^c(\d+)$/.exec(id);
+        if (m) state.calloutSeq = Math.max(state.calloutSeq, Number(m[1]));
+      }
+      clean.id = id;
+      out.push(clean);
+    });
+    return out;
+  }
+  function loadStoredPdfConfig() {
+    var raw = storageGetItem(PDF_CONFIG_KEY_PREFIX + pdfMapScope());
+    var parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      if (state.publicCtx && state.publicCtx.pdfConfig && typeof state.publicCtx.pdfConfig === 'object') {
+        parsed = state.publicCtx.pdfConfig;
+      } else if (window.MANA_LOADED_PDF_CONFIG && typeof window.MANA_LOADED_PDF_CONFIG === 'object') {
+        parsed = window.MANA_LOADED_PDF_CONFIG;
+      }
+    }
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  }
+  function applyStoredPdfConfig(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    if (typeof saved.template === 'string') {
+      for (var i = 0; i < TEMPLATES.length; i++) {
+        if (TEMPLATES[i].id === saved.template) { state.template = saved.template; break; }
+      }
+    }
+    if (typeof saved.quality === 'string') {
+      for (var q = 0; q < QUALITY_MODES.length; q++) {
+        if (QUALITY_MODES[q].id === saved.quality) { state.quality = saved.quality; break; }
+      }
+    }
+    if (typeof saved.includeLegend === 'boolean') state.includeLegend = saved.includeLegend;
+    if (typeof saved.includeLabels === 'boolean') state.includeLabels = saved.includeLabels;
+    if (typeof saved.includeTable === 'boolean') state.includeTable = saved.includeTable;
+    if (saved.labelDensity === 'auto' || saved.labelDensity === 'all' || saved.labelDensity === 'none') {
+      state.labelDensity = saved.labelDensity;
+    }
+    if (isFinite(Number(saved.autoLimit))) {
+      state.autoLimit = Math.max(1, Math.min(12, Math.round(Number(saved.autoLimit)) || 3));
+    }
+    if (saved.autoMode === 'bottom' || saved.autoMode === 'top') state.autoMode = saved.autoMode;
+    if (Array.isArray(saved.callouts)) {
+      state.calloutSeq = 0;
+      state.callouts = deserializeCallouts(saved.callouts, { keepIds: true });
+    }
+  }
+  function pdfConfigSnapshot() {
+    return {
+      version: 1,
+      template: state.template,
+      quality: state.quality,
+      includeLegend: !!state.includeLegend,
+      includeLabels: !!state.includeLabels,
+      includeTable: !!state.includeTable,
+      labelDensity: state.labelDensity,
+      autoLimit: state.autoLimit,
+      autoMode: state.autoMode,
+      callouts: (state.callouts || []).map(serializeCallout).filter(Boolean)
+    };
+  }
+  function persistPdfConfig() {
+    if (!state.ctx) return;
+    storageSetItem(PDF_CONFIG_KEY_PREFIX + pdfMapScope(), JSON.stringify(pdfConfigSnapshot()));
+  }
+  function savedConfigForMap() {
+    if (state.ctx) return pdfConfigSnapshot();
+    return loadStoredPdfConfig();
+  }
+  function loadCalloutTemplates() {
+    var raw = storageGetItem(CALLOUT_TEMPLATES_KEY);
+    if (!raw) return [];
+    var data = null;
+    try { data = JSON.parse(raw); } catch (e) { return []; }
+    if (!Array.isArray(data)) return [];
+    var out = [];
+    data.forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      var id = String(item.id || '').trim();
+      var name = String(item.name || '').trim().slice(0, 60);
+      if (!id || !name) return;
+      var callouts = [];
+      (Array.isArray(item.callouts) ? item.callouts : []).forEach(function (raw) {
+        var clean = cleanCalloutRecord(raw);
+        if (clean) { clean.id = ''; callouts.push(clean); }
+      });
+      if (!callouts.length) return;
+      out.push({
+        id: id,
+        name: name,
+        createdAt: Number(item.createdAt) || 0,
+        callouts: callouts
+      });
+    });
+    return out;
+  }
+  function saveCalloutTemplates(list) {
+    return storageSetItem(CALLOUT_TEMPLATES_KEY, JSON.stringify((list || []).map(function (t) {
+      return {
+        id: t.id,
+        name: t.name,
+        createdAt: t.createdAt || Date.now(),
+        callouts: (t.callouts || []).map(function (c) {
+          var clean = cleanCalloutRecord(c);
+          if (!clean) return null;
+          clean.id = '';
+          return clean;
+        }).filter(Boolean)
+      };
+    })));
+  }
+
   function calloutAnchorPoint(c, p) {
     if (!p) return null;
     if (Array.isArray(c.anchor) && c.anchor.length >= 2 &&
@@ -3839,6 +4112,25 @@
                 '</p>' +
               '</div>' +
               '<ul class="pdfx-callout-list" id="pdfx-callout-list" aria-label="' + esc(tr('Callouts del mapa', 'Map callouts')) + '"></ul>' +
+              '<div class="pdfx-callout-templates" id="pdfx-callout-templates">' +
+                '<span class="pdfx-label">' + esc(tr('Plantillas de callouts', 'Callout templates')) + '</span>' +
+                '<div class="pdfx-callout-template-save">' +
+                  '<label class="pdfx-field"><span>' + esc(tr('Nombre de la plantilla', 'Template name')) + '</span>' +
+                    '<input type="text" id="pdfx-callout-template-name" class="pdfx-input" maxlength="60" placeholder="' +
+                      esc(tr('p. ej. Portada editorial', 'e.g. Editorial cover')) + '"></label>' +
+                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-save">' +
+                    icon('plus') + '<span>' + esc(tr('Guardar set', 'Save set')) + '</span></button>' +
+                '</div>' +
+                '<div class="pdfx-callout-template-row">' +
+                  '<label class="pdfx-field"><span>' + esc(tr('Plantilla guardada', 'Saved template')) + '</span>' +
+                    '<select id="pdfx-callout-template-select" class="pdfx-select"></select></label>' +
+                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-apply">' +
+                    esc(tr('Aplicar', 'Apply')) + '</button>' +
+                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-delete">' +
+                    icon('trash') + '<span>' + esc(tr('Eliminar', 'Delete')) + '</span></button>' +
+                '</div>' +
+                '<p class="pdfx-hint" id="pdfx-callout-template-hint" role="status" aria-live="polite"></p>' +
+              '</div>' +
             '</div>' +
             '<button type="button" class="pdfx-more" id="pdfx-more" aria-expanded="false" aria-controls="pdfx-advanced">' +
               '<span>' + esc(tr('Más opciones', 'More options')) + '</span>' +
@@ -4016,6 +4308,7 @@
         // zona ya aplicada.
         if (pickerOpen()) updateHeadSummary();
         else updateFrameUI();
+        persistPdfConfig();
         track('pdf_template', { template: state.template });
         renderPreview();
       });
@@ -4037,6 +4330,7 @@
       state.includeLegend = !!e.target.checked;
       updateContentUI();
       state.cache = {};
+      persistPdfConfig();
       renderPreview();
       renderThumbs();
     });
@@ -4046,6 +4340,7 @@
       updateDensityUI();
       updateContentUI();
       state.cache = {};
+      persistPdfConfig();
       renderPreview();
       renderThumbs();
     });
@@ -4060,6 +4355,7 @@
         updateContentUI();
         state.cache = {};
         clearShareArtifact();
+        persistPdfConfig();
         renderPreview();
         renderThumbs();
         scheduleShareArtifact();
@@ -4070,6 +4366,7 @@
       state.includeTable = !!e.target.checked;
       updateContentUI();
       state.cache = {};
+      persistPdfConfig();
       renderPreview();
       renderThumbs();
     });
@@ -4097,6 +4394,7 @@
         // El artefacto de compartir se prepara en segundo plano con la calidad
         // vigente: al cambiarla hay que descartarlo y volver a generarlo.
         clearShareArtifact();
+        persistPdfConfig();
         scheduleShareArtifact();
         track('pdf_quality', { quality: state.quality });
       });
@@ -4845,6 +5143,103 @@
     });
     renderAutoCalloutList();
   }
+  function setCalloutTemplateHint(message, warning) {
+    var hint = document.getElementById('pdfx-callout-template-hint');
+    if (!hint) return;
+    hint.textContent = message || '';
+    hint.classList.toggle('is-warning', !!warning);
+  }
+  function renderCalloutTemplates(selectId) {
+    var select = document.getElementById('pdfx-callout-template-select');
+    if (!select) return;
+    var templates = loadCalloutTemplates();
+    var previous = selectId != null ? String(selectId) : select.value;
+    if (!templates.length) {
+      select.innerHTML = '<option value="">' + esc(tr('Sin plantillas guardadas', 'No saved templates')) + '</option>';
+      select.value = '';
+    } else {
+      select.innerHTML = templates.map(function (t) {
+        return '<option value="' + esc(t.id) + '">' + esc(t.name + ' · ' + t.callouts.length) + '</option>';
+      }).join('');
+      if (previous && templates.some(function (t) { return t.id === previous; })) {
+        select.value = previous;
+      } else {
+        select.value = templates[templates.length - 1].id;
+      }
+    }
+    var apply = document.getElementById('pdfx-callout-template-apply');
+    var del = document.getElementById('pdfx-callout-template-delete');
+    if (apply) apply.disabled = !templates.length;
+    if (del) del.disabled = !templates.length;
+  }
+  function saveCurrentCalloutTemplate() {
+    if (!state.ctx) return;
+    var callouts = (state.callouts || []).map(serializeCallout).filter(Boolean);
+    if (!callouts.length) {
+      setCalloutTemplateHint(tr('Añade al menos un callout antes de guardar una plantilla.',
+        'Add at least one callout before saving a template.'), true);
+      return;
+    }
+    var input = document.getElementById('pdfx-callout-template-name');
+    var name = String((input && input.value) || '').trim().slice(0, 60);
+    var templates = loadCalloutTemplates();
+    if (!name) name = tr('Plantilla ', 'Template ') + (templates.length + 1);
+    var id = 't' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    templates.push({ id: id, name: name, createdAt: Date.now(), callouts: callouts });
+    if (!saveCalloutTemplates(templates)) {
+      setCalloutTemplateHint(tr('No se pudo guardar la plantilla en este navegador.',
+        'Could not save the template in this browser.'), true);
+      return;
+    }
+    if (input) input.value = '';
+    renderCalloutTemplates(id);
+    setCalloutTemplateHint(tr('Plantilla guardada: ', 'Template saved: ') + name, false);
+  }
+  function applySavedCalloutTemplate() {
+    var select = document.getElementById('pdfx-callout-template-select');
+    var id = select ? select.value : '';
+    var templates = loadCalloutTemplates();
+    var tpl = null;
+    for (var i = 0; i < templates.length; i++) {
+      if (templates[i].id === id) { tpl = templates[i]; break; }
+    }
+    if (!tpl) {
+      setCalloutTemplateHint(tr('Elige una plantilla guardada.', 'Choose a saved template.'), true);
+      return;
+    }
+    var restored = deserializeCallouts(tpl.callouts, { keepIds: false });
+    if (!restored.length) {
+      setCalloutTemplateHint(tr('La plantilla no tiene elementos en este mapa.',
+        'The template has no features on this map.'), true);
+      return;
+    }
+    state.callouts = restored;
+    state.calloutSelected = null;
+    state.autoEditingId = null;
+    state.calloutPick = false;
+    state.calloutDraft = calloutDraftDefaults();
+    setCalloutHint(tr('Plantilla aplicada: ', 'Template applied: ') + tpl.name, false);
+    refreshCalloutRender();
+    setCalloutTemplateHint(tr('Plantilla aplicada: ', 'Template applied: ') + tpl.name, false);
+  }
+  function deleteSavedCalloutTemplate() {
+    var select = document.getElementById('pdfx-callout-template-select');
+    var id = select ? select.value : '';
+    if (!id) {
+      setCalloutTemplateHint(tr('No hay ninguna plantilla que eliminar.', 'There is no template to delete.'), true);
+      return;
+    }
+    var templates = loadCalloutTemplates();
+    var removed = null;
+    templates = templates.filter(function (t) {
+      if (t.id === id) { removed = t; return false; }
+      return true;
+    });
+    if (!removed) return;
+    saveCalloutTemplates(templates);
+    renderCalloutTemplates(templates.length ? templates[templates.length - 1].id : '');
+    setCalloutTemplateHint(tr('Plantilla eliminada: ', 'Template deleted: ') + removed.name, false);
+  }
   function updateCalloutUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap || !state.ctx) return;
@@ -4894,12 +5289,14 @@
     if (count) count.textContent = String((state.callouts || []).length);
     renderCalloutList();
     updateAutoCalloutUI(wrap);
+    renderCalloutTemplates();
     updateCalloutPickUI();
     layoutCalloutOverlay();
   }
   function refreshCalloutRender() {
     state.cache = {};
     clearShareArtifact();
+    persistPdfConfig();
     updateCalloutUI();
     renderPreview();
     renderThumbs();
@@ -5149,6 +5546,7 @@
         'Anchor moved: ' + geo.lat.toFixed(2) + '°, ' + geo.lon.toFixed(2) + '°.'), false);
     }
     scheduleCalloutRender();
+    persistPdfConfig();
     return true;
   }
   function onCalloutHandleKeyDown(e) {
@@ -5196,6 +5594,7 @@
     if (!isOpen()) return;
     state.cache = {};
     clearShareArtifact();
+    persistPdfConfig();
     setCalloutHint(tr('Posición del callout actualizada.', 'Callout position updated.'), false);
     renderPreview();
     renderThumbs();
@@ -5295,16 +5694,19 @@
     if (autoLimit) autoLimit.addEventListener('input', function (e) {
       var n = Math.round(Number(e.target.value));
       state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
+      persistPdfConfig();
     });
     if (autoLimit) autoLimit.addEventListener('change', function (e) {
       var n = Math.round(Number(e.target.value));
       state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
       e.target.value = String(state.autoLimit);
+      persistPdfConfig();
     });
     wrap.querySelectorAll('[data-auto-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (state.busy) return;
         state.autoMode = btn.getAttribute('data-auto-mode') === 'bottom' ? 'bottom' : 'top';
+        persistPdfConfig();
         updateAutoCalloutUI(wrap);
       });
     });
@@ -5321,6 +5723,16 @@
     });
     var preview = wrap.querySelector('#pdfx-preview');
     if (preview) preview.addEventListener('click', onCalloutPreviewClick);
+    var templateSave = wrap.querySelector('#pdfx-callout-template-save');
+    if (templateSave) templateSave.addEventListener('click', saveCurrentCalloutTemplate);
+    var templateApply = wrap.querySelector('#pdfx-callout-template-apply');
+    if (templateApply) templateApply.addEventListener('click', applySavedCalloutTemplate);
+    var templateDelete = wrap.querySelector('#pdfx-callout-template-delete');
+    if (templateDelete) templateDelete.addEventListener('click', deleteSavedCalloutTemplate);
+    var templateName = wrap.querySelector('#pdfx-callout-template-name');
+    if (templateName) templateName.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveCurrentCalloutTemplate(); }
+    });
     var overlay = wrap.querySelector('#pdfx-callout-overlay');
     if (overlay) overlay.addEventListener('pointerdown', onCalloutHandleDown);
     if (overlay) overlay.addEventListener('keydown', onCalloutHandleKeyDown);
@@ -7180,6 +7592,9 @@
     state.includeLabels = !!state.ctx.labelsEnabled && state.ctx.feats.length <= 120;
     state.includeTable = true;
     state.labelDensity = 'auto';
+    // Recupera la configuración de exportación y los callouts guardados para
+    // este mapa (localStorage o `pdfConfig` del mapa como respaldo).
+    applyStoredPdfConfig(loadStoredPdfConfig());
     var wrap = ensureModal();
     var advanced = document.getElementById('pdfx-advanced');
     if (advanced) advanced.hidden = true;
@@ -7192,8 +7607,9 @@
     }
     var dlBtn = wrap.querySelector('#pdfx-download');
     if (dlBtn) { dlBtn.disabled = false; dlBtn.classList.remove('is-busy'); }
-    // Re-sincroniza tarjetas y casillas con el estado recién reiniciado.
+    // Re-sincroniza tarjetas, casillas y anotaciones con el estado restaurado.
     syncControls(wrap);
+    updateCalloutUI();
     updateFrameUI();
     showDataStatus();
     track('pdf_open', {
@@ -7241,6 +7657,7 @@
     open: openPdfExport,
     openPublic: openPublic,
     buildContext: buildContext,
+    getSavedConfig: savedConfigForMap,
     _templates: TEMPLATES,
     _qualities: QUALITY_MODES,
     _ringInteriorPoint: ringInteriorPoint,
