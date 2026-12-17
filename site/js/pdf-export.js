@@ -1371,6 +1371,8 @@
   var CALLOUT_SIDES = ['left', 'right', 'top', 'bottom'];
   var CALLOUT_LINES = ['straight', 'elbow', 'dashed'];
   var CALLOUT_DEFAULT_COLOR = '#111214';
+  var CALLOUT_INSET = 4;
+  var CALLOUT_PAD = 4;
   function calloutDraftDefaults() {
     return { featureIndex: null, text: '', side: 'right', lineStyle: 'straight', color: CALLOUT_DEFAULT_COLOR, size: 13, halo: true };
   }
@@ -1408,12 +1410,49 @@
     var a = labelAnchor(f.geometry, p);
     return a ? { x: a.x, y: a.y } : null;
   }
+  // Colisión de cajas en coordenadas de página: se usa para que ninguna
+  // anotación pise etiquetas, marcadores, zonas reservadas ni a otra anotación.
+  function calloutBoxOverlap(a, b, pad) {
+    if (!a || !b) return false;
+    var p = pad || 0;
+    var ax0 = Number(a.x0), ay0 = Number(a.y0), aw = Number(a.w), ah = Number(a.h);
+    var bx0 = Number(b.x0), by0 = Number(b.y0), bw = Number(b.w), bh = Number(b.h);
+    if (!isFinite(ax0) || !isFinite(ay0) || !isFinite(aw) || !isFinite(ah) ||
+        !isFinite(bx0) || !isFinite(by0) || !isFinite(bw) || !isFinite(bh)) return false;
+    return ax0 < bx0 + bw + p && ax0 + aw > bx0 - p &&
+      ay0 < by0 + bh + p && ay0 + ah > by0 - p;
+  }
+  function calloutBoxBlocked(box, obstacles, pad) {
+    if (!obstacles || !obstacles.length) return false;
+    for (var i = 0; i < obstacles.length; i++) {
+      if (calloutBoxOverlap(box, obstacles[i], pad == null ? CALLOUT_PAD : pad)) return true;
+    }
+    return false;
+  }
+  function calloutOverlapScore(box, obstacles, pad) {
+    var score = 0, p = pad == null ? CALLOUT_PAD : pad;
+    if (!obstacles || !obstacles.length) return 0;
+    for (var i = 0; i < obstacles.length; i++) {
+      var q = obstacles[i];
+      if (!q) continue;
+      var ox = Math.min(box.x0 + box.w, q.x0 + q.w + p) - Math.max(box.x0, q.x0 - p);
+      var oy = Math.min(box.y0 + box.h, q.y0 + q.h + p) - Math.max(box.y0, q.y0 - p);
+      if (ox > 0 && oy > 0) score += ox * oy;
+    }
+    return score;
+  }
+  function calloutClampCenter(cx, half, min, size, inset) {
+    var lo = min + half + inset;
+    var hi = min + size - half - inset;
+    if (lo > hi) return min + size / 2;
+    return Math.max(lo, Math.min(hi, cx));
+  }
   function calloutBoxLayout(anchor, lines, size, lineH, w, h, side, lineStyle, cx, cy, rect) {
-    // La etiqueta nunca se sale del marco del mapa: si el lado elegido la
+    // La etiqueta nunca se sale del marco imprimible: si el lado elegido la
     // empujaba fuera (p. ej. una feature pegada al borde), se recoloca dentro.
     var halfW = w / 2, halfH = h / 2;
-    cx = Math.max(rect.x + halfW + 4, Math.min(rect.x + rect.w - halfW - 4, cx));
-    cy = Math.max(rect.y + halfH + 4, Math.min(rect.y + rect.h - halfH - 4, cy));
+    cx = calloutClampCenter(cx, halfW, rect.x, rect.w, CALLOUT_INSET);
+    cy = calloutClampCenter(cy, halfH, rect.y, rect.h, CALLOUT_INSET);
     var box = { x0: cx - halfW, y0: cy - halfH, w: w, h: h };
     var edge;
     if (side === 'left') edge = { x: box.x0 + box.w, y: cy };
@@ -1441,48 +1480,106 @@
       d: d, edge: edge
     };
   }
-  // Colocación automática (guías en L de `share-card.js` generalizadas al
-  // PDF): prueba lados y desplazamientos cercanos al ancla hasta encontrar
-  // una caja libre de etiquetas, marcadores, leyenda/tabla y otros callouts.
-  function autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles) {
+  // Colocación automática con anti-colisión: prueba lados y desplazamientos
+  // cercanos al ancla y, si el hueco está lejos, busca la caja libre más
+  // próxima en toda el área imprimible. La línea de guía siempre une el ancla
+  // con la etiqueta, así que moverla lejos mantiene el leader line.
+  function calloutSideToward(anchor, cx, cy) {
+    var dx = anchor.x - cx, dy = anchor.y - cy;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'left' : 'right';
+    return dy > 0 ? 'top' : 'bottom';
+  }
+  function calloutGridLayout(anchor, rect, w, h, build, obstacles, origin) {
+    var minX = rect.x + CALLOUT_INSET;
+    var maxX = rect.x + rect.w - CALLOUT_INSET - w;
+    var minY = rect.y + CALLOUT_INSET;
+    var maxY = rect.y + rect.h - CALLOUT_INSET - h;
+    if (maxX < minX) { minX = maxX = rect.x + (rect.w - w) / 2; }
+    if (maxY < minY) { minY = maxY = rect.y + (rect.h - h) / 2; }
+    var area = Math.max(1, rect.w * rect.h);
+    var step = Math.max(7, Math.min(18, Math.sqrt(area / 3200)));
+    if (obstacles && obstacles.length > 1500) step = Math.max(step, 20);
+    var xs = [], ys = [], x, y;
+    for (x = minX; x <= maxX + 0.01; x += step) xs.push(x);
+    if (!xs.length || xs[xs.length - 1] < maxX - 0.5) xs.push(maxX);
+    for (y = minY; y <= maxY + 0.01; y += step) ys.push(y);
+    if (!ys.length || ys[ys.length - 1] < maxY - 0.5) ys.push(maxY);
+    var o = origin || anchor;
+    var best = null, bestCost = Infinity;
+    for (var yi = 0; yi < ys.length; yi++) {
+      for (var xi = 0; xi < xs.length; xi++) {
+        var box = { x0: xs[xi], y0: ys[yi], w: w, h: h };
+        // La etiqueta que se va lejos no debe caer encima de su propio punto:
+        // el leader line necesita un recorrido visible.
+        if (anchor.x >= box.x0 - CALLOUT_INSET && anchor.x <= box.x0 + w + CALLOUT_INSET &&
+            anchor.y >= box.y0 - CALLOUT_INSET && anchor.y <= box.y0 + h + CALLOUT_INSET) continue;
+        if (calloutBoxBlocked(box, obstacles, CALLOUT_PAD)) continue;
+        var cx = box.x0 + w / 2, cy = box.y0 + h / 2;
+        var cost = (cx - o.x) * (cx - o.x) + (cy - o.y) * (cy - o.y);
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { cx: cx, cy: cy, side: calloutSideToward(anchor, cx, cy) };
+        }
+      }
+    }
+    return best ? build(best.side, best.cx, best.cy) : null;
+  }
+  function autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles, origin) {
     var prefer = calloutSide(c.side);
     var order = [];
     function add(side) { if (order.indexOf(side) < 0) order.push(side); }
     add(prefer);
     if (prefer === 'left') add('right');
     else if (prefer === 'right') add('left');
+    else if (prefer === 'top') add('bottom');
+    else if (prefer === 'bottom') add('top');
     add('left'); add('right'); add('top'); add('bottom');
     var blocked = obstacles || [];
+    var o = origin || anchor;
     var verticalStep = h + 8;
-    var horizontalStep = Math.max(26, w * 0.5 + 14);
+    var horizontalStep = Math.max(18, w * 0.55);
+    var verticalOffs = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -8, 8];
+    var horizontalOffs = [0, -1, 1, -2, 2, -3, 3, -4, 4, -6, 6];
+    var distances = [gap, gap + Math.max(16, w * 0.35), gap + Math.max(32, w * 0.75)];
     var best = null, bestScore = Infinity;
     for (var oi = 0; oi < order.length; oi++) {
       var side = order[oi];
-      var offs = (side === 'left' || side === 'right')
-        ? [0, -verticalStep, verticalStep, -2 * verticalStep, 2 * verticalStep, -3 * verticalStep, 3 * verticalStep]
-        : [0, -horizontalStep, horizontalStep, -2 * horizontalStep, 2 * horizontalStep];
-      for (var k = 0; k < offs.length; k++) {
-        var off = offs[k], cx, cy;
-        if (side === 'left') { cx = anchor.x - gap - w / 2; cy = anchor.y - h / 2 + off; }
-        else if (side === 'right') { cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2 + off; }
-        else if (side === 'top') { cx = anchor.x + off; cy = anchor.y - gap - h / 2; }
-        else { cx = anchor.x + off; cy = anchor.y + gap + h / 2; }
-        var cand = build(side, cx, cy);
-        var score = 0;
-        for (var i = 0; i < blocked.length; i++) {
-          var q = blocked[i];
-          if (!q) continue;
-          var ox = Math.min(cand.box.x0 + cand.box.w, q.x0 + q.w) - Math.max(cand.box.x0, q.x0);
-          var oy = Math.min(cand.box.y0 + cand.box.h, q.y0 + q.h) - Math.max(cand.box.y0, q.y0);
-          if (ox > -3 && oy > -3) score += (Math.max(0, ox) + 3) * (Math.max(0, oy) + 3) + 1;
+      var offs = (side === 'left' || side === 'right') ? verticalOffs : horizontalOffs;
+      var step = (side === 'left' || side === 'right') ? verticalStep : horizontalStep;
+      for (var di = 0; di < distances.length; di++) {
+        var dist = distances[di];
+        for (var k = 0; k < offs.length; k++) {
+          var off = offs[k] * step, cx, cy;
+          if (side === 'left') { cx = o.x - dist - w / 2; cy = o.y - h / 2 + off; }
+          else if (side === 'right') { cx = o.x + dist + w / 2; cy = o.y - h / 2 + off; }
+          else if (side === 'top') { cx = o.x + off; cy = o.y - dist - h / 2; }
+          else { cx = o.x + off; cy = o.y + dist + h / 2; }
+          var cand = build(side, cx, cy);
+          var score = calloutOverlapScore(cand.box, blocked, CALLOUT_PAD);
+          if (score === 0) return cand;
+          if (score < bestScore) { best = cand; bestScore = score; }
         }
-        if (score < bestScore) { best = cand; bestScore = score; }
-        if (score === 0) return cand;
       }
     }
-    return best || build(prefer, anchor.x - w / 2, anchor.y - h / 2);
+    var away = calloutGridLayout(anchor, rect, w, h, build, blocked, o);
+    if (away) return away;
+    return best || build(prefer, o.x - w / 2, o.y - h / 2);
   }
-  function calloutLayout(c, p, rect, obstacles) {
+  function nudgeCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, build, obstacles, fx, fy) {
+    var side = calloutSide(c.side);
+    var stepY = h + 8;
+    var stepX = Math.max(16, w * 0.45);
+    var offs = [
+      [0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1],
+      [0, -2], [0, 2], [-2, 0], [2, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]
+    ];
+    for (var i = 0; i < offs.length; i++) {
+      var cand = build(side, fx + offs[i][0] * stepX, fy + offs[i][1] * stepY);
+      if (!calloutBoxBlocked(cand.box, obstacles, CALLOUT_PAD)) return cand;
+    }
+    return null;
+  }
+  function calloutLayout(c, p, rect, obstacles, forceAuto) {
     if (!c || !p || !rect) return null;
     var anchor = calloutAnchorPoint(c, p);
     if (!anchor) return null;
@@ -1505,9 +1602,13 @@
     if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
       var fixedX = rect.x + Number(c.label.u) * rect.w;
       var fixedY = rect.y + Number(c.label.v) * rect.h;
-      return build(side, fixedX, fixedY);
+      var fixed = build(side, fixedX, fixedY);
+      if (!obstacles || !calloutBoxBlocked(fixed.box, obstacles, CALLOUT_PAD)) return fixed;
+      var nudged = nudgeCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, build, obstacles, fixedX, fixedY);
+      if (nudged) return nudged;
+      return autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles, { x: fixedX, y: fixedY });
     }
-    if (c.autoPlace === true) {
+    if (forceAuto === true || c.autoPlace === true) {
       return autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles);
     }
     var cx, cy;
@@ -1520,9 +1621,26 @@
     } else {
       cx = anchor.x + gap + w / 2; cy = anchor.y - h / 2;
     }
-    return build(side, cx, cy);
+    var preferred = build(side, cx, cy);
+    if (!obstacles || !calloutBoxBlocked(preferred.box, obstacles, CALLOUT_PAD)) return preferred;
+    return autoCalloutLayout(c, anchor, rect, lines, size, lineH, w, h, gap, build, obstacles);
   }
-  function renderCallouts(p, rect, opts, obstacles) {
+  // Los callouts manuales se colocan antes que las etiquetas y que los
+  // automáticos: son la prioridad alta y los demás evitan su caja.
+  function prepareManualCallouts(p, rect, obstacles) {
+    var entries = [];
+    var blocked = (obstacles || []).slice();
+    (state.callouts || []).forEach(function (c) {
+      if (!c || c.visible === false || c.source === 'auto') return;
+      var L = calloutLayout(c, p, rect, blocked, false);
+      if (!L) return;
+      entries.push({ c: c, L: L });
+      blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+    });
+    return { entries: entries, blocked: blocked };
+  }
+  var calloutLayoutCache = { p: null, rect: null, map: {} };
+  function renderCallouts(p, rect, opts, obstacles, manualEntries) {
     var manual = [], auto = [], proposals = [];
     (state.callouts || []).forEach(function (c) {
       if (!c) return;
@@ -1531,25 +1649,45 @@
     ((opts && opts.proposals) || []).forEach(function (c) {
       if (c) proposals.push(c);
     });
+    calloutLayoutCache = { p: p, rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h }, map: {} };
     var list = manual.concat(auto, proposals);
     if (!list.length) return '';
     var blocked = (obstacles || []).slice();
-    var out = '<g class="pdfx-callouts">';
+    var prepared = {};
+    if (manualEntries && manualEntries.length) {
+      manualEntries.forEach(function (e) {
+        if (e && e.c && e.L) prepared[String(e.c.id)] = e.L;
+      });
+    } else {
+      manual.forEach(function (c) {
+        if (c.visible === false) return;
+        var L = calloutLayout(c, p, rect, blocked, false);
+        if (L) {
+          prepared[String(c.id)] = L;
+          blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+        }
+      });
+    }
     manual.forEach(function (c) {
-      if (c.visible === false) return;
-      var L = calloutLayout(c, p, rect, null);
-      if (L) blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+      var L = prepared[String(c.id)];
+      if (!L || c.visible === false) return;
+      blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
     });
-    var entries = manual.map(function (c) { return { c: c, proposal: false }; })
+    var out = '<g class="pdfx-callouts">';
+    var entries = manual.map(function (c) { return { c: c, proposal: false, layout: prepared[String(c.id)] }; })
       .concat(auto.map(function (c) { return { c: c, proposal: false }; }))
       .concat(proposals.map(function (c) { return { c: c, proposal: true }; }));
     entries.forEach(function (entry) {
       var c = entry.c;
       if (c.visible === false) return;
       var isAuto = entry.proposal || c.source === 'auto' || c.autoPlace === true;
-      var L = calloutLayout(c, p, rect, isAuto ? blocked : null);
-      if (!L) return;
-      if (isAuto) blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+      var L = entry.layout || null;
+      if (!L) {
+        L = calloutLayout(c, p, rect, isAuto ? blocked : null, isAuto);
+        if (!L) return;
+        blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
+      }
+      calloutLayoutCache.map[String(c.id)] = L;
       var color = sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR);
       var halo = c.halo !== false;
       var lw = 1.6;
@@ -1746,7 +1884,7 @@
           if (art) {
             markers += markerSvg(art, pr, x, y);
             stats.pointsOut++;
-            if (opts.labels && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
+            if (x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h) {
               var box = markerBox(art, pr, x, y);
               box.owner = idx;
               markerBoxes.push(box);
@@ -1788,10 +1926,19 @@
     stats.pathsReused += lineShapes.reused;
     out += '<g>' + (polyShapes.defs ? '<defs>' + polyShapes.defs + '</defs>' : '') + polyShapes.body + lineShapes.body + (pointDefs ? '<defs>' + pointDefs + '</defs>' : '') + points + '</g>';
     var labelBoxes = [];
-    if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, markerBoxes, labelBoxes);
+    var baseObstacles = (opts.reserved || []).concat(markerBoxes);
+    var calloutPrep = null;
+    var labelObstacles = baseObstacles;
+    if (opts.includeCallouts !== false) {
+      // Primero los callouts manuales (prioridad alta); después las etiquetas
+      // y por último los automáticos, que evitan todo lo anterior.
+      calloutPrep = prepareManualCallouts(p, rect, baseObstacles);
+      labelObstacles = calloutPrep.blocked;
+    }
+    if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, labelObstacles, labelBoxes);
     out += '</g>';
     if (opts.includeCallouts !== false) {
-      out += renderCallouts(p, rect, opts, (opts.reserved || []).concat(markerBoxes, labelBoxes));
+      out += renderCallouts(p, rect, opts, labelObstacles.concat(labelBoxes), calloutPrep.entries);
     }
     if (opts.border) out += '<rect x="' + rect.x + '" y="' + rect.y + '" width="' + rect.w + '" height="' + rect.h + '" rx="' + (opts.radius || 0) + '" fill="none" stroke="' + LINE + '"/>';
     return out;
@@ -4420,7 +4567,12 @@
       overlay.innerHTML = '';
       return;
     }
-    var L = calloutLayout(c, layout.p, layout.rect);
+    var cached = calloutLayoutCache && calloutLayoutCache.map ? calloutLayoutCache.map[String(c.id)] : null;
+    var cr = calloutLayoutCache && calloutLayoutCache.rect;
+    var sameLayout = cached && calloutLayoutCache.p === layout.p && cr &&
+      Math.abs(cr.x - layout.rect.x) < 0.5 && Math.abs(cr.y - layout.rect.y) < 0.5 &&
+      Math.abs(cr.w - layout.rect.w) < 0.5 && Math.abs(cr.h - layout.rect.h) < 0.5;
+    var L = sameLayout ? cached : calloutLayout(c, layout.p, layout.rect);
     if (!L) {
       overlay.hidden = true;
       overlay.innerHTML = '';

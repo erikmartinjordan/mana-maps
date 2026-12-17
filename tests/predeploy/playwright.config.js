@@ -13,7 +13,7 @@ const launchOptions = chromePath ? { executablePath: chromePath } : undefined;
 
 module.exports = defineConfig({
   testDir: __dirname,
-  testMatch: /(smoke|gallery-smoke|gallery-layers|gallery-catalog|local-assets|logo-consistency|seo-metadata|site-navbar|mobile-menu-coverage|firestore-retry|pdf-export-region|pdf-frame-guide|pdf-frame-groups|pdf-frame-persistence|pdf-capture-view|pdf-analytics|pdf-share|pdf-modal-cleanup|pdf-large-maps|pdf-fallbacks|pdf-robustness|pdf-feature-flow|pdf-toponyms|pdf-studio-theme|pdf-shared-controls|pdf-identity-doc|pdf-copy-coherence|pdf-vector|pdf-geometry|pdf-quality|pdf-fonts|pdf-metadata|pdf-callouts|pdf-auto-callouts|changelog-timeline|lang-navigation|news-map-clicks|traffic-quality|ui-tooltip|polygon-fill-style|layer-group-rename|layer-geometry|categorize-shapefile|pdf-region-data|pdf-antimeridian|pdf-fidelity)\.spec\.js/,
+  testMatch: /(smoke|gallery-smoke|gallery-layers|gallery-catalog|local-assets|logo-consistency|seo-metadata|site-navbar|mobile-menu-coverage|firestore-retry|pdf-export-region|pdf-frame-guide|pdf-frame-groups|pdf-frame-persistence|pdf-capture-view|pdf-analytics|pdf-share|pdf-modal-cleanup|pdf-large-maps|pdf-fallbacks|pdf-robustness|pdf-feature-flow|pdf-toponyms|pdf-studio-theme|pdf-shared-controls|pdf-identity-doc|pdf-copy-coherence|pdf-vector|pdf-geometry|pdf-quality|pdf-fonts|pdf-metadata|pdf-callouts|pdf-auto-callouts|pdf-callout-collision|changelog-timeline|lang-navigation|news-map-clicks|traffic-quality|ui-tooltip|polygon-fill-style|layer-group-rename|layer-geometry|categorize-shapefile|pdf-region-data|pdf-antimeridian|pdf-fidelity)\.spec\.js/,
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   workers: 1,

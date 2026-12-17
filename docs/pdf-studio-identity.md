@@ -539,11 +539,18 @@ GeoJSON) y se dibujan con la misma tinta, halo y tipografía de la hoja:
   acepta, se edita o se descarta; las propuestas solo se ven en la vista previa
   (`pdfx-callout--proposal`) y nunca se exportan al PDF hasta aceptarlas
   (`pdfx-callout--auto`).
-- **Colocación**: las guías automáticas prueban primero el lado preferido
-  (izquierda/derecha según la mitad del mapa) y desplazamientos cercanos al
-  ancla, evitando etiquetas, marcadores, callouts manuales y las zonas
-  reservadas de cada plantilla (panel de título y tarjeta de leyenda en Atlas).
-  Los callouts manuales tienen prioridad y conservan su posición fija.
-- **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (manuales) y
+- **Colocación y jerarquía**: los callouts manuales tienen prioridad alta: su
+  caja se reserva antes de colocar las etiquetas del mapa y los callouts
+  automáticos, que se apartan de ella. Toda anotación evita etiquetas,
+  marcadores, zonas reservadas de cada plantilla (panel de título y tarjeta de
+  leyenda en Atlas) y otras anotaciones, y se mantiene dentro del área
+  imprimible con un margen de seguridad. Si el lado preferido está ocupado se
+  prueban desplazamientos cercanos; cuando la etiqueta no cabe cerca del punto
+  se busca la caja libre más próxima en toda la hoja y la guía (leader line)
+  sigue uniendo el ancla con el texto.
+- **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (manuales),
   `tests/predeploy/pdf-auto-callouts.spec.js` (propuestas, límite, criterio,
-  aceptar/editar/descartar y exportación solo de aceptados).
+  aceptar/editar/descartar y exportación solo de aceptados) y
+  `tests/predeploy/pdf-callout-collision.spec.js` (solape entre callouts,
+  etiquetas y marcadores, prioridad manual, bordes/zonas reservadas y guías al
+  alejar la etiqueta).
