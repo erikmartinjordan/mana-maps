@@ -548,7 +548,18 @@ GeoJSON) y se dibujan con la misma tinta, halo y tipografía de la hoja:
   prueban desplazamientos cercanos; cuando la etiqueta no cabe cerca del punto
   se busca la caja libre más próxima en toda la hoja y la guía (leader line)
   sigue uniendo el ancla con el texto.
+- **Vector y accesible**: cada callout se compone en el SVG de la hoja con un
+  `<path>` para la guía, un `<circle>` para el ancla y `<text>` real para el
+  texto (con halo como copia `aria-hidden`), de modo que la ruta vectorial del
+  PDF conserva líneas, punto y texto seleccionable sin imágenes. El grupo lleva
+  `role="group"`, `aria-label` y `<title>` con el texto del callout; el PDF
+  declara su idioma (`/Lang`). En la vista previa las asas son botones
+  enfocables: las flechas mueven la etiqueta o el ancla (Mayús multiplica el
+  paso) y `#pdfx-callout-hint` (`role="status"`) anuncia la nueva posición, con
+  el foco conservado tras cada repintado.
 - **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (manuales),
+  `tests/predeploy/pdf-callouts-accessible.spec.js` (vectores con nombres
+  accesibles, PDF sin imágenes, movimiento con teclado y anuncio de estado),
   `tests/predeploy/pdf-auto-callouts.spec.js` (propuestas, límite, criterio,
   aceptar/editar/descartar y exportación solo de aceptados) y
   `tests/predeploy/pdf-callout-collision.spec.js` (solape entre callouts,

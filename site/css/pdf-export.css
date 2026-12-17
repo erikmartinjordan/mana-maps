@@ -583,9 +583,10 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-icon-mini .pdfx-ico{width:13px;height:13px;opacity:1}
 .pdfx-callout-overlay{position:absolute;inset:0;z-index:4;pointer-events:none}
 .pdfx-callout-overlay[hidden]{display:none}
-.pdfx-callout-handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+.pdfx-callout-handle{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;padding:0;border-radius:50%;
   border:2px solid var(--pdfx-gold);background:var(--pdfx-card);box-shadow:0 2px 6px var(--pdfx-shadow-mid);
-  pointer-events:auto;cursor:grab;touch-action:none}
+  pointer-events:auto;cursor:grab;touch-action:none;appearance:none}
+.pdfx-callout-handle:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px;z-index:1}
 .pdfx-callout-handle--anchor{width:14px;height:14px;margin:-7px 0 0 -7px;background:var(--pdfx-gold)}
 .pdfx-callout-handle--label{border-style:dashed;background:var(--pdfx-primary-text)}
 .pdfx-callout-handle:active{cursor:grabbing;background:var(--pdfx-gold-soft)}

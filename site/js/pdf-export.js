@@ -1695,20 +1695,24 @@
       var haloW = Math.max(1.2, L.size * 0.16);
       var classes = 'pdfx-callout' +
         (entry.proposal ? ' pdfx-callout--proposal' : (c.source === 'auto' ? ' pdfx-callout--auto' : ''));
-      out += '<g class="' + classes + '" data-callout-id="' + esc(String(c.id)) + '" data-callout-side="' + esc(L.side) +
+      var spoken = L.lines.join(' ');
+      out += '<g class="' + classes + '" role="group" aria-label="' +
+        esc(tr('Anotación: ', 'Callout: ') + spoken) + '" data-callout-id="' + esc(String(c.id)) +
+        '" data-callout-side="' + esc(L.side) +
         '" data-callout-line="' + esc(L.lineStyle) + '"' +
         (c.source ? ' data-callout-source="' + esc(String(c.source)) + '"' : '') +
         (entry.proposal ? ' data-callout-proposal="1"' : '') + '>';
+      out += '<title>' + esc(spoken) + '</title>';
       if (halo) {
         out += '<path d="' + L.d + '" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="' +
-          (lw + 2.2).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"' + dash + '/>';
+          (lw + 2.2).toFixed(1) + '" stroke-linecap="round" stroke-linejoin="round"' + dash + ' aria-hidden="true"/>';
       }
       out += '<path d="' + L.d + '" fill="none" stroke="' + esc(color) + '" stroke-width="' + lw.toFixed(1) +
         '" stroke-linecap="round" stroke-linejoin="round"' + dash + '/>';
       var r = 3.4;
       if (halo) {
         out += '<circle cx="' + L.anchor.x.toFixed(1) + '" cy="' + L.anchor.y.toFixed(1) + '" r="' +
-          (r + 1.5).toFixed(1) + '" fill="#ffffff"/>';
+          (r + 1.5).toFixed(1) + '" fill="#ffffff" aria-hidden="true"/>';
       }
       out += '<circle cx="' + L.anchor.x.toFixed(1) + '" cy="' + L.anchor.y.toFixed(1) + '" r="' + r.toFixed(1) +
         '" fill="' + esc(color) + '"/>';
@@ -1718,7 +1722,9 @@
         var base = 'x="' + x + '" y="' + y + '" text-anchor="middle" font-family="' + FONT +
           '" font-size="' + L.size.toFixed(1) + '" font-weight="700" ';
         if (halo) {
-          out += '<text ' + base + 'fill="#ffffff" stroke="#ffffff" stroke-width="' + haloW.toFixed(1) +
+          // El halo es una copia visual: se oculta a lectores de pantalla para
+          // no duplicar el nombre accesible del callout.
+          out += '<text ' + base + 'aria-hidden="true" fill="#ffffff" stroke="#ffffff" stroke-width="' + haloW.toFixed(1) +
             '" paint-order="stroke" stroke-linejoin="round">' + esc(ln) + '</text>';
         }
         out += '<text ' + base + 'fill="' + esc(color) + '">' + esc(ln) + '</text>';
@@ -3301,6 +3307,7 @@
       creator: 'Maña Maps',
       producer: 'Maña Maps PDF Studio',
       keywords: keywords.join(', '),
+      lang: lang() === 'en' ? 'en' : 'es',
       creationDate: new Date()
     };
   }
@@ -3336,6 +3343,7 @@
       creator: meta.creator,
       keywords: meta.keywords
     });
+    if (typeof doc.setLanguage === 'function') doc.setLanguage(meta.lang || 'es');
     // jsPDF fija CreationDate aparte de las propiedades de texto.
     if (typeof doc.setCreationDate === 'function') doc.setCreationDate(meta.creationDate);
     var blob;
@@ -3375,7 +3383,8 @@
     var objects = new Array(totalObjects);
     var kids = [];
     for (var i = 0; i < N; i++) kids.push((3 + i * 3) + ' 0 R');
-    objects[0] = enc.encode('<< /Type /Catalog /Pages 2 0 R >>');
+    objects[0] = enc.encode('<< /Type /Catalog /Pages 2 0 R /Lang (' +
+      ((meta && meta.lang) === 'en' ? 'en' : 'es') + ') >>');
     objects[1] = enc.encode('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + N + ' >>');
     pages.forEach(function (pg, i) {
       var pageNum = 3 + i * 3;
@@ -3671,7 +3680,8 @@
         '<div class="pdfx-main">' +
           '<div class="pdfx-preview-wrap">' +
             '<div class="pdfx-preview" id="pdfx-preview"><div class="pdfx-spinner"></div></div>' +
-            '<div class="pdfx-callout-overlay" id="pdfx-callout-overlay" hidden aria-hidden="true"></div>' +
+            '<div class="pdfx-callout-overlay" id="pdfx-callout-overlay" hidden role="group" aria-label="' +
+              esc(tr('Posición del callout', 'Callout position')) + '"></div>' +
             '<div class="pdfx-caption" id="pdfx-caption"></div>' +
             '<div class="pdfx-picker" id="pdfx-picker" hidden>' +
               '<div class="pdfx-picker-head">' +
@@ -3822,7 +3832,11 @@
                   '<button type="button" class="mana-btn mana-btn--primary mana-btn--xs pdfx-btn" id="pdfx-callout-save">' + icon('plus') + '<span>' + esc(tr('Añadir callout', 'Add callout')) + '</span></button>' +
                   '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-cancel" hidden>' + esc(tr('Cancelar', 'Cancel')) + '</button>' +
                 '</div>' +
-                '<p class="pdfx-hint" id="pdfx-callout-hint" role="status" aria-live="polite"></p>' +
+                '<p class="pdfx-hint" id="pdfx-callout-hint" role="status" aria-live="polite" aria-atomic="true"></p>' +
+                '<p class="pdfx-sr-only" id="pdfx-callout-kbd-hint">' +
+                  esc(tr('Con el foco en un asa del callout, las flechas mueven la etiqueta o el ancla; Mayús más flechas da pasos mayores.',
+                    'With focus on a callout handle, arrow keys move the label or anchor; Shift plus arrows moves further.')) +
+                '</p>' +
               '</div>' +
               '<ul class="pdfx-callout-list" id="pdfx-callout-list" aria-label="' + esc(tr('Callouts del mapa', 'Map callouts')) + '"></ul>' +
             '</div>' +
@@ -4553,6 +4567,11 @@
   function layoutCalloutOverlay() {
     var overlay = document.getElementById('pdfx-callout-overlay');
     if (!overlay) return;
+    var activeKind = null;
+    if (document.activeElement && overlay.contains(document.activeElement) &&
+        document.activeElement.getAttribute) {
+      activeKind = document.activeElement.getAttribute('data-callout-handle');
+    }
     if (!isOpen() || pickerOpen()) {
       overlay.hidden = true;
       overlay.innerHTML = '';
@@ -4589,14 +4608,27 @@
     var ox = ir.left - wr.left, oy = ir.top - wr.top;
     var ax = ox + L.anchor.x * sx, ay = oy + L.anchor.y * sy;
     var lx = ox + L.cx * sx, ly = oy + L.cy * sy;
+    var spoken = String(c.text || '').trim();
+    var anchorLabel = tr('Mover ancla', 'Move anchor') + (spoken ? ': ' + spoken : '');
+    var labelLabel = tr('Mover etiqueta', 'Move label') + (spoken ? ': ' + spoken : '');
     overlay.hidden = false;
+    // Asas como botones enfocables: flechas para mover y Mayús para pasos
+    // mayores. El estado se anuncia en `#pdfx-callout-hint` (role=status).
     overlay.innerHTML =
-      '<span class="pdfx-callout-handle pdfx-callout-handle--anchor" data-callout-handle="anchor" style="left:' +
-        ax.toFixed(1) + 'px;top:' + ay.toFixed(1) + 'px" title="' +
-        esc(tr('Mover ancla', 'Move anchor')) + '"></span>' +
-      '<span class="pdfx-callout-handle pdfx-callout-handle--label" data-callout-handle="label" style="left:' +
-        lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px" title="' +
-        esc(tr('Mover etiqueta', 'Move label')) + '"></span>';
+      '<button type="button" class="pdfx-callout-handle pdfx-callout-handle--anchor" data-callout-handle="anchor" ' +
+        'aria-label="' + esc(anchorLabel) + '" aria-describedby="pdfx-callout-kbd-hint" title="' +
+        esc(tr('Mover ancla (flechas)', 'Move anchor (arrow keys)')) + '" style="left:' +
+        ax.toFixed(1) + 'px;top:' + ay.toFixed(1) + 'px"></button>' +
+      '<button type="button" class="pdfx-callout-handle pdfx-callout-handle--label" data-callout-handle="label" ' +
+        'aria-label="' + esc(labelLabel) + '" aria-describedby="pdfx-callout-kbd-hint" title="' +
+        esc(tr('Mover etiqueta (flechas)', 'Move label (arrow keys)')) + '" style="left:' +
+        lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px"></button>';
+    if (activeKind) {
+      var again = overlay.querySelector('[data-callout-handle="' + activeKind + '"]');
+      if (again && typeof again.focus === 'function') {
+        try { again.focus({ preventScroll: true }); } catch (err) { again.focus(); }
+      }
+    }
   }
   function renderCalloutList() {
     var list = document.getElementById('pdfx-callout-list');
@@ -4971,8 +5003,13 @@
       size: calloutSize(c.size),
       halo: c.halo !== false
     };
-    setCalloutHint('', false);
+    setCalloutHint(tr('Callout seleccionado. Con el foco en un asa, las flechas mueven la etiqueta o el ancla.',
+      'Callout selected. With focus on a handle, arrow keys move the label or anchor.'), false);
     updateCalloutUI();
+    var handle = document.querySelector('#pdfx-callout-overlay [data-callout-handle="label"]');
+    if (handle && typeof handle.focus === 'function') {
+      try { handle.focus({ preventScroll: true }); } catch (err) { handle.focus(); }
+    }
   }
   function toggleCalloutVisible(id) {
     var c = findCallout(id);
@@ -5052,12 +5089,82 @@
     if (!c) return;
     e.preventDefault();
     e.stopPropagation();
+    if (typeof handle.focus === 'function') {
+      try { handle.focus({ preventScroll: true }); } catch (err) { handle.focus(); }
+    }
     state.calloutDrag = {
       id: String(c.id),
       kind: handle.getAttribute('data-callout-handle'),
       pointerId: e.pointerId
     };
     try { if (handle.setPointerCapture) handle.setPointerCapture(e.pointerId); } catch (err) { /* sin captura */ }
+  }
+  // Mover con teclado: las asas son botones enfocables y las flechas desplazan
+  // la etiqueta (en coordenadas de página) o el ancla (en coordenadas
+  // geográficas). El paso base es fino y con Mayús se multiplica por 4.
+  function moveCalloutByPageDelta(kind, dx, dy) {
+    var c = selectedCallout();
+    var layout = state.mapLayout;
+    if (!c || !layout || !layout.p || !layout.rect) return false;
+    var p = layout.p, rect = layout.rect;
+    var cached = calloutLayoutCache && calloutLayoutCache.map ? calloutLayoutCache.map[String(c.id)] : null;
+    if (kind === 'label') {
+      var baseCx, baseCy;
+      if (c.label && isFinite(Number(c.label.u)) && isFinite(Number(c.label.v))) {
+        baseCx = rect.x + Number(c.label.u) * rect.w;
+        baseCy = rect.y + Number(c.label.v) * rect.h;
+      } else if (cached) {
+        baseCx = cached.cx;
+        baseCy = cached.cy;
+      } else {
+        var L = calloutLayout(c, p, rect);
+        if (!L) return false;
+        baseCx = L.cx;
+        baseCy = L.cy;
+      }
+      var u = Math.max(0.02, Math.min(0.98, (baseCx + dx - rect.x) / rect.w));
+      var v = Math.max(0.02, Math.min(0.98, (baseCy + dy - rect.y) / rect.h));
+      c.label = { u: u, v: v };
+      setCalloutHint(tr('Etiqueta movida: ' + Math.round(u * 100) + ' % horizontal, ' + Math.round(v * 100) + ' % vertical.',
+        'Label moved: ' + Math.round(u * 100) + '% across, ' + Math.round(v * 100) + '% down.'), false);
+    } else {
+      var curX, curY;
+      if (Array.isArray(c.anchor) && c.anchor.length >= 2 &&
+          isFinite(Number(c.anchor[0])) && isFinite(Number(c.anchor[1]))) {
+        curX = p.tx(wrapLonNear(Number(c.anchor[0]), p.lonCenter));
+        curY = p.ty(mercY(Number(c.anchor[1])));
+      } else if (cached) {
+        curX = cached.anchor.x;
+        curY = cached.anchor.y;
+      } else {
+        var LA = calloutLayout(c, p, rect);
+        if (!LA) return false;
+        curX = LA.anchor.x;
+        curY = LA.anchor.y;
+      }
+      var geo = pagePointToGeo(curX + dx, curY + dy, p);
+      if (!geo) return false;
+      c.anchor = [geo.lon, geo.lat];
+      setCalloutHint(tr('Ancla movida: ' + geo.lat.toFixed(2) + '°, ' + geo.lon.toFixed(2) + '°.',
+        'Anchor moved: ' + geo.lat.toFixed(2) + '°, ' + geo.lon.toFixed(2) + '°.'), false);
+    }
+    scheduleCalloutRender();
+    return true;
+  }
+  function onCalloutHandleKeyDown(e) {
+    var handle = e.target && e.target.closest ? e.target.closest('[data-callout-handle]') : null;
+    if (!handle) return;
+    var dir = null;
+    if (e.key === 'ArrowLeft') dir = [-1, 0];
+    else if (e.key === 'ArrowRight') dir = [1, 0];
+    else if (e.key === 'ArrowUp') dir = [0, -1];
+    else if (e.key === 'ArrowDown') dir = [0, 1];
+    if (!dir) return;
+    if (state.busy) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var step = e.shiftKey ? 16 : 4;
+    moveCalloutByPageDelta(handle.getAttribute('data-callout-handle'), dir[0] * step, dir[1] * step);
   }
   function onCalloutDragMove(e) {
     var d = state.calloutDrag;
@@ -5089,6 +5196,7 @@
     if (!isOpen()) return;
     state.cache = {};
     clearShareArtifact();
+    setCalloutHint(tr('Posición del callout actualizada.', 'Callout position updated.'), false);
     renderPreview();
     renderThumbs();
   }
@@ -5215,6 +5323,7 @@
     if (preview) preview.addEventListener('click', onCalloutPreviewClick);
     var overlay = wrap.querySelector('#pdfx-callout-overlay');
     if (overlay) overlay.addEventListener('pointerdown', onCalloutHandleDown);
+    if (overlay) overlay.addEventListener('keydown', onCalloutHandleKeyDown);
     window.addEventListener('pointermove', onCalloutDragMove);
     window.addEventListener('pointerup', onCalloutDragEnd);
     window.addEventListener('pointercancel', onCalloutDragEnd);
