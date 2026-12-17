@@ -543,7 +543,7 @@
   Criterio: al hacer zoom los callouts siguen nítidos y se pueden revisar sin
   ratón.
 
-- [ ] **Persistencia y plantillas de anotación**. Guardar los callouts junto con
+- [x] **Persistencia y plantillas de anotación**. Guardar los callouts junto con (17-12)
   la configuración de exportación (localmente y, si aplica, en el mapa) para
   reutilizarlos al reabrir el PDF; permitir guardar un «set» de callouts como
   plantilla. Criterio: cerrar y reabrir el modal no pierde las anotaciones.
