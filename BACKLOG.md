@@ -537,7 +537,7 @@
   etiqueta no quepa cerca del punto. Criterio: ninguna anotación tapa otra ni
   queda fuera del área imprimible.
 
-- [ ] **Callouts vectoriales y accesibles**. Exportar líneas, puntos y texto de
+- [x] **Callouts vectoriales y accesibles**. Exportar líneas, puntos y texto de (17-12)
   los callouts como vectores (no imágenes), con texto seleccionable y nombres
   accesibles; permitir moverlos con teclado y anunciar el estado en el modal.
   Criterio: al hacer zoom los callouts siguen nítidos y se pueden revisar sin
