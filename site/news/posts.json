@@ -1,5 +1,37 @@
 [
   {
+    "date": "2026-12-17",
+    "event": "Colombia acordó el 15-12-2026 subir el salario mínimo un 10,1% hasta 1.927.746 COP/mes desde el 1-1-2027 (auxilio de transporte +18,13%, a 294.254 COP; total 2.222.000 COP), primera concertación en tres años; inflación anual de noviembre 6,62% (DANE), 3,48 puntos por debajo del alza. México pactó el 7-12-2026 un alza del 10,5% general (de 315,04 a 348,12 MXN/día; 10.588,65 MXN/mes) y del 5% en la Zona Libre de la Frontera Norte (462,91 MXN/día; 14.080,18 MXN/mes), con inflación de noviembre del 3,96% (El País). España aprobó el Real Decreto 1013/2026 (BOE 19-11-2026): SMI 2027 de 1.286 EUR/mes en 14 pagas, 18.004 EUR/año, 42,87 EUR/día, +5,3% sobre 1.221 EUR; IPC de noviembre 4,0% (INE). Cálculo propio sobre el GeoJSON del mapa de salario mínimo (OIT/ILOSTAT EAR_INEE_NOC_NB_A + Banco Mundial WDI PA.NUS.FCRF, 2024; descargado 17-12-2026; 205 países): salario mínimo anual en USD España 17.184, México 4.240, Colombia 3.829; ratios 17.184/4.240 = 4,05 y 17.184/3.829 = 4,49; 4.240/3.829 = 1,107 (+10,7%). Diferencias frente a inflación en puntos: España 5,3 - 4,0 = 1,3; México 10,5 - 3,96 = 6,54; Colombia 10,1 - 6,62 = 3,48.",
+    "type": "news",
+    "format": "comparativa",
+    "topic": "economia",
+    "mapSlug": "minimum-wage-by-country",
+    "sourceUrls": [
+      "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24189",
+      "https://prensa.mites.gob.es/webPrensa/listado-noticia/noticia/4576",
+      "https://www.ine.es/dyngs/Prensa/IPC1126.htm",
+      "https://www.eltiempo.com/economia/por-consenso-salario-minimo-2027-queda-en-1927746-y-auxilio-de-transporte-en-294254-asi-quedan-las-cuentas-con-el-incremento-de-10-1-por-ciento-3609537",
+      "https://www.elespectador.com/economia/elsalario-minimo-tendra-un-incremento-de-101-en-2027/",
+      "https://apnews.com/article/salario-minimo-mexico-2027-9f84ecbd0b3e1d41afe0d1378496bb00",
+      "https://elpais.com/mexico/economia/2026-12-08/el-gobierno-de-mexico-abraza-el-salario-minimo-como-bandera-social-con-un-alza-a-doble-digito.html",
+      "https://www.investing.com/news/economy-news/mexico-announces-105-minimum-wage-increase-for-2027-5071221"
+    ],
+    "translations": {
+      "es": {
+        "slug": "salario-minimo-2027-espana-mexico-colombia",
+        "url": "/news/salario-minimo-2027-espana-mexico-colombia/",
+        "title": "Salario mínimo 2027: España sube menos, pero parte de más arriba",
+        "description": "Colombia sube el salario mínimo un 10,1%, México un 10,5% y España un 5,3% en 2027. El mapa interactivo de la OIT compara los niveles de 2024 en dólares."
+      },
+      "en": {
+        "slug": "minimum-wage-2027-spain-mexico-colombia",
+        "url": "/en/news/minimum-wage-2027-spain-mexico-colombia/",
+        "title": "Minimum wage 2027: Spain raises less but starts from higher up",
+        "description": "Colombia raises its minimum wage 10.1%, Mexico 10.5% and Spain 5.3% in 2027. An interactive ILO map compares the 2024 levels in dollars across 205 countries."
+      }
+    }
+  },
+  {
     "date": "2026-12-16",
     "event": "La CNMC publicó el 14-12-2026 la nota de telecomunicaciones del tercer trimestre de 2026: el tráfico 5G creció un 56% interanual y supone el 26,8% de todo el tráfico móvil registrado en España (3,2 millones de terabytes, +19,5% interanual), frente al 73,2% que sigue fuera del 5G. Los ingresos minoristas de telecomunicaciones fueron de 5.529 millones de euros, un 0,8% menos interanual; Movistar, Vodafone, Orange España y DIGI concentraron el 86,2% de los ingresos, con DIGI creciendo un 14,2%. En fija, el parque de banda ancha fue de 20,3 millones de líneas, de las que el 91,6% era fibra (FTTH), con 90 millones de accesos NGA instalados y 82,4 millones de FTTH; 19,7 millones de líneas tenían 100 Mbps o más y 8,2 millones 1 Gbps o más. El parque móvil alcanzó 65 millones de líneas, el 90% con banda ancha móvil; las líneas de voz con banda ancha móvil sumaron 58,5 millones (+2,7%). Cálculo propio sobre el GeoJSON del mapa de antenas (Infoantenas/VCTEL, consulta del 9-11-2026; 220 agregados operador-provincia; 69.785 antenas): Vodafone 25.192 (36,1%), Movistar 23.058 (33,0%), Orange 19.021 (27,3%), Digi 2.065 (3,0%), Yoigo 443 (0,6%) y Otros 6 (0,0%); los tres primeros suman 67.271 (96,4%) y los cuatro operadores citados por la CNMC, 69.336 (99,4%). Por provincias, Madrid 7.581 y Barcelona 5.913; Digi aparece en 50 de las 52 provincias y la diferencia entre Vodafone y Movistar (2.134 antenas) supera todo su parque (2.065). Cuota 5G implícita hace un año = 26,8 % × 1,195 / 1,56 = 20,5 %; ganancia = 6,3 puntos porcentuales.",
     "type": "news",
