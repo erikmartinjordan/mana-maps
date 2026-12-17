@@ -531,7 +531,7 @@
   aceptar, editar o descartar cada uno. Criterio: un mapa coroplético genera
   callouts legibles sin solaparse con etiquetas, leyenda o tabla.
 
-- [ ] **Anti-colisión y jerarquía de anotaciones**. Resolver el solapamiento
+- [x] **Anti-colisión y jerarquía de anotaciones**. Resolver el solapamiento (17-12)
   entre callouts, etiquetas, marcadores y bordes de la página; priorizar
   callouts manuales sobre automáticos y ofrecer guías/leader lines cuando la
   etiqueta no quepa cerca del punto. Criterio: ninguna anotación tapa otra ni
