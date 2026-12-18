@@ -3,8 +3,8 @@ const { openArea, chooseArea, chooseLayer } = require('./helpers/pdf-area');
 
 // Regresión de rendimiento del estudio PDF con mapas densos (BACKLOG «Mapas
 // grandes»): la apertura debe pintar una vista previa muestreada en menos de
-// un segundo y las cinco miniaturas se componen con geometría reducida, sin
-// bloquear la interfaz con seis renders completos del mapa. La descarga sigue
+// un segundo y las siete miniaturas se componen con geometría reducida, sin
+// bloquear la interfaz con varios renders completos del mapa. La descarga sigue
 // usando la geometría completa (no se prueba aquí porque depende del raster).
 
 const EXTERNAL = /^https?:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com)/;
@@ -107,9 +107,9 @@ test('dense map opens with a fast sampled preview and simplified thumbnails', as
   expect(detailed.detailBytes).toBeGreaterThan(detailed.fastBytes);
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1);
 
-  // Las cinco miniaturas usan como máximo 1.200 puntos (más el mínimo de un
+  // Las siete miniaturas usan como máximo 1.200 puntos (más el mínimo de un
   // punto por capa para no perder ninguna) y pesan menos que el SVG de detalle.
-  await expect.poll(async () => ((await readDebug(page)).thumbs || []).length, { timeout: 15_000 }).toBe(5);
+  await expect.poll(async () => ((await readDebug(page)).thumbs || []).length, { timeout: 15_000 }).toBe(7);
   const withThumbs = await readDebug(page);
   for (const thumb of withThumbs.thumbs) {
     expect(thumb.cost.points).toBeLessThanOrEqual(1_200 + geo.features.length);
