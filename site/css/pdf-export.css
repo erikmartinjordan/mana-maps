@@ -311,6 +311,14 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 
 /* ── Área, contenido y calidad ── */
 .pdfx-frame,.pdfx-quality,.pdfx-content{display:flex;flex-direction:column;gap:5px}
+/* Metadatos editables: campos compactos que solo afectan a la hoja exportada. */
+.pdfx-meta{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--pdfx-line);
+  border-radius:var(--pdfx-radius);background:var(--pdfx-control)}
+.pdfx-meta-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pdfx-meta-reset{font-size:10.5px;padding:0}
+.pdfx-meta-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.pdfx-meta-full{grid-column:1 / -1}
+.pdfx-textarea{height:auto;min-height:44px;padding:6px 7px;resize:vertical;line-height:1.35}
 .pdfx-label,.pdfx-frame > .pdfx-label,.pdfx-quality > .pdfx-label{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--pdfx-faint)}
 /* .pdfx-seg / .pdfx-seg-btn / .pdfx-check heredan de .mana-seg, .mana-seg-btn
    y .mana-check (ui-controls.css). Aquí solo se añade el icono. */

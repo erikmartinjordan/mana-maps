@@ -133,7 +133,11 @@
     alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-    target: '<circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.5"/>'
+    target: '<circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.5"/>',
+    logo: '<circle cx="12" cy="12" r="9"/><path d="M8 16V8l4 5 4-5v8"/>',
+    notes: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/>',
+    scale: '<line x1="3" y1="17" x2="21" y2="17"/><line x1="3" y1="12" x2="3" y2="17"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/><line x1="21" y1="12" x2="21" y2="17"/>'
   };
   function icon(name) {
     return '<svg class="pdfx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -152,6 +156,15 @@
     includeLegend: true,
     includeLabels: false,
     includeTable: true,
+    // Interruptores de contenido del PDF: logo, notas de método, QR y escala.
+    includeLogo: true,
+    includeNotes: true,
+    includeQr: false,
+    includeScale: true,
+    // Metadatos editables del PDF. Cada campo es `null` mientras no se haya
+    // sobrescrito y se hereda del mapa; nunca se escribe en el proyecto ni en
+    // las propiedades de las features.
+    meta: { title: null, subtitle: null, description: null, source: null, year: null, author: null },
     // Densidad de etiquetas: Automática limita a 80 para que un mapa mundial no
     // se convierta en una sopa de textos; Todas no limita (el anti-solape sigue
     // decidiendo) y Ninguna equivale a desactivar la casilla.
@@ -1703,6 +1716,18 @@
     if (typeof saved.includeLegend === 'boolean') state.includeLegend = saved.includeLegend;
     if (typeof saved.includeLabels === 'boolean') state.includeLabels = saved.includeLabels;
     if (typeof saved.includeTable === 'boolean') state.includeTable = saved.includeTable;
+    if (typeof saved.includeLogo === 'boolean') state.includeLogo = saved.includeLogo;
+    if (typeof saved.includeNotes === 'boolean') state.includeNotes = saved.includeNotes;
+    if (typeof saved.includeQr === 'boolean') state.includeQr = saved.includeQr;
+    if (typeof saved.includeScale === 'boolean') state.includeScale = saved.includeScale;
+    if (saved.meta && typeof saved.meta === 'object' && !Array.isArray(saved.meta)) {
+      state.meta = defaultMeta();
+      META_FIELDS.forEach(function (key) {
+        var v = saved.meta[key];
+        if (typeof v === 'string') state.meta[key] = v.slice(0, META_LIMITS[key] || 180);
+        else if (v === null) state.meta[key] = null;
+      });
+    }
     if (saved.labelDensity === 'auto' || saved.labelDensity === 'all' || saved.labelDensity === 'none') {
       state.labelDensity = saved.labelDensity;
     }
@@ -1716,8 +1741,12 @@
     }
   }
   function pdfConfigSnapshot() {
+    var meta = {};
+    META_FIELDS.forEach(function (key) {
+      meta[key] = (state.meta && typeof state.meta[key] === 'string') ? state.meta[key] : null;
+    });
     return {
-      version: 2,
+      version: 3,
       template: state.template,
       paper: state.paper,
       orientation: state.orientation,
@@ -1725,6 +1754,11 @@
       includeLegend: !!state.includeLegend,
       includeLabels: !!state.includeLabels,
       includeTable: !!state.includeTable,
+      includeLogo: !!state.includeLogo,
+      includeNotes: !!state.includeNotes,
+      includeQr: !!state.includeQr,
+      includeScale: !!state.includeScale,
+      meta: meta,
       labelDensity: state.labelDensity,
       autoLimit: state.autoLimit,
       autoMode: state.autoMode,
@@ -2152,6 +2186,15 @@
     }
     var p = fit(b, rect, !!opts.cover);
     if (!p) { out += '</g>'; return out; }
+    var scaleSvg = '', scaleBox = null;
+    if (opts.includeScale) {
+      var sc = scaleBarData(p, rect, opts);
+      if (sc) {
+        scaleBox = sc.box;
+        if (opts.scaleDeferred && typeof opts.onScale === 'function') opts.onScale(sc.svg);
+        else scaleSvg = sc.svg;
+      }
+    }
     // La descarga de mapas densos pinta los puntos sobre el canvas (ver
     // `pointOverlay`): aquí solo se reserva el encuadre para dibujarlos después.
     if (opts.onLayout) {
@@ -2318,7 +2361,9 @@
     stats.pathsReused += lineShapes.reused;
     out += '<g>' + (polyShapes.defs ? '<defs>' + polyShapes.defs + '</defs>' : '') + polyShapes.body + lineShapes.body + (pointDefs ? '<defs>' + pointDefs + '</defs>' : '') + points + '</g>';
     var labelBoxes = [];
-    var baseObstacles = (opts.reserved || []).concat(markerBoxes);
+    var reservedBoxes = (opts.reserved || []).slice();
+    if (scaleBox) reservedBoxes.push(scaleBox);
+    var baseObstacles = reservedBoxes.concat(markerBoxes);
     var calloutPrep = null;
     var labelObstacles = baseObstacles;
     if (opts.includeCallouts !== false) {
@@ -2328,6 +2373,7 @@
       labelObstacles = calloutPrep.blocked;
     }
     if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, labelObstacles, labelBoxes);
+    if (scaleSvg) out += scaleSvg;
     out += '</g>';
     if (opts.includeCallouts !== false) {
       out += renderCallouts(p, rect, opts, labelObstacles.concat(labelBoxes), calloutPrep.entries);
@@ -2771,6 +2817,84 @@
     }
     return String(new Date().getFullYear());
   }
+  // La descripción del PDF solo se hereda cuando el mapa trae una única
+  // descripción global (o el documento público la declara). Las descripciones
+  // por feature de los popups no se concatenan: llenarían la hoja de texto
+  // ajeno al pie del mapa.
+  function extractDescription(feats) {
+    var found = {};
+    feats.forEach(function (f) {
+      var p = f.properties || {};
+      Object.keys(p).forEach(function (k) {
+        if (!/^(description|descripci[oó]n|descripcion|_manadescription|resumen|summary)$/i.test(k)) return;
+        var v = p[k];
+        if (typeof v === 'string' && v.trim()) found[v.trim()] = true;
+      });
+    });
+    var list = Object.keys(found);
+    return list.length === 1 ? list[0].slice(0, 280) : '';
+  }
+
+  // ── Metadatos editables del PDF ──
+  // Los campos del modal sobrescriben solo la composición del PDF: el nombre
+  // del proyecto y las propiedades del GeoJSON no se tocan. Un valor `null`
+  // significa «heredar del mapa»; las cadenas vacías permiten ocultar un
+  // subtítulo, una descripción o una fuente sin editar el mapa.
+  var META_FIELDS = ['title', 'subtitle', 'description', 'source', 'year', 'author'];
+  var META_LIMITS = { title: 120, subtitle: 180, description: 320, source: 180, year: 20, author: 80 };
+  var META_INPUTS = [
+    ['title', '#pdfx-meta-title'],
+    ['subtitle', '#pdfx-meta-subtitle'],
+    ['description', '#pdfx-meta-description'],
+    ['source', '#pdfx-meta-source'],
+    ['year', '#pdfx-meta-year'],
+    ['author', '#pdfx-meta-author']
+  ];
+  function defaultMeta() {
+    return { title: null, subtitle: null, description: null, source: null, year: null, author: null };
+  }
+  function metaRaw(key) {
+    var m = state && state.meta;
+    if (!m || typeof m !== 'object') return null;
+    var v = m[key];
+    return (typeof v === 'string') ? v : null;
+  }
+  function autoSubtitleFor(ctx, date) {
+    if (!ctx || !ctx.legend) return '';
+    if (ctx.legend.kind === 'ramp') return ctx.legend.title + ' · ' + ctx.stats.count + ' ' + tr('elementos', 'items');
+    return ctx.stats.count + ' ' + tr('elementos', 'items') + ' · ' + date;
+  }
+  function applyMetaOverrides(ctx) {
+    if (!ctx) return ctx;
+    var defaults = ctx.metaDefaults || {};
+    var titleRaw = metaRaw('title');
+    var title = titleRaw != null ? titleRaw.trim() : '';
+    ctx.title = title || defaults.title || tr('Mapa sin título', 'Untitled map');
+    var sourceRaw = metaRaw('source');
+    ctx.source = sourceRaw != null ? sourceRaw.trim() : (defaults.source || '');
+    var descRaw = metaRaw('description');
+    ctx.description = descRaw != null ? descRaw.trim() : (defaults.description || '');
+    var yearRaw = metaRaw('year');
+    var year = yearRaw != null ? yearRaw.trim() : '';
+    ctx.date = year || defaults.year || String(new Date().getFullYear());
+    var subRaw = metaRaw('subtitle');
+    ctx.subtitle = subRaw != null ? subRaw.trim() : autoSubtitleFor(ctx, ctx.date);
+    var authRaw = metaRaw('author');
+    var author = authRaw != null ? authRaw.trim() : '';
+    ctx.author = author || defaults.author || 'Maña Maps';
+    ctx.authorCredit = (author && author !== (defaults.author || 'Maña Maps')) ? author : '';
+    return ctx;
+  }
+  function metaValue(ctx, key) {
+    if (!ctx) return '';
+    if (key === 'title') return ctx.title || '';
+    if (key === 'subtitle') return ctx.subtitle || '';
+    if (key === 'description') return ctx.description || '';
+    if (key === 'source') return ctx.source || '';
+    if (key === 'year') return ctx.date || '';
+    if (key === 'author') return ctx.author || '';
+    return '';
+  }
 
   function buildContext(viewBounds, groupName) {
     var pub = state.publicCtx;
@@ -2799,6 +2923,7 @@
     // En modo público la fuente y la fecha viven en el documento de Firestore,
     // no en las propiedades de cada feature: se aceptan tal cual las del doc.
     var source = (pub && pub.source) ? String(pub.source).slice(0, 180) : extractSource(contentForMeta);
+    var description = (pub && pub.description) ? String(pub.description).slice(0, 280) : extractDescription(contentForMeta);
     var date = (pub && pub.date) ? String(pub.date) : extractDate(contentForMeta);
     var subtitle = legend.kind === 'ramp'
       ? legend.title + ' · ' + stats.count + ' ' + tr('elementos', 'items')
@@ -2816,13 +2941,19 @@
       ? tr('Totales: los elementos que tocan el encuadre cuentan enteros.',
            'Totals: items touching the frame are counted in full.')
       : '';
-    return {
+    var ctx = {
       geo: visibleGeo, feats: feats, allFeats: allFeats, title: title, subtitle: subtitle,
       legend: legend, stats: stats, rows: rows, issues: clean.issues,
-      source: source, date: date, world: world, labelsEnabled: labelsEnabled,
+      source: source, description: description, date: date, author: 'Maña Maps', authorCredit: '',
+      world: world, labelsEnabled: labelsEnabled,
       viewBounds: validBounds(viewBounds) ? viewBounds : null,
-      frameActive: frameActive, crossing: crossing, criterionNote: criterionNote
+      frameActive: frameActive, crossing: crossing, criterionNote: criterionNote,
+      metaDefaults: {
+        title: title, subtitle: subtitle, description: description,
+        source: source, year: date, author: 'Maña Maps'
+      }
     };
+    return applyMetaOverrides(ctx);
   }
 
   // ── Primitivas SVG ──
@@ -2855,6 +2986,286 @@
         (opts.text || '#111214') + '">Maña<tspan font-size="11" font-weight="600" fill="' +
         (opts.subtext || '#5f6670') + '" dx="3" dy="-7.4">Maps</tspan></text>' +
       '</g>';
+  }
+  // Crédito de pie: fuente + autor solo cuando el usuario fija un autor
+  // distinto de la marca; sin auto, la salida es idéntica a la histórica.
+  function creditText(ctx, max) {
+    var src = (ctx && ctx.source) || '';
+    var auth = (ctx && ctx.authorCredit) || '';
+    var text = (src && auth) ? (src + ' · ' + auth) : (src || auth || 'maña.com');
+    return truncate(text, max);
+  }
+  function descriptionLines(ctx, maxWidth, maxLines, size) {
+    var text = ctx && ctx.description ? String(ctx.description).trim() : '';
+    if (!text) return [];
+    return wrapLines(text, maxWidth, size || 10.5, maxLines || 3, 500);
+  }
+  // ── Código QR (modo byte, corrección L) ──
+  // Implementación mínima de ISO/IEC 18004 para el enlace al mapa vivo, sin
+  // dependencias externas: los módulos se dibujan como un único path SVG y
+  // viajan vectoriales al PDF.
+  var QR_ECC_PER_BLOCK = [-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30];
+  var QR_NUM_BLOCKS = [-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25];
+  function qrUtf8(str) {
+    str = String(str == null ? '' : str);
+    if (typeof TextEncoder === 'function') {
+      try {
+        var arr = new TextEncoder().encode(str), out = [];
+        for (var i = 0; i < arr.length; i++) out.push(arr[i]);
+        return out;
+      } catch (e) { /* cae al encoder de URI */ }
+    }
+    var enc = encodeURI(str), res = [];
+    for (var j = 0; j < enc.length; j++) {
+      if (enc.charAt(j) !== '%') res.push(enc.charCodeAt(j));
+      else { res.push(parseInt(enc.substring(j + 1, j + 3), 16)); j += 2; }
+    }
+    return res;
+  }
+  function qrRawModules(ver) {
+    var result = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      var numAlign = Math.floor(ver / 7) + 2;
+      result -= (25 * numAlign - 10) * numAlign - 55;
+      if (ver >= 7) result -= 36;
+    }
+    return result;
+  }
+  function qrDataCodewords(ver) {
+    return Math.floor(qrRawModules(ver) / 8) - QR_ECC_PER_BLOCK[ver] * QR_NUM_BLOCKS[ver];
+  }
+  function qrRsMultiply(x, y) {
+    var z = 0;
+    for (var i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11D);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z;
+  }
+  function qrRsDivisor(degree) {
+    var result = [];
+    for (var i = 0; i < degree - 1; i++) result.push(0);
+    result.push(1);
+    var root = 1;
+    for (var j = 0; j < degree; j++) {
+      for (var k = 0; k < result.length; k++) {
+        result[k] = qrRsMultiply(result[k], root);
+        if (k + 1 < result.length) result[k] ^= result[k + 1];
+      }
+      root = qrRsMultiply(root, 0x02);
+    }
+    return result;
+  }
+  function qrRsRemainder(data, divisor) {
+    var result = divisor.map(function () { return 0; });
+    for (var i = 0; i < data.length; i++) {
+      var factor = data[i] ^ result.shift();
+      result.push(0);
+      for (var j = 0; j < divisor.length; j++) result[j] ^= qrRsMultiply(divisor[j], factor);
+    }
+    return result;
+  }
+  function qrAppendBits(val, len, bb) {
+    for (var i = len - 1; i >= 0; i--) bb.push((val >>> i) & 1);
+  }
+  function qrAddEccInterleave(version, data) {
+    var numBlocks = QR_NUM_BLOCKS[version];
+    var eccLen = QR_ECC_PER_BLOCK[version];
+    var raw = Math.floor(qrRawModules(version) / 8);
+    var numShortBlocks = numBlocks - raw % numBlocks;
+    var shortBlockLen = Math.floor(raw / numBlocks);
+    var div = qrRsDivisor(eccLen), blocks = [];
+    for (var i = 0, k = 0; i < numBlocks; i++) {
+      var dat = data.slice(k, k + shortBlockLen - eccLen + (i < numShortBlocks ? 0 : 1));
+      k += dat.length;
+      var ecc = qrRsRemainder(dat, div);
+      if (i < numShortBlocks) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
+    var result = [];
+    for (var j = 0; j < blocks[0].length; j++) {
+      for (var b = 0; b < blocks.length; b++) {
+        if (j !== shortBlockLen - eccLen || b >= numShortBlocks) result.push(blocks[b][j]);
+      }
+    }
+    return result;
+  }
+  function qrEncode(text) {
+    var data = qrUtf8(text);
+    var version = 0;
+    for (var v = 1; v <= 40; v++) {
+      var ccBits = v <= 9 ? 8 : 16;
+      if (data.length >= (1 << ccBits)) continue;
+      if (4 + ccBits + data.length * 8 <= qrDataCodewords(v) * 8) { version = v; break; }
+    }
+    if (!version) return null;
+    var cap = qrDataCodewords(version) * 8;
+    var bb = [];
+    qrAppendBits(0x4, 4, bb);
+    qrAppendBits(data.length, version <= 9 ? 8 : 16, bb);
+    data.forEach(function (b) { qrAppendBits(b, 8, bb); });
+    qrAppendBits(0, Math.min(4, cap - bb.length), bb);
+    qrAppendBits(0, (8 - bb.length % 8) % 8, bb);
+    for (var pad = 0xEC; bb.length < cap; pad ^= 0xEC ^ 0x11) qrAppendBits(pad, 8, bb);
+    var dataCodewords = [];
+    while (dataCodewords.length * 8 < bb.length) dataCodewords.push(0);
+    for (var i = 0; i < bb.length; i++) dataCodewords[i >>> 3] |= bb[i] << (7 - (i & 7));
+    var all = qrAddEccInterleave(version, dataCodewords);
+    var size = version * 4 + 17;
+    var modules = [], isFn = [];
+    for (var r = 0; r < size; r++) {
+      var row = [], frow = [];
+      for (var c = 0; c < size; c++) { row.push(false); frow.push(false); }
+      modules.push(row); isFn.push(frow);
+    }
+    function setFn(x, y, dark) {
+      if (x < 0 || y < 0 || x >= size || y >= size) return;
+      modules[y][x] = !!dark; isFn[y][x] = true;
+    }
+    for (var t = 0; t < size; t++) { setFn(6, t, t % 2 === 0); setFn(t, 6, t % 2 === 0); }
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) {
+        for (var dx = -4; dx <= 4; dx++) {
+          var dist = Math.max(Math.abs(dx), Math.abs(dy));
+          setFn(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+        }
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (version > 1) {
+      var numAlign = Math.floor(version / 7) + 2;
+      var step = Math.floor((version * 8 + numAlign * 3 + 5) / (numAlign * 4 - 4)) * 2;
+      var pos = [6];
+      for (var pp = size - 7; pos.length < numAlign; pp -= step) pos.splice(1, 0, pp);
+      for (var ai = 0; ai < pos.length; ai++) {
+        for (var aj = 0; aj < pos.length; aj++) {
+          if ((ai === 0 && aj === 0) || (ai === 0 && aj === pos.length - 1) || (ai === pos.length - 1 && aj === 0)) continue;
+          var ax = pos[ai], ay = pos[aj];
+          for (var ady = -2; ady <= 2; ady++) {
+            for (var adx = -2; adx <= 2; adx++) setFn(ax + adx, ay + ady, Math.max(Math.abs(adx), Math.abs(ady)) !== 1);
+          }
+        }
+      }
+    }
+    function putFormat(mask) {
+      var dataBits = (1 << 3) | mask; // nivel L (formatBits 1)
+      var rem = dataBits;
+      for (var k = 0; k < 10; k++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      var bits = (dataBits << 10 | rem) ^ 0x5412;
+      function bit(x, idx) { return ((x >>> idx) & 1) !== 0; }
+      for (var b = 0; b <= 5; b++) setFn(8, b, bit(bits, b));
+      setFn(8, 7, bit(bits, 6)); setFn(8, 8, bit(bits, 7)); setFn(7, 8, bit(bits, 8));
+      for (var d = 9; d < 15; d++) setFn(14 - d, 8, bit(bits, d));
+      for (var e = 0; e < 8; e++) setFn(size - 1 - e, 8, bit(bits, e));
+      for (var f = 8; f < 15; f++) setFn(8, size - 15 + f, bit(bits, f));
+      setFn(8, size - 8, true);
+    }
+    putFormat(0);
+    if (version >= 7) {
+      var remV = version;
+      for (var vv = 0; vv < 12; vv++) remV = (remV << 1) ^ ((remV >>> 11) * 0x1F25);
+      var bitsV = version << 12 | remV;
+      for (var vi = 0; vi < 18; vi++) {
+        var color = ((bitsV >>> vi) & 1) !== 0;
+        var a = size - 11 + (vi % 3), bcol = Math.floor(vi / 3);
+        setFn(a, bcol, color); setFn(bcol, a, color);
+      }
+    }
+    var bitIndex = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) {
+        for (var j = 0; j < 2; j++) {
+          var x = right - j;
+          var upward = ((right + 1) & 2) === 0;
+          var y = upward ? size - 1 - vert : vert;
+          if (!isFn[y][x] && bitIndex < all.length * 8) {
+            modules[y][x] = ((all[bitIndex >>> 3] >>> (7 - (bitIndex & 7))) & 1) !== 0;
+            bitIndex++;
+          }
+        }
+      }
+    }
+    // Máscara 0 fija: cualquier máscara válida de la norma es decodificable.
+    for (var my = 0; my < size; my++) {
+      for (var mx = 0; mx < size; mx++) {
+        if (!isFn[my][mx] && ((mx + my) % 2 === 0)) modules[my][mx] = !modules[my][mx];
+      }
+    }
+    putFormat(0);
+    return { size: size, modules: modules };
+  }
+  function qrCodeSvg(text, x, y, size) {
+    var qr = null;
+    try { qr = qrEncode(text); } catch (e) { qr = null; }
+    if (!qr) return '';
+    var quiet = 4, total = qr.size + quiet * 2, cell = size / total;
+    var d = '';
+    for (var r = 0; r < qr.size; r++) {
+      var c = 0;
+      while (c < qr.size) {
+        if (!qr.modules[r][c]) { c++; continue; }
+        var start = c;
+        while (c < qr.size && qr.modules[r][c]) c++;
+        var px = x + (start + quiet) * cell;
+        var py = y + (r + quiet) * cell;
+        var run = (c - start) * cell;
+        d += 'M' + px.toFixed(2) + ' ' + py.toFixed(2) + 'h' + run.toFixed(2) +
+          'v' + cell.toFixed(2) + 'h-' + run.toFixed(2) + 'z';
+      }
+    }
+    return '<g class="pdfx-qr">' +
+      '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + size.toFixed(2) + '" height="' + size.toFixed(2) +
+      '" rx="2" fill="#ffffff" stroke="' + LINE + '" stroke-width="0.8"/>' +
+      '<path d="' + d + '" fill="' + INK + '"/></g>';
+  }
+  function qrTargetUrl() {
+    var pub = state.publicCtx;
+    if (pub && (pub.slug || pub.id)) return 'https://mana.com/gallery/?slug=' + encodeURIComponent(pub.slug || pub.id);
+    try {
+      var loc = window.location;
+      if (!loc || !loc.href) return 'https://mana.com';
+      var u = new URL(loc.href);
+      var slug = u.searchParams.get('slug') || u.searchParams.get('gallery');
+      if (slug) return 'https://mana.com/gallery/?slug=' + encodeURIComponent(slug);
+      if (u.origin && u.origin !== 'null' && u.protocol.indexOf('http') === 0) return u.href.split('#')[0];
+    } catch (e) { /* fuera del navegador */ }
+    return 'https://mana.com';
+  }
+  function scaleBarData(p, rect, opts) {
+    if (!p || !rect || !(p.s > 0) || !isFinite(p.s)) return null;
+    opts = opts || {};
+    var yMid = rect.y + rect.h / 2;
+    var mCenter = p.maxY - (yMid - p.oy) / p.s;
+    var latC = Math.atan(Math.sinh(mCenter / DEG)) * DEG;
+    latC = Math.max(-85, Math.min(85, latC));
+    var kmPerPx = 111.32 * Math.cos(latC * Math.PI / 180) / p.s;
+    if (!(kmPerPx > 0)) return null;
+    var targetM = kmPerPx * 1000 * 96;
+    if (!(targetM > 0)) return null;
+    var base = Math.pow(10, Math.floor(Math.log(targetM) / Math.LN10));
+    var cands = [1, 2, 5, 10], nice = cands[0] * base;
+    for (var i = 0; i < cands.length; i++) {
+      if (cands[i] * base <= targetM) nice = cands[i] * base;
+    }
+    var width = nice / (kmPerPx * 1000);
+    if (!(width > 4) || width > rect.w * 0.45) return null;
+    var boxW = Math.max(54, width + 24), boxH = 30;
+    var x = rect.x + 12;
+    var y = rect.y + rect.h - (Number(opts.scaleBottomOffset) || 12) - boxH;
+    if (y < rect.y + 2) y = rect.y + 2;
+    var label = nice >= 1000
+      ? num(nice / 1000, nice >= 10000 ? 0 : 1) + ' km'
+      : (nice < 1 ? nice.toFixed(1) : num(nice, 0)) + ' m';
+    var svg = '<g class="pdfx-scale">' +
+      '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + boxW.toFixed(2) + '" height="' + boxH +
+      '" rx="6" fill="#ffffff" fill-opacity="0.82" stroke="' + LINE + '" stroke-width="0.7"/>' +
+      txt(x + 12, y + 11, label, 8, 600, MUTED) +
+      '<line x1="' + (x + 12) + '" y1="' + (y + 19) + '" x2="' + (x + 12 + width).toFixed(2) + '" y2="' + (y + 19) + '" stroke="' + INK + '" stroke-width="1.3"/>' +
+      '<line x1="' + (x + 12) + '" y1="' + (y + 16) + '" x2="' + (x + 12) + '" y2="' + (y + 22) + '" stroke="' + INK + '" stroke-width="1.3"/>' +
+      '<line x1="' + (x + 12 + width).toFixed(2) + '" y1="' + (y + 16) + '" x2="' + (x + 12 + width).toFixed(2) + '" y2="' + (y + 22) + '" stroke="' + INK + '" stroke-width="1.3"/>' +
+      '</g>';
+    return { svg: svg, box: { x0: x, y0: y, w: boxW, h: boxH } };
   }
   function drawLegend(x, y, w, legend, opts) {
     opts = opts || {};
@@ -2966,12 +3377,12 @@
     ];
   }
 
-  function footer(ctx, W, H, P, pageLabel) {
-    var s = txt(P, H - 34, truncate(ctx.source || 'maña.com', 78), 8.5, 500, FAINT);
+  function footer(ctx, W, H, P, pageLabel, showNotes) {
+    var s = txt(P, H - 34, creditText(ctx, 78), 8.5, 500, FAINT);
     s += txt(W - P, H - 34, pageLabel || '01', 8.5, 500, FAINT, 'end', null, MONO);
     // Método de los totales: solo aparece cuando el marco deja elementos a
-    // medias, para que las cifras de leyenda, tabla y KPIs sean explicables.
-    if (ctx.criterionNote) s += txt(P, H - 20, truncate(ctx.criterionNote, 120), 7.5, 500, FAINT);
+    // medias y las notas están activas, para que las cifras sean explicables.
+    if (showNotes !== false && ctx.criterionNote) s += txt(P, H - 20, truncate(ctx.criterionNote, 120), 7.5, 500, FAINT);
     return s;
   }
   function cardFrame(x, y, w, h, radius) {
@@ -2981,8 +3392,11 @@
   // ── Plantillas ──
   function tplDossier(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
-    s += brand(P, P, 38);
-    s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    var hasQr = !!o.includeQr;
+    var qrSize = 42;
+    if (o.includeLogo !== false) s += brand(P, P, 38);
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 126, (ctx.legend.kind === 'ramp' ? tr('Atlas de datos', 'Data atlas') : tr('Mapa', 'Map')).toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 42, 2, 800, 0.7);
     var titleLineH = title.size * 1.1;
@@ -2993,11 +3407,14 @@
     var subLines = wrapLines(ctx.subtitle, W - 2 * P, 14, 2, 500);
     var subY = titleBottom + 27;
     subLines.forEach(function (ln, i) { s += txt(P, subY + i * 19, ln, 14, 500, MUTED); });
-    var mapY = subY + subLines.length * 19 + 18;
+    var descLines = descriptionLines(ctx, W - 2 * P, 3, 10.5);
+    var descTop = subY + subLines.length * 19 + 2;
+    descLines.forEach(function (ln, i) { s += txt(P, descTop + i * 14, ln, 10.5, 500, MUTED); });
+    var mapY = descLines.length ? descTop + descLines.length * 14 + 8 : subY + subLines.length * 19 + 18;
     var footerY = H - 34;
     var lowerH = o.includeTable ? 158 : 74;
     var mapH = Math.max(260, footerY - 24 - lowerH - 22 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
@@ -3007,7 +3424,7 @@
       var tw = W - P - tx;
       s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
     }
-    s += footer(ctx, W, H, P, o.pageLabel || '01');
+    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes);
     return pageWrap(pg, s);
   }
 
@@ -3021,20 +3438,28 @@
     var titleBottom = ty + (title.lines.length - 1) * titleLineH;
     var subLines = wrapLines(ctx.subtitle, W * 0.50, 14, 2, 500);
     var subTop = titleBottom + 30;
-    var panelBottom = subTop + (subLines.length - 1) * 19 + 28;
+    var descLines = descriptionLines(ctx, W * 0.50, 2, 10.5);
+    var descTop = subTop + subLines.length * 19 + 2;
+    var panelBottom = descLines.length
+      ? descTop + descLines.length * 14 + 4
+      : subTop + (subLines.length - 1) * 19 + 28;
     var narrow = W < 760;
     var cardW = Math.min(268, W - 80);
     var cardX = narrow ? 40 : W - 60 - cardW;
     var cardY = narrow ? panelBottom + 20 : 206;
-    var panelW = narrow ? W - 80 : Math.round(W * 0.56 + 40);
+    var panelW = narrow ? Math.round(W - 80) : Math.round(W * 0.56 + 40);
     var panelH = Math.round(panelBottom - 110);
     var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4 });
     var cardH = Math.max(158, lg.height + 116);
+    var scaleSvg = '';
+    var atlasLayout = function (p, rect) { if (o.onLayout) o.onLayout(p, rect); };
     // El mapa es a sangre y lleva encima el panel de título y la tarjeta de
     // leyenda: los callouts automáticos reservan esas cajas para no taparlas.
     s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
       id: 'atlas', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.08,
-      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout,
+      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: atlasLayout,
+      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; },
+      scaleBottomOffset: 92,
       reserved: [
         { x0: 40, y0: 110, w: panelW, h: panelH },
         { x0: cardX, y0: cardY, w: cardW, h: cardH },
@@ -3049,8 +3474,12 @@
       '<stop offset="1" stop-color="#ffffff" stop-opacity="0.88"/>' +
       '</linearGradient></defs>';
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-atlas-veil)"/>';
-    s += brand(60, 48, 38);
-    s += txt(W - 60, 66, ctx.date, 9.5, 600, FAINT, 'end');
+    s += scaleSvg;
+    var hasQr = !!o.includeQr;
+    var qrSize = 44;
+    if (o.includeLogo !== false) s += brand(60, 48, 38);
+    s += txt(W - 60 - (hasQr ? qrSize + 10 : 0), 66, ctx.date, 9.5, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 60 - qrSize, 44, qrSize);
     s += '<rect x="40" y="110" width="' + panelW + '" height="' + panelH + '" rx="18" fill="#ffffff" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.6"/>';
     s += txt(60, 150, kicker.toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
     // OJO: si el kicker y el título empiezan por «Í», el conversor coloca el
@@ -3058,6 +3487,7 @@
     // barra. Descomponer la «Í» inicial del título lo evita sin cambiar el texto.
     title.lines.forEach(function (ln, i) { s += txt(60, ty + i * titleLineH, ln.replace(/^Í/, 'I\u0301'), title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
     subLines.forEach(function (ln, i) { s += txt(60, subTop + i * 19, ln, 14, 500, '#4a5058'); });
+    descLines.forEach(function (ln, i) { s += txt(60, descTop + i * 14, ln, 10.5, 500, '#4a5058'); });
 
     s += cardFrame(cardX, cardY, cardW, cardH);
     s += lg.svg;
@@ -3078,8 +3508,8 @@
       : tr('Un mapa de ' + ctx.stats.count + ' elementos repartidos en ' + (ctx.stats.groups || 1) + ' capas.',
            'A map of ' + ctx.stats.count + ' items across ' + (ctx.stats.groups || 1) + ' layers.');
     s += txt(60, H - 58, truncate(quote, 86), 12.5, 500, '#3f444b');
-    s += txt(W - 60, H - 58, truncate(ctx.source || 'maña.com', 52), 8.5, 500, FAINT, 'end');
-    if (ctx.criterionNote) s += txt(60, H - 38, truncate(ctx.criterionNote, 92), 8, 500, FAINT);
+    s += txt(W - 60, H - 58, creditText(ctx, 52), 8.5, 500, FAINT, 'end');
+    if (o.includeNotes !== false && ctx.criterionNote) s += txt(60, H - 38, truncate(ctx.criterionNote, 92), 8, 500, FAINT);
     return pageWrap(pg, s);
   }
 
@@ -3090,8 +3520,11 @@
 
   function tplFicha(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
-    s += brand(P, P, 38);
-    s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    var hasQr = !!o.includeQr;
+    var qrSize = 42;
+    if (o.includeLogo !== false) s += brand(P, P, 38);
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 116, tr('Informe de una hoja', 'One-page report').toUpperCase(), 10.5, 700, '#a37b32', null, ' letter-spacing="1.8"');
     var title = fitTitle(ctx.title, W - 2 * P, 34, 2, 800, 0.7);
     var titleLineH = title.size * 1.12;
@@ -3099,7 +3532,10 @@
     var ty = 158;
     title.lines.forEach(function (ln, i) { s += txt(P, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
     var titleBottom = ty + (title.lines.length - 1) * titleLineH;
-    var kpisY = titleBottom + 26;
+    var descLines = descriptionLines(ctx, W - 2 * P, 2, 10.5);
+    var descTop = titleBottom + 20;
+    descLines.forEach(function (ln, i) { s += txt(P, descTop + i * 14, ln, 10.5, 500, MUTED); });
+    var kpisY = titleBottom + 26 + (descLines.length ? descLines.length * 14 + 6 : 0);
     s += drawKpis(P, kpisY, W - 2 * P, kpiItems(ctx));
     var mapY = kpisY + 94;
     // El mapa ocupa el espacio que sobra entre los KPIs y el bloque inferior:
@@ -3107,13 +3543,15 @@
     var footerY = H - 34;
     var lowerH = 150;
     var mapH = Math.max(300, footerY - 30 - lowerH - 24 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var colLegend = o.includeLegend ? available * 0.26 : 0;
     var colTable = o.includeTable ? available * 0.40 : 0;
     var gap = 24;
-    var colNote = available - colLegend - colTable - (o.includeLegend ? gap : 0) - (o.includeTable ? gap : 0);
+    var colNote = o.includeNotes !== false
+      ? available - colLegend - colTable - (o.includeLegend ? gap : 0) - (o.includeTable ? gap : 0)
+      : 0;
     var cx = P;
     if (o.includeLegend) {
       s += drawLegend(cx, lowerY, colLegend, ctx.legend, { id: 'ficha', max: 4 }).svg;
@@ -3130,10 +3568,10 @@
         'Current map data. The scale is sequential and sorted by value.');
       var nl = wrapLines(note, colNote - 28, 9.5, 5, 500);
       nl.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 38 + i * 15, ln, 9.5, 500, '#5b5145'); });
-      var srcLines = wrapLines(ctx.source || 'maña.com', colNote - 28, 8, 3, 500);
+      var srcLines = wrapLines(creditText(ctx, 78), colNote - 28, 8, 3, 500);
       srcLines.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 78 + i * 13, ln, 8, 500, FAINT); });
     }
-    s += footer(ctx, W, H, P, o.pageLabel || '01');
+    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes);
     return pageWrap(pg, s);
   }
 
@@ -3145,20 +3583,26 @@
     var ty = 170;
     var subLines = wrapLines(ctx.subtitle, W - 108, 16, 2, 500);
     var sy = ty + (title.lines.length - 1) * titleLineH + 34;
-    var bandH = Math.max(326, sy + subLines.length * 22 + 20);
+    var descLines = descriptionLines(ctx, W - 108, 2, 11.5);
+    var descTop = sy + subLines.length * 22 + 2;
+    var bandH = Math.max(326, (descLines.length ? descTop + descLines.length * 15 + 10 : sy + subLines.length * 22 + 20));
     s += '<rect x="0" y="0" width="' + W + '" height="' + bandH + '" fill="' + ACC + '"/>';
     s += '<circle cx="' + Math.max(120, W - 130) + '" cy="40" r="190" fill="#ffffff" fill-opacity="0.20"/>';
-    s += brand(54, 34, 38);
-    s += txt(W - 54, 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, '#5b431a', 'end', ' letter-spacing="2"');
+    var hasQr = !!o.includeQr;
+    var qrSize = 42;
+    if (o.includeLogo !== false) s += brand(54, 34, 38);
+    s += txt(W - 54 - (hasQr ? qrSize + 10 : 0), 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, '#5b431a', 'end', ' letter-spacing="2"');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 54 - qrSize, 34, qrSize);
     title.lines.forEach(function (ln, i) { s += txt(54, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
     subLines.forEach(function (ln, i) { s += txt(54, sy + i * 22, ln, 16, 500, '#4a3714'); });
+    descLines.forEach(function (ln, i) { s += txt(54, descTop + i * 15, ln, 11.5, 500, '#4a3714'); });
 
     // El mapa ocupa lo que queda entre la banda y el pie: con un título largo
     // la banda crece y el mapa se encoge en vez de solaparse con la tabla.
     var lowerH = (o.includeLegend ? 96 : 0) + (o.includeTable ? 150 : 0);
     var mapY = bandH;
     var mapH = Math.max(320, Math.min(o.includeLegend ? 680 : 760, H - 90 - bandH - lowerH));
-    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
     var by = mapY + mapH + 24;
     if (o.includeLegend) {
       var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3);
@@ -3169,9 +3613,9 @@
       s += drawTable(54, by + 8, W - 108, ctx.rows.slice(0, 5), { nameLabel: tr('Destacados', 'Highlights'), valueLabel: tr('Valor', 'Value'), maxChars: 34, rowH: 24, fs: 10.5 }).svg;
     }
     s += '<line x1="54" y1="' + (H - 66) + '" x2="' + (W - 54) + '" y2="' + (H - 66) + '" stroke="#e3dccd"/>';
-    s += txt(54, H - 42, truncate(ctx.source || 'maña.com', 64), 10, 500, FAINT);
+    s += txt(54, H - 42, creditText(ctx, 64), 10, 500, FAINT);
     s += txt(W - 54, H - 42, 'maña.com', 10, 600, FAINT, 'end');
-    if (ctx.criterionNote) s += txt(54, H - 24, truncate(ctx.criterionNote, 96), 8.5, 500, FAINT);
+    if (o.includeNotes !== false && ctx.criterionNote) s += txt(54, H - 24, truncate(ctx.criterionNote, 96), 8.5, 500, FAINT);
     return pageWrap(pg, s, '#fbf7ee');
   }
 
@@ -3182,12 +3626,15 @@
     s += txt(P, 58, mt.lines[0], mt.size, 700, INK, null, ' letter-spacing="-0.5"');
     var ms = fitTitle(ctx.subtitle, titleMax, 10, 1, 500, 0.8);
     s += txt(P, 76, ms.lines[0], ms.size, 500, MUTED);
-    s += brand(W - P - 114, 36, 30);
-    s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + LINE + '"/>';
-    s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + ACC + '" stroke-width="2.4"/>';
+    var descText = ctx.description ? wrapLines(ctx.description, titleMax, 8.5, 1, 500)[0] || '' : '';
+    var sepY = descText ? 114 : 100;
+    if (descText) s += txt(P, 91, descText, 8.5, 500, MUTED);
+    if (o.includeLogo !== false) s += brand(W - P - 114, 36, 30);
+    s += '<line x1="0" y1="' + sepY + '" x2="' + W + '" y2="' + sepY + '" stroke="' + LINE + '"/>';
+    s += '<line x1="0" y1="' + sepY + '" x2="' + W + '" y2="' + sepY + '" stroke="' + ACC + '" stroke-width="2.4"/>';
     var mapTop = 262;
     var mapH = Math.max(320, H - mapTop - 212);
-    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
+    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, scaleBottomOffset: 24 });
     if (o.includeLegend) {
       var lg = ctx.legend;
       if (lg && lg.kind !== 'none') {
@@ -3198,7 +3645,8 @@
         s += drawLegend(P + 16, cardY + 14, cardW - 32, lg, { id: 'minimal', max: 5 }).svg;
       }
     }
-    s += txt(W - P, H - 52, truncate(ctx.source || 'maña.com', 64), 8.5, 500, FAINT, 'end');
+    if (o.includeQr) s += qrCodeSvg(qrTargetUrl(), W - P - 44, H - 124, 44);
+    s += txt(W - P, H - 52, creditText(ctx, 64), 8.5, 500, FAINT, 'end');
     s += txt(W - P, H - 36, ctx.date + ' · maña.com', 8.5, 500, FAINT, 'end');
     return pageWrap(pg, s);
   }
@@ -3208,8 +3656,11 @@
     var W = pg.designW, H = pg.designH, P = 56, s = '';
     s += '<rect x="0" y="0" width="' + W + '" height="16" fill="' + ACC + '"/>';
     s += '<rect x="0" y="16" width="' + W + '" height="3" fill="' + INK + '"/>';
-    s += brand(P, P + 10, 40);
-    s += txt(W - P, P + 34, ctx.date, 10, 600, FAINT, 'end');
+    var hasQr = !!o.includeQr;
+    var qrSize = 44;
+    if (o.includeLogo !== false) s += brand(P, P + 10, 40);
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 34, ctx.date, 10, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P + 2, qrSize);
     s += txt(P, 158, tr('Informe', 'Report').toUpperCase(), 12, 700, '#a37b32', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 66, 4, 800, 0.5);
     var titleLineH = title.size * 1.08;
@@ -3221,7 +3672,10 @@
     var subLines = wrapLines(ctx.subtitle, W - 2 * P, 15, 3, 500);
     var subY = titleBottom + 34;
     subLines.forEach(function (ln, i) { s += txt(P, subY + i * 21, ln, 15, 500, MUTED); });
-    var ruleY = subY + subLines.length * 21 + 28;
+    var descLines = descriptionLines(ctx, W - 2 * P, 3, 12);
+    var descTop = subY + subLines.length * 21 + 2;
+    descLines.forEach(function (ln, i) { s += txt(P, descTop + i * 16, ln, 12, 500, MUTED); });
+    var ruleY = descLines.length ? descTop + descLines.length * 16 + 10 : subY + subLines.length * 21 + 28;
     s += '<line x1="' + P + '" y1="' + ruleY + '" x2="' + (W - P) + '" y2="' + ruleY + '" stroke="' + LINE + '"/>';
     s += '<line x1="' + P + '" y1="' + ruleY + '" x2="' + (P + 72) + '" y2="' + ruleY + '" stroke="' + ACC + '" stroke-width="2.4"/>';
 
@@ -3243,15 +3697,18 @@
     }
 
     s += '<line x1="' + P + '" y1="' + (H - 78) + '" x2="' + (W - P) + '" y2="' + (H - 78) + '" stroke="' + LINE + '"/>';
-    s += txt(P, H - 54, truncate(ctx.source || 'maña.com', 72), 9, 500, FAINT);
+    s += txt(P, H - 54, creditText(ctx, 72), 9, 500, FAINT);
     s += txt(W - P, H - 54, '01 / 02', 9, 500, FAINT, 'end', null, MONO);
     s += txt(W - P, H - 36, 'maña.com', 8.5, 600, FAINT, 'end');
     return pageWrap(pg, s);
   }
   function tplInformePage(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
-    s += brand(P, P, 38);
-    s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    var hasQr = !!o.includeQr;
+    var qrSize = 42;
+    if (o.includeLogo !== false) s += brand(P, P, 38);
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 126, tr('Informe', 'Report').toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 38, 2, 800, 0.68);
     var titleLineH = title.size * 1.1;
@@ -3262,14 +3719,17 @@
     var subLines = wrapLines(ctx.subtitle, W - 2 * P, 13.5, 2, 500);
     var subY = titleBottom + 26;
     subLines.forEach(function (ln, i) { s += txt(P, subY + i * 18, ln, 13.5, 500, MUTED); });
-    var mapY = subY + subLines.length * 18 + 18;
+    var descLines = descriptionLines(ctx, W - 2 * P, 2, 10.5);
+    var descTop = subY + subLines.length * 18 + 2;
+    descLines.forEach(function (ln, i) { s += txt(P, descTop + i * 14, ln, 10.5, 500, MUTED); });
+    var mapY = descLines.length ? descTop + descLines.length * 14 + 8 : subY + subLines.length * 18 + 18;
     var footerY = H - 34;
     var lowerH = o.includeTable ? 158 : 74;
     var mapH = Math.max(240, footerY - 24 - lowerH - 22 - mapY);
     s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, {
       id: 'informe', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels,
       viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout,
-      includeCallouts: o.includeCallouts
+      includeCallouts: o.includeCallouts, includeScale: o.includeScale
     });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
@@ -3280,7 +3740,7 @@
       var tw = W - P - tx;
       s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
     }
-    s += footer(ctx, W, H, P, '02');
+    s += footer(ctx, W, H, P, '02', o.includeNotes);
     return pageWrap(pg, s);
   }
 
@@ -3303,18 +3763,24 @@
     var titleLineH = title.size * 1.08;
     var subLines = wrapLines(ctx.subtitle, titleWidth, 12, 2, 500);
     var subH = subLines.length * 17;
+    var descLines = descriptionLines(ctx, titleWidth, 2, 10.5);
+    var descH = descLines.length ? descLines.length * 14 + 4 : 0;
     var titleH = title.lines.length * titleLineH;
-    var titleY = H - pad - 24 - subH - titleH;
+    var titleY = H - pad - 24 - descH - subH - titleH;
     var reserved = [
-      { x0: pad - 8, y0: titleY - 18, w: titleWidth + 16, h: titleH + subH + 30 },
+      { x0: pad - 8, y0: titleY - 18, w: titleWidth + 16, h: titleH + subH + descH + 30 },
       { x0: 0, y0: 0, w: W, h: pad + 62 },
       { x0: 0, y0: H - pad - 24, w: W, h: pad + 24 }
     ];
     if (legendSvg) reserved.push({ x0: cardX, y0: cardY, w: cardW, h: legendH });
+    var scaleSvg = '';
+    var mapaLay = function (p, rect) { if (o.onLayout) o.onLayout(p, rect); };
     s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
       id: 'mapa', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels,
       labelScale: 1.1, viewBounds: o.viewBounds, skipPoints: o.skipPoints,
-      proposals: o.proposals, onLayout: o.onLayout, includeCallouts: o.includeCallouts,
+      proposals: o.proposals, onLayout: mapaLay, includeCallouts: o.includeCallouts,
+      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; },
+      scaleBottomOffset: 96,
       reserved: reserved
     });
     s += '<defs><linearGradient id="pdfx-mapa-veil" x1="0" y1="0" x2="0" y2="1">' +
@@ -3326,17 +3792,22 @@
       '<stop offset="1" stop-color="#ffffff" stop-opacity="0.92"/>' +
       '</linearGradient></defs>';
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-mapa-veil)"/>';
-    s += brand(pad, pad, 34);
-    s += txt(W - pad, pad + 20, ctx.date, 9, 600, FAINT, 'end');
+    s += scaleSvg;
+    var hasQr = !!o.includeQr;
+    var qrSize = 42;
+    if (o.includeLogo !== false) s += brand(pad, pad, 34);
+    s += txt(W - pad - (hasQr ? qrSize + 10 : 0), pad + 20, ctx.date, 9, 600, FAINT, 'end');
+    if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - pad - qrSize, pad - 2, qrSize);
     s += txt(pad, titleY, title.lines[0] || '', title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
     if (title.lines[1]) s += txt(pad, titleY + titleLineH, title.lines[1], title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
     subLines.forEach(function (ln, i) { s += txt(pad, titleY + titleH + 6 + i * 17, ln, 12, 500, MUTED); });
-    s += txt(pad, H - pad, truncate(ctx.source || 'maña.com', 60), 8.5, 500, FAINT);
+    descLines.forEach(function (ln, i) { s += txt(pad, titleY + titleH + 6 + subH + 2 + i * 14, ln, 10.5, 500, MUTED); });
+    s += txt(pad, H - pad, creditText(ctx, 60), 8.5, 500, FAINT);
     if (legendSvg) {
       s += cardFrame(cardX, cardY, cardW, legendH, 10);
       s += legendSvg;
     }
-    if (ctx.criterionNote) s += txt(W - pad, H - pad, truncate(ctx.criterionNote, 72), 7.5, 500, FAINT, 'end');
+    if (o.includeNotes !== false && ctx.criterionNote) s += txt(W - pad, H - pad, truncate(ctx.criterionNote, 72), 7.5, 500, FAINT, 'end');
     return pageWrap(pg, s);
   }
 
@@ -3850,13 +4321,14 @@
     var title = ctx.title || 'Maña Maps';
     var subject = [];
     if (ctx.subtitle) subject.push(ctx.subtitle);
+    if (ctx.description) subject.push(ctx.description);
     if (tpl) subject.push(templateName(tpl) + ' · ' + tpl.size);
-    var keywords = [title, ctx.legend && ctx.legend.title, ctx.source, ctx.date, tpl && tpl.size]
-      .filter(Boolean);
+    var keywords = [title, ctx.legend && ctx.legend.title, ctx.source, ctx.date,
+      ctx.description, tpl && tpl.size].filter(Boolean);
     return {
       title: title,
       subject: subject.join(' · '),
-      author: 'Maña Maps',
+      author: ctx.author || 'Maña Maps',
       creator: 'Maña Maps',
       producer: 'Maña Maps PDF Studio',
       keywords: keywords.join(', '),
@@ -4338,6 +4810,10 @@
                 '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
                 '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
                 '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-logo" checked> <span class="pdfx-check-label">' + icon('logo') + esc(tr('Logo', 'Logo')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-notes" checked> <span class="pdfx-check-label">' + icon('notes') + esc(tr('Notas', 'Notes')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
+                '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
               '</div>' +
               '<div class="pdfx-density" id="pdfx-density" hidden>' +
                 '<span class="pdfx-density-label">' + esc(tr('Densidad de etiquetas', 'Label density')) + '</span>' +
@@ -4346,6 +4822,26 @@
                   '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-density="auto" aria-pressed="true">' + esc(tr('Automática', 'Auto')) + '</button>' +
                   '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="all" aria-pressed="false">' + esc(tr('Todas', 'All')) + '</button>' +
                 '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pdfx-meta" id="pdfx-meta">' +
+              '<div class="pdfx-meta-head">' +
+                '<span class="pdfx-label">' + esc(tr('Metadatos', 'Metadata')) + '</span>' +
+                '<button type="button" class="pdfx-link pdfx-meta-reset" id="pdfx-meta-reset">' + esc(tr('Restablecer', 'Reset')) + '</button>' +
+              '</div>' +
+              '<div class="pdfx-meta-grid">' +
+                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Título', 'Title')) + '</span>' +
+                  '<input type="text" id="pdfx-meta-title" class="pdfx-input" maxlength="120" autocomplete="off"></label>' +
+                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Subtítulo', 'Subtitle')) + '</span>' +
+                  '<input type="text" id="pdfx-meta-subtitle" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
+                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Descripción', 'Description')) + '</span>' +
+                  '<textarea id="pdfx-meta-description" class="pdfx-input pdfx-textarea" rows="2" maxlength="320"></textarea></label>' +
+                '<label class="pdfx-field"><span>' + esc(tr('Fuente', 'Source')) + '</span>' +
+                  '<input type="text" id="pdfx-meta-source" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
+                '<label class="pdfx-field"><span>' + esc(tr('Año', 'Year')) + '</span>' +
+                  '<input type="text" id="pdfx-meta-year" class="pdfx-input" maxlength="20" autocomplete="off"></label>' +
+                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Autor', 'Author')) + '</span>' +
+                  '<input type="text" id="pdfx-meta-author" class="pdfx-input" maxlength="80" autocomplete="off" placeholder="Maña Maps"></label>' +
               '</div>' +
             '</div>' +
             '<div class="pdfx-callouts" id="pdfx-callouts">' +
@@ -4691,6 +5187,56 @@
       renderPreview();
       renderThumbs();
     });
+    [
+      ['#pdfx-opt-logo', 'includeLogo'],
+      ['#pdfx-opt-notes', 'includeNotes'],
+      ['#pdfx-opt-qr', 'includeQr'],
+      ['#pdfx-opt-scale', 'includeScale']
+    ].forEach(function (pair) {
+      var input = wrap.querySelector(pair[0]);
+      if (!input) return;
+      input.addEventListener('change', function (e) {
+        if (state.busy) return;
+        state[pair[1]] = !!e.target.checked;
+        updateContentUI();
+        state.cache = {};
+        clearShareArtifact();
+        persistPdfConfig();
+        renderPreview();
+        renderThumbs();
+      });
+    });
+    META_INPUTS.forEach(function (pair) {
+      var key = pair[0];
+      var input = wrap.querySelector(pair[1]);
+      if (!input) return;
+      var applyMetaInput = function (withThumbs) {
+        if (state.busy) return;
+        state.meta[key] = input.value;
+        applyMetaOverrides(state.ctx);
+        state.cache = {};
+        persistPdfConfig();
+        if (key === 'year' && metaRaw('subtitle') == null) {
+          var subInput = wrap.querySelector('#pdfx-meta-subtitle');
+          if (subInput && state.ctx) subInput.value = state.ctx.subtitle || '';
+        }
+        renderPreview();
+        if (withThumbs) renderThumbs();
+      };
+      input.addEventListener('input', function () { applyMetaInput(false); });
+      input.addEventListener('change', function () { applyMetaInput(true); });
+    });
+    var metaReset = wrap.querySelector('#pdfx-meta-reset');
+    if (metaReset) metaReset.addEventListener('click', function () {
+      if (state.busy) return;
+      state.meta = defaultMeta();
+      applyMetaOverrides(state.ctx);
+      syncMetaUI(wrap);
+      state.cache = {};
+      persistPdfConfig();
+      renderPreview();
+      renderThumbs();
+    });
     var areaTrigger = wrap.querySelector('#pdfx-area-trigger');
     if (areaTrigger) areaTrigger.addEventListener('click', function (e) { e.preventDefault(); toggleAreaMenu(); });
     var areaMenu = wrap.querySelector('#pdfx-area-menu');
@@ -4816,14 +5362,27 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeLogo: state.includeLogo !== false,
+      includeNotes: state.includeNotes !== false,
+      includeQr: !!state.includeQr,
+      includeScale: state.includeScale !== false,
       includeCallouts: true,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
   }
+  function metaKey() {
+    return META_FIELDS.map(function (key) {
+      var v = metaRaw(key);
+      return v == null ? '~' : encodeURIComponent(v);
+    }).join('|');
+  }
   function flagsKey(tpl) {
     var lay = state.paper + ':' + state.orientation;
-    return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey() + ':' + autoProposalsKey();
+    return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
+      ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
+      (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
+      ':' + metaKey() + ':' + calloutsKey() + ':' + autoProposalsKey();
   }
   function optionsKey(tpl) {
     return flagsKey(tpl) + ':' + frameKey();
@@ -5138,11 +5697,23 @@
   function updateContentUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap) return;
-    [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable]].forEach(function (pair) {
+    [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable],
+     ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
+     ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
       var label = input.closest('.pdfx-check');
       if (label) label.classList.toggle('on', !!pair[1]);
+    });
+  }
+  function syncMetaUI(wrap) {
+    wrap = wrap || document.getElementById('pdfx-modal');
+    if (!wrap || !state.ctx) return;
+    META_INPUTS.forEach(function (pair) {
+      var input = wrap.querySelector(pair[1]);
+      if (!input) return;
+      var value = metaValue(state.ctx, pair[0]);
+      if (input.value !== value) input.value = value;
     });
   }
   // ── Callouts: estado, formulario y edición en la vista previa ──
@@ -7127,6 +7698,15 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeLogo: state.includeLogo,
+      includeNotes: state.includeNotes,
+      includeQr: state.includeQr,
+      includeScale: state.includeScale,
+      meta: Object.assign ? Object.assign({}, state.meta) : (function () {
+        var copy = {};
+        META_FIELDS.forEach(function (key) { copy[key] = state.meta ? state.meta[key] : null; });
+        return copy;
+      })(),
       labelDensity: state.labelDensity,
       frame: state.frame,
       region: validBounds(state.region) ? {
@@ -7169,7 +7749,16 @@
     if (lb) lb.checked = !!state.includeLabels;
     var tb = wrap.querySelector('#pdfx-opt-table');
     if (tb) tb.checked = !!state.includeTable;
+    var lgo = wrap.querySelector('#pdfx-opt-logo');
+    if (lgo) lgo.checked = state.includeLogo !== false;
+    var nts = wrap.querySelector('#pdfx-opt-notes');
+    if (nts) nts.checked = state.includeNotes !== false;
+    var qr = wrap.querySelector('#pdfx-opt-qr');
+    if (qr) qr.checked = !!state.includeQr;
+    var scl = wrap.querySelector('#pdfx-opt-scale');
+    if (scl) scl.checked = state.includeScale !== false;
     syncFormatUI(wrap);
+    syncMetaUI(wrap);
     updateQualityUI();
     updateDensityUI();
     updateContentUI();
@@ -7226,6 +7815,17 @@
     state.includeLegend = snap.includeLegend;
     state.includeLabels = snap.includeLabels;
     state.includeTable = snap.includeTable;
+    if (typeof snap.includeLogo === 'boolean') state.includeLogo = snap.includeLogo;
+    if (typeof snap.includeNotes === 'boolean') state.includeNotes = snap.includeNotes;
+    if (typeof snap.includeQr === 'boolean') state.includeQr = snap.includeQr;
+    if (typeof snap.includeScale === 'boolean') state.includeScale = snap.includeScale;
+    if (snap.meta && typeof snap.meta === 'object') {
+      state.meta = defaultMeta();
+      META_FIELDS.forEach(function (key) {
+        if (typeof snap.meta[key] === 'string') state.meta[key] = snap.meta[key];
+        else if (snap.meta[key] === null) state.meta[key] = null;
+      });
+    }
     state.labelDensity = snap.labelDensity || 'auto';
     state.frame = snap.frame;
     state.region = snap.region ? {
@@ -7245,6 +7845,7 @@
     state.cache = {};
     syncControls();
     rebuildContextForFrame();
+    syncControls();
     showDataStatus();
     return true;
   }
@@ -7387,6 +7988,10 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeLogo: state.includeLogo !== false,
+      includeNotes: state.includeNotes !== false,
+      includeQr: !!state.includeQr,
+      includeScale: state.includeScale !== false,
       includeCallouts: true,
       proposals: state.autoProposals,
       viewBounds: crop || frameBounds(),
@@ -7433,6 +8038,10 @@
       includeLegend: opts.includeLegend,
       includeLabels: false,
       includeTable: opts.includeTable,
+      includeLogo: opts.includeLogo,
+      includeNotes: opts.includeNotes,
+      includeQr: opts.includeQr,
+      includeScale: opts.includeScale,
       includeCallouts: true,
       proposals: state.autoProposals,
       viewBounds: opts.viewBounds,
@@ -7957,10 +8566,16 @@
     state.includeLegend = true;
     state.includeLabels = !!state.ctx.labelsEnabled && state.ctx.feats.length <= 120;
     state.includeTable = true;
+    state.includeLogo = true;
+    state.includeNotes = true;
+    state.includeQr = false;
+    state.includeScale = true;
+    state.meta = defaultMeta();
     state.labelDensity = 'auto';
     // Recupera la configuración de exportación y los callouts guardados para
     // este mapa (localStorage o `pdfConfig` del mapa como respaldo).
     applyStoredPdfConfig(loadStoredPdfConfig());
+    applyMetaOverrides(state.ctx);
     var wrap = ensureModal();
     var advanced = document.getElementById('pdfx-advanced');
     if (advanced) advanced.hidden = true;
