@@ -77,13 +77,15 @@ test('the document documents every template with its canvas, PDF size and margin
   const templates = [...js.matchAll(
     /\{ id: '([^']+)', w: (\d+), h: (\d+), scale: [\d.]+, pw: [\d.]+, ph: [\d.]+, name: '([^']+)', nameEn: '[^']*', size: '([^']+)' \}/g
   )].map((m) => ({ id: m[1], w: m[2], h: m[3], name: m[4], size: m[5] }));
-  expect(templates).toHaveLength(5);
+  expect(templates).toHaveLength(7);
   const rows = {
     dossier: '44 px ≈ 11.6 mm',
     atlas: '60 px en textos, panel a 40 px',
     ficha: '44 px',
     cartel: '54 px ≈ 27 mm',
-    minimal: '44 px'
+    minimal: '44 px',
+    informe: '56 px portada, 44 px interior',
+    mapa: '34 px'
   };
   for (const t of templates) {
     expect(doc, t.id).toContain('| ' + t.id[0].toUpperCase() + t.id.slice(1));

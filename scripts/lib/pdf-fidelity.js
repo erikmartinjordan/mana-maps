@@ -25,6 +25,8 @@ const TEMPLATES = {
   ficha: { pw: 595.28, ph: 841.89, size: 'A4 · vertical' },
   cartel: { pw: 1417.32, ph: 1984.25, size: '50×70 cm' },
   minimal: { pw: 595.28, ph: 841.89, size: 'A4 · vertical' },
+  informe: { pw: 595.28, ph: 841.89, size: 'A4 · vertical' },
+  mapa: { pw: 595.28, ph: 841.89, size: 'A4 · vertical' },
 };
 
 // Un texto por debajo de este cuerpo no se lee bien ni siquiera al 400 %: el

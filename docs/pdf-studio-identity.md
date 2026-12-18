@@ -203,6 +203,26 @@ Formatos y medidas:
 | Ficha ejecutiva | 794×1123 | `A4 · vertical` (595.28×841.89 pt) | 44 px | KPIs + mapa de 500 px + tres columnas. |
 | Cartel | 1000×1400 | `50×70 cm` (1417.32×1983.31 pt) | 54 px ≈ 27 mm | Banda superior de color; mapa a sangre. |
 | Minimal | 794×1123 | `A4 · vertical` (595.28×841.89 pt) | 44 px | Mapa a sangre entre y=262 y y=822; sin pie. |
+| Informe | 794×1123 | `A4 · vertical` (595.28×841.89 pt) | 56 px portada, 44 px interior | Dos páginas: portada con título, cifras y leyenda; interior con mapa, leyenda y tabla. |
+| Solo mapa | 794×1123 | `A4 · vertical` (595.28×841.89 pt) | 34 px | Mapa a sangre completa con título y fuente sobre velo; leyenda opcional en tarjeta. |
+
+Formatos de papel disponibles en el selector de formato (independiente de la
+plantilla):
+
+| Papel | Medidas | PDF (vertical) |
+| --- | --- | --- |
+| A4 | 210×297 mm | 595.28×841.89 pt |
+| A5 | 148×210 mm | 419.53×595.28 pt |
+| Carta / Letter | 215.9×279.4 mm | 612×792 pt |
+| Tabloide / Tabloid | 279.4×431.8 mm | 792×1224 pt |
+| 50×70 cm (cartel) | 500×700 mm | 1417.32×1984.25 pt |
+
+Cada plantilla conserva su orientación y papel por defecto (Atlas apaisado,
+Cartel 50×70 cm) hasta que el usuario cambia el formato a mano. Al cambiar de
+formato o plantilla, la zona elegida se reajusta al nuevo marco sin perder su
+centro. El lado menor del papel fija la escala del diseño, de modo que A5,
+Carta y Tabloide reutilizan la misma retícula que A4 sin cambiar la proporción
+de las fuentes.
 
 Constantes de composición:
 
@@ -235,6 +255,12 @@ Constantes de composición:
   filete de oro de 2.4 px, mapa a sangre, tarjeta de leyenda opcional abajo a
   la izquierda y fuente/fecha abajo a la derecha. Sin cabecera ni pie
   decorativos.
+- **Informe** — dos páginas: portada editorial con banda de oro, logo, título a
+  dos columnas, tres cifras clave y leyenda opcional; interior con el mapa
+  enmarcado, leyenda y tabla, numerado `01 / 02` y `02`.
+- **Solo mapa** — mapa a sangre completa con velo arriba y abajo, título y
+  fuente sobre el velo y leyenda opcional en tarjeta. Prioriza la geografía
+  sobre el resto de bloques.
 
 ### 5.2 Móvil
 

@@ -36,7 +36,30 @@
     { id: 'atlas', w: 1123, h: 794, scale: 2, pw: 841.89, ph: 595.28, name: 'Atlas', nameEn: 'Atlas', size: 'A4 · horizontal' },
     { id: 'ficha', w: 794, h: 1123, scale: 2, pw: 595.28, ph: 841.89, name: 'Ficha ejecutiva', nameEn: 'Executive sheet', size: 'A4 · vertical' },
     { id: 'cartel', w: 1000, h: 1400, scale: 2.2, pw: 1417.32, ph: 1984.25, name: 'Cartel', nameEn: 'Poster', size: '50×70 cm' },
-    { id: 'minimal', w: 794, h: 1123, scale: 2, pw: 595.28, ph: 841.89, name: 'Minimal', nameEn: 'Minimal', size: 'A4 · vertical' }
+    { id: 'minimal', w: 794, h: 1123, scale: 2, pw: 595.28, ph: 841.89, name: 'Minimal', nameEn: 'Minimal', size: 'A4 · vertical' },
+    { id: 'informe', w: 794, h: 1123, scale: 2, pw: 595.28, ph: 841.89, name: 'Informe', nameEn: 'Report', size: 'A4 · vertical' },
+    { id: 'mapa', w: 794, h: 1123, scale: 2, pw: 595.28, ph: 841.89, name: 'Solo mapa', nameEn: 'Map only', size: 'A4 · vertical' }
+  ];
+  // Tamano y orientacion por defecto de cada plantilla. El usuario puede
+  // cambiarlos con el selector de formato sin perder el encuadre.
+  var TEMPLATE_LAYOUT = {
+    dossier: { paper: 'a4', orientation: 'portrait', pages: 1 },
+    atlas: { paper: 'a4', orientation: 'landscape', pages: 1 },
+    ficha: { paper: 'a4', orientation: 'portrait', pages: 1 },
+    cartel: { paper: 'poster', orientation: 'portrait', pages: 1 },
+    minimal: { paper: 'a4', orientation: 'portrait', pages: 1 },
+    informe: { paper: 'a4', orientation: 'portrait', pages: 2 },
+    mapa: { paper: 'a4', orientation: 'portrait', pages: 1 }
+  };
+  // Formatos de papel. `cw/ch` es el lienzo SVG a 96 ppp (salvo el poster que
+  // conserva su lienzo historico de 1000x1400); `wMm/hMm` son las medidas
+  // fisicas que fijan el MediaBox en puntos PDF.
+  var PAPER_FORMATS = [
+    { id: 'a4', name: 'A4', nameEn: 'A4', wMm: 210, hMm: 297, cw: 794, ch: 1123 },
+    { id: 'a5', name: 'A5', nameEn: 'A5', wMm: 148, hMm: 210, cw: 560, ch: 794 },
+    { id: 'letter', name: 'Carta', nameEn: 'Letter', wMm: 215.9, hMm: 279.4, cw: 816, ch: 1056 },
+    { id: 'tabloid', name: 'Tabloide', nameEn: 'Tabloid', wMm: 279.4, hMm: 431.8, cw: 1056, ch: 1632 },
+    { id: 'poster', name: '50×70 cm', nameEn: '50×70 cm', wMm: 500, hMm: 700, cw: 1000, ch: 1400 }
   ];
   // Proporción del marco de mapa de cada plantilla (ancho / alto). Es la
   // relación que debe tener el encuadre para que el mapa llene la hoja sin
@@ -48,7 +71,9 @@
     atlas: 1123 / 794,
     ficha: 706 / 500,
     cartel: 1000 / 760,
-    minimal: 794 / 560
+    minimal: 794 / 560,
+    informe: 706 / 647,
+    mapa: 794 / 1123
   };
   // Margen interior (fracción del lado menor) que se reserva como «área
   // segura»: las etiquetas y los datos no deben pisar el borde del marco.
@@ -119,6 +144,10 @@
   var state = {
     ctx: null,
     template: 'dossier',
+    // Formato de papel y orientacion (se inicializan con los valores por
+    // defecto de la plantilla elegida).
+    paper: 'a4',
+    orientation: 'portrait',
     quality: 'vector',
     includeLegend: true,
     includeLabels: false,
@@ -198,16 +227,83 @@
     Object.keys(values).forEach(function (k) { debug.last[k] = values[k]; });
   }
   function templateName(t) { return lang() === 'en' ? (t.nameEn || t.name) : t.name; }
-  // En la fila de cinco tarjetas el nombre completo no cabe; la tarjeta usa
-  // una etiqueta corta y conserva el nombre completo en `title`/`aria-label`.
+  // En la fila de tarjetas el nombre completo no cabe; la tarjeta usa una
+  // etiqueta corta y conserva el nombre completo en `title`/`aria-label`.
   function templateShortName(t) {
     if (lang() === 'en') {
       if (t.id === 'ficha') return 'Executive';
       if (t.id === 'cartel') return 'Poster';
+      if (t.id === 'mapa') return 'Map';
       return t.nameEn || t.name;
     }
     if (t.id === 'ficha') return 'Ficha';
+    if (t.id === 'mapa') return 'Mapa';
     return t.name;
+  }
+  function paperById(id) {
+    for (var i = 0; i < PAPER_FORMATS.length; i++) if (PAPER_FORMATS[i].id === id) return PAPER_FORMATS[i];
+    return PAPER_FORMATS[0];
+  }
+  function paperLabel(p) { return lang() === 'en' ? (p.nameEn || p.name) : p.name; }
+  function templateDefaults(tplId) {
+    return TEMPLATE_LAYOUT[tplId] || TEMPLATE_LAYOUT.dossier;
+  }
+  // Plantilla resuelta con el papel y la orientacion vigentes. El diseno
+  // conserva el lado menor de la plantilla base y reparte el lado mayor segun
+  // el formato, de modo que A4/A5/Carta/Tabloide reutilizan la misma reticula
+  // sin fuentes desproporcionadas y el encuadre sabe que proporcion tiene el
+  // marco del mapa. Con A4 y la orientacion por defecto devuelve exactamente
+  // los tamanos historicos (escala 1).
+  function resolveTemplate(base, paperId, orientation) {
+    var tpl = base && base.base ? base.base : base;
+    var def = templateDefaults(tpl.id);
+    var paper = paperById(paperId || def.paper);
+    var orient = (orientation === 'landscape' || orientation === 'portrait') ? orientation : def.orientation;
+    var landscape = orient === 'landscape';
+    var cw = landscape ? paper.ch : paper.cw;
+    var ch = landscape ? paper.cw : paper.ch;
+    var pwMm = landscape ? paper.hMm : paper.wMm;
+    var phMm = landscape ? paper.wMm : paper.hMm;
+    var pw = Math.round(pwMm * 72 / 25.4 * 100) / 100;
+    var ph = Math.round(phMm * 72 / 25.4 * 100) / 100;
+    var baseShort = Math.min(tpl.w, tpl.h);
+    var scale = Math.min(cw, ch) / baseShort;
+    if (!(scale > 0)) scale = 1;
+    var size = paperLabel(paper);
+    if (!(paper.id === 'poster' && orient === 'portrait')) {
+      size += ' · ' + (landscape ? tr('horizontal', 'landscape') : tr('vertical', 'portrait'));
+    }
+    return {
+      id: tpl.id,
+      base: tpl,
+      w: cw,
+      h: ch,
+      pw: pw,
+      ph: ph,
+      scale: tpl.scale,
+      name: tpl.name,
+      nameEn: tpl.nameEn,
+      size: size,
+      paper: paper.id,
+      orientation: orient,
+      pages: def.pages || 1,
+      pageScale: scale,
+      designW: cw / scale,
+      designH: ch / scale
+    };
+  }
+  function activeTemplate() {
+    var base = TEMPLATES[0];
+    for (var i = 0; i < TEMPLATES.length; i++) {
+      if (TEMPLATES[i].id === state.template) { base = TEMPLATES[i]; break; }
+    }
+    return resolveTemplate(base, state.paper, state.orientation);
+  }
+  function pageWrap(pg, body, bg) {
+    var inner = Math.abs(pg.pageScale - 1) < 1e-6
+      ? body
+      : '<g transform="scale(' + pg.pageScale.toFixed(5) + ')">' + body + '</g>';
+    return svgPage(pg.w, pg.h, inner, bg);
   }
 
   // ── Analítica anónima ──
@@ -1589,6 +1685,21 @@
         if (QUALITY_MODES[q].id === saved.quality) { state.quality = saved.quality; break; }
       }
     }
+    var hasSavedPaper = false, hasSavedOrientation = false;
+    if (typeof saved.paper === 'string') {
+      for (var p = 0; p < PAPER_FORMATS.length; p++) {
+        if (PAPER_FORMATS[p].id === saved.paper) { state.paper = saved.paper; hasSavedPaper = true; break; }
+      }
+    }
+    if (saved.orientation === 'portrait' || saved.orientation === 'landscape') {
+      state.orientation = saved.orientation;
+      hasSavedOrientation = true;
+    }
+    if (!hasSavedPaper || !hasSavedOrientation) {
+      var def = templateDefaults(state.template);
+      if (!hasSavedPaper) state.paper = def.paper;
+      if (!hasSavedOrientation) state.orientation = def.orientation;
+    }
     if (typeof saved.includeLegend === 'boolean') state.includeLegend = saved.includeLegend;
     if (typeof saved.includeLabels === 'boolean') state.includeLabels = saved.includeLabels;
     if (typeof saved.includeTable === 'boolean') state.includeTable = saved.includeTable;
@@ -1606,8 +1717,10 @@
   }
   function pdfConfigSnapshot() {
     return {
-      version: 1,
+      version: 2,
       template: state.template,
+      paper: state.paper,
+      orientation: state.orientation,
       quality: state.quality,
       includeLegend: !!state.includeLegend,
       includeLabels: !!state.includeLabels,
@@ -2866,8 +2979,8 @@
   }
 
   // ── Plantillas ──
-  function tplDossier(ctx, o) {
-    var W = 794, H = 1123, P = 44, s = '';
+  function tplDossier(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, P = 44, s = '';
     s += brand(P, P, 38);
     s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     s += txt(P, 126, (ctx.legend.kind === 'ramp' ? tr('Atlas de datos', 'Data atlas') : tr('Mapa', 'Map')).toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
@@ -2894,12 +3007,12 @@
       var tw = W - P - tx;
       s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
     }
-    s += footer(ctx, W, H, P, '01');
-    return svgPage(W, H, s);
+    s += footer(ctx, W, H, P, o.pageLabel || '01');
+    return pageWrap(pg, s);
   }
 
-  function tplAtlas(ctx, o) {
-    var W = 1123, H = 794, s = '';
+  function tplAtlas(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, s = '';
     var kicker = ctx.legend.kind === 'ramp' ? ctx.legend.title : tr('Mapa', 'Map');
     var title = fitTitle(ctx.title, W * 0.56, 54, 3, 800, 0.68);
     var titleLineH = title.size * 1.07;
@@ -2909,10 +3022,14 @@
     var subLines = wrapLines(ctx.subtitle, W * 0.50, 14, 2, 500);
     var subTop = titleBottom + 30;
     var panelBottom = subTop + (subLines.length - 1) * 19 + 28;
-    var cardW = 268, cardX = W - 60 - cardW, cardY = 206;
+    var narrow = W < 760;
+    var cardW = Math.min(268, W - 80);
+    var cardX = narrow ? 40 : W - 60 - cardW;
+    var cardY = narrow ? panelBottom + 20 : 206;
+    var panelW = narrow ? W - 80 : Math.round(W * 0.56 + 40);
+    var panelH = Math.round(panelBottom - 110);
     var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4 });
     var cardH = Math.max(158, lg.height + 116);
-    var panelW = Math.round(W * 0.56 + 40), panelH = Math.round(panelBottom - 110);
     // El mapa es a sangre y lleva encima el panel de título y la tarjeta de
     // leyenda: los callouts automáticos reservan esas cajas para no taparlas.
     s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
@@ -2963,7 +3080,7 @@
     s += txt(60, H - 58, truncate(quote, 86), 12.5, 500, '#3f444b');
     s += txt(W - 60, H - 58, truncate(ctx.source || 'maña.com', 52), 8.5, 500, FAINT, 'end');
     if (ctx.criterionNote) s += txt(60, H - 38, truncate(ctx.criterionNote, 92), 8, 500, FAINT);
-    return svgPage(W, H, s);
+    return pageWrap(pg, s);
   }
 
   function statsMaxLine(ctx) {
@@ -2971,8 +3088,8 @@
     return ctx.stats.maxName + ' ' + formatVal(ctx.stats.max, ctx.legend.format);
   }
 
-  function tplFicha(ctx, o) {
-    var W = 794, H = 1123, P = 44, s = '';
+  function tplFicha(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, P = 44, s = '';
     s += brand(P, P, 38);
     s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     s += txt(P, 116, tr('Informe de una hoja', 'One-page report').toUpperCase(), 10.5, 700, '#a37b32', null, ' letter-spacing="1.8"');
@@ -3016,12 +3133,12 @@
       var srcLines = wrapLines(ctx.source || 'maña.com', colNote - 28, 8, 3, 500);
       srcLines.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 78 + i * 13, ln, 8, 500, FAINT); });
     }
-    s += footer(ctx, W, H, P, '01');
-    return svgPage(W, H, s);
+    s += footer(ctx, W, H, P, o.pageLabel || '01');
+    return pageWrap(pg, s);
   }
 
-  function tplCartel(ctx, o) {
-    var W = 1000, H = 1400, s = '';
+  function tplCartel(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, s = '';
     var title = fitTitle(ctx.title, W - 108, 92, 2, 800, 0.55);
     var titleLineH = title.size;
     var titleTracking = (-3.4 * title.size / 92).toFixed(2);
@@ -3030,7 +3147,7 @@
     var sy = ty + (title.lines.length - 1) * titleLineH + 34;
     var bandH = Math.max(326, sy + subLines.length * 22 + 20);
     s += '<rect x="0" y="0" width="' + W + '" height="' + bandH + '" fill="' + ACC + '"/>';
-    s += '<circle cx="870" cy="40" r="190" fill="#ffffff" fill-opacity="0.20"/>';
+    s += '<circle cx="' + Math.max(120, W - 130) + '" cy="40" r="190" fill="#ffffff" fill-opacity="0.20"/>';
     s += brand(54, 34, 38);
     s += txt(W - 54, 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, '#5b431a', 'end', ' letter-spacing="2"');
     title.lines.forEach(function (ln, i) { s += txt(54, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
@@ -3055,11 +3172,11 @@
     s += txt(54, H - 42, truncate(ctx.source || 'maña.com', 64), 10, 500, FAINT);
     s += txt(W - 54, H - 42, 'maña.com', 10, 600, FAINT, 'end');
     if (ctx.criterionNote) s += txt(54, H - 24, truncate(ctx.criterionNote, 96), 8.5, 500, FAINT);
-    return svgPage(W, H, s, '#fbf7ee');
+    return pageWrap(pg, s, '#fbf7ee');
   }
 
-  function tplMinimal(ctx, o) {
-    var W = 794, H = 1123, P = 44, s = '';
+  function tplMinimal(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, P = 44, s = '';
     var titleMax = W - 2 * P - 128;
     var mt = fitTitle(ctx.title, titleMax, 19, 1, 700, 0.62);
     s += txt(P, 58, mt.lines[0], mt.size, 700, INK, null, ' letter-spacing="-0.5"');
@@ -3068,7 +3185,9 @@
     s += brand(W - P - 114, 36, 30);
     s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + LINE + '"/>';
     s += '<line x1="0" y1="100" x2="' + W + '" y2="100" stroke="' + ACC + '" stroke-width="2.4"/>';
-    s += renderMap(ctx.geo, { x: 0, y: 262, w: W, h: 560 }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
+    var mapTop = 262;
+    var mapH = Math.max(320, H - mapTop - 212);
+    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout });
     if (o.includeLegend) {
       var lg = ctx.legend;
       if (lg && lg.kind !== 'none') {
@@ -3081,17 +3200,178 @@
     }
     s += txt(W - P, H - 52, truncate(ctx.source || 'maña.com', 64), 8.5, 500, FAINT, 'end');
     s += txt(W - P, H - 36, ctx.date + ' · maña.com', 8.5, 500, FAINT, 'end');
-    return svgPage(W, H, s);
+    return pageWrap(pg, s);
   }
 
+  // ── Informe de dos paginas y solo mapa ──
+  function tplInformeCover(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, P = 56, s = '';
+    s += '<rect x="0" y="0" width="' + W + '" height="16" fill="' + ACC + '"/>';
+    s += '<rect x="0" y="16" width="' + W + '" height="3" fill="' + INK + '"/>';
+    s += brand(P, P + 10, 40);
+    s += txt(W - P, P + 34, ctx.date, 10, 600, FAINT, 'end');
+    s += txt(P, 158, tr('Informe', 'Report').toUpperCase(), 12, 700, '#a37b32', null, ' letter-spacing="2"');
+    var title = fitTitle(ctx.title, W - 2 * P, 66, 4, 800, 0.5);
+    var titleLineH = title.size * 1.08;
+    var ty = 220;
+    title.lines.forEach(function (ln, i) {
+      s += txt(P, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + (-1.6 * title.size / 66).toFixed(2) + '"');
+    });
+    var titleBottom = ty + (title.lines.length - 1) * titleLineH;
+    var subLines = wrapLines(ctx.subtitle, W - 2 * P, 15, 3, 500);
+    var subY = titleBottom + 34;
+    subLines.forEach(function (ln, i) { s += txt(P, subY + i * 21, ln, 15, 500, MUTED); });
+    var ruleY = subY + subLines.length * 21 + 28;
+    s += '<line x1="' + P + '" y1="' + ruleY + '" x2="' + (W - P) + '" y2="' + ruleY + '" stroke="' + LINE + '"/>';
+    s += '<line x1="' + P + '" y1="' + ruleY + '" x2="' + (P + 72) + '" y2="' + ruleY + '" stroke="' + ACC + '" stroke-width="2.4"/>';
+
+    var stats = kpiItems(ctx).slice(0, 3);
+    var statY = ruleY + 46;
+    var colW = Math.min(220, (W - 2 * P) / 3);
+    stats.forEach(function (it, i) {
+      var cx = P + i * colW;
+      s += txt(cx, statY, String(it.k || '').toUpperCase(), 8.5, 700, FAINT, null, ' letter-spacing="0.9"');
+      s += txt(cx, statY + 32, String(it.v), 25, 800, INK, null, ' letter-spacing="-0.8"');
+      if (it.d) s += txt(cx, statY + 49, truncate(it.d, 22), 9, 600, MUTED);
+      if (i) s += '<line x1="' + (cx - 16) + '" y1="' + (statY - 14) + '" x2="' + (cx - 16) + '" y2="' + (statY + 54) + '" stroke="' + LINE + '"/>';
+    });
+
+    if (o.includeLegend && ctx.legend && ctx.legend.kind !== 'none') {
+      var legendW = Math.min(360, W - 2 * P);
+      var legendY = Math.min(H - 190, statY + 104);
+      s += drawLegend(P, legendY, legendW, ctx.legend, { id: 'informe-cover', max: 4 }).svg;
+    }
+
+    s += '<line x1="' + P + '" y1="' + (H - 78) + '" x2="' + (W - P) + '" y2="' + (H - 78) + '" stroke="' + LINE + '"/>';
+    s += txt(P, H - 54, truncate(ctx.source || 'maña.com', 72), 9, 500, FAINT);
+    s += txt(W - P, H - 54, '01 / 02', 9, 500, FAINT, 'end', null, MONO);
+    s += txt(W - P, H - 36, 'maña.com', 8.5, 600, FAINT, 'end');
+    return pageWrap(pg, s);
+  }
+  function tplInformePage(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, P = 44, s = '';
+    s += brand(P, P, 38);
+    s += txt(W - P, P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    s += txt(P, 126, tr('Informe', 'Report').toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
+    var title = fitTitle(ctx.title, W - 2 * P, 38, 2, 800, 0.68);
+    var titleLineH = title.size * 1.1;
+    var titleTracking = (-1.2 * title.size / 38).toFixed(2);
+    var ty = 172;
+    title.lines.forEach(function (ln, i) { s += txt(P, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
+    var titleBottom = ty + (title.lines.length - 1) * titleLineH;
+    var subLines = wrapLines(ctx.subtitle, W - 2 * P, 13.5, 2, 500);
+    var subY = titleBottom + 26;
+    subLines.forEach(function (ln, i) { s += txt(P, subY + i * 18, ln, 13.5, 500, MUTED); });
+    var mapY = subY + subLines.length * 18 + 18;
+    var footerY = H - 34;
+    var lowerH = o.includeTable ? 158 : 74;
+    var mapH = Math.max(240, footerY - 24 - lowerH - 22 - mapY);
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, {
+      id: 'informe', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels,
+      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout,
+      includeCallouts: o.includeCallouts
+    });
+    var lowerY = mapY + mapH + 24;
+    var available = W - 2 * P;
+    var legendW = o.includeTable ? available * 0.42 : available;
+    if (o.includeLegend) s += drawLegend(P, lowerY, legendW, ctx.legend, { id: 'informe', max: 5 }).svg;
+    if (o.includeTable) {
+      var tx = o.includeLegend ? P + legendW + 34 : P;
+      var tw = W - P - tx;
+      s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
+    }
+    s += footer(ctx, W, H, P, '02');
+    return pageWrap(pg, s);
+  }
+
+  function tplMapa(ctx, o, pg) {
+    var W = pg.designW, H = pg.designH, s = '';
+    var pad = Math.max(34, Math.round(Math.min(W, H) * 0.045));
+    var legend = ctx.legend || { kind: 'none', steps: [] };
+    var hasLegend = !!(o.includeLegend && legend.kind !== 'none');
+    var cardW = Math.min(260, Math.max(180, W * 0.30));
+    var cardX = W - pad - cardW;
+    var legendSvg = '', legendH = 0, cardY = H - pad - 12;
+    if (hasLegend) {
+      var lg = drawLegend(0, 0, cardW - 32, legend, { id: 'mapa', max: 4 });
+      legendH = Math.max(76, lg.height + 28);
+      cardY = H - pad - legendH;
+      legendSvg = '<g transform="translate(' + (cardX + 16) + ' ' + (cardY + 14) + ')">' + lg.svg + '</g>';
+    }
+    var titleWidth = hasLegend ? Math.max(180, cardX - pad - 20) : W - 2 * pad;
+    var title = fitTitle(ctx.title, titleWidth, Math.max(22, Math.round(Math.min(W, H) * 0.05)), 2, 800, 0.62);
+    var titleLineH = title.size * 1.08;
+    var subLines = wrapLines(ctx.subtitle, titleWidth, 12, 2, 500);
+    var subH = subLines.length * 17;
+    var titleH = title.lines.length * titleLineH;
+    var titleY = H - pad - 24 - subH - titleH;
+    var reserved = [
+      { x0: pad - 8, y0: titleY - 18, w: titleWidth + 16, h: titleH + subH + 30 },
+      { x0: 0, y0: 0, w: W, h: pad + 62 },
+      { x0: 0, y0: H - pad - 24, w: W, h: pad + 24 }
+    ];
+    if (legendSvg) reserved.push({ x0: cardX, y0: cardY, w: cardW, h: legendH });
+    s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
+      id: 'mapa', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels,
+      labelScale: 1.1, viewBounds: o.viewBounds, skipPoints: o.skipPoints,
+      proposals: o.proposals, onLayout: o.onLayout, includeCallouts: o.includeCallouts,
+      reserved: reserved
+    });
+    s += '<defs><linearGradient id="pdfx-mapa-veil" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff" stop-opacity="0.86"/>' +
+      '<stop offset="0.10" stop-color="#ffffff" stop-opacity="0.30"/>' +
+      '<stop offset="0.20" stop-color="#ffffff" stop-opacity="0"/>' +
+      '<stop offset="0.72" stop-color="#ffffff" stop-opacity="0"/>' +
+      '<stop offset="0.88" stop-color="#ffffff" stop-opacity="0.62"/>' +
+      '<stop offset="1" stop-color="#ffffff" stop-opacity="0.92"/>' +
+      '</linearGradient></defs>';
+    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-mapa-veil)"/>';
+    s += brand(pad, pad, 34);
+    s += txt(W - pad, pad + 20, ctx.date, 9, 600, FAINT, 'end');
+    s += txt(pad, titleY, title.lines[0] || '', title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
+    if (title.lines[1]) s += txt(pad, titleY + titleLineH, title.lines[1], title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
+    subLines.forEach(function (ln, i) { s += txt(pad, titleY + titleH + 6 + i * 17, ln, 12, 500, MUTED); });
+    s += txt(pad, H - pad, truncate(ctx.source || 'maña.com', 60), 8.5, 500, FAINT);
+    if (legendSvg) {
+      s += cardFrame(cardX, cardY, cardW, legendH, 10);
+      s += legendSvg;
+    }
+    if (ctx.criterionNote) s += txt(W - pad, H - pad, truncate(ctx.criterionNote, 72), 7.5, 500, FAINT, 'end');
+    return pageWrap(pg, s);
+  }
+
+  function templateSvg(ctx, tpl, pg, opts) {
+    if (tpl.id === 'dossier') return tplDossier(ctx, opts, pg);
+    if (tpl.id === 'atlas') return tplAtlas(ctx, opts, pg);
+    if (tpl.id === 'ficha') return tplFicha(ctx, opts, pg);
+    if (tpl.id === 'cartel') return tplCartel(ctx, opts, pg);
+    if (tpl.id === 'minimal') return tplMinimal(ctx, opts, pg);
+    if (tpl.id === 'informe') return tplInformePage(ctx, opts, pg);
+    if (tpl.id === 'mapa') return tplMapa(ctx, opts, pg);
+    return tplDossier(ctx, opts, pg);
+  }
+  function resolveFor(tpl, opts) {
+    if (tpl && tpl.designW && tpl.pageScale) return tpl;
+    var lay = (opts && opts.__layout) || { paper: state.paper, orientation: state.orientation };
+    return resolveTemplate(tpl || TEMPLATES[0], lay.paper, lay.orientation);
+  }
+  // Vista principal (una sola pagina). En el informe de dos paginas devuelve
+  // la pagina de contenidos, que es la que lleva el mapa y los callouts.
   function buildSvg(ctx, tpl, opts) {
     opts = opts || {};
-    if (tpl.id === 'dossier') return tplDossier(ctx, opts);
-    if (tpl.id === 'atlas') return tplAtlas(ctx, opts);
-    if (tpl.id === 'ficha') return tplFicha(ctx, opts);
-    if (tpl.id === 'cartel') return tplCartel(ctx, opts);
-    if (tpl.id === 'minimal') return tplMinimal(ctx, opts);
-    return tplDossier(ctx, opts);
+    var active = resolveFor(tpl, opts);
+    return templateSvg(ctx, active, active, opts);
+  }
+  function buildSvgPages(ctx, tpl, opts) {
+    opts = opts || {};
+    var active = resolveFor(tpl, opts);
+    if (active.id === 'informe') {
+      return [
+        tplInformeCover(ctx, opts, active),
+        tplInformePage(ctx, opts, active)
+      ];
+    }
+    return [templateSvg(ctx, active, active, opts)];
   }
   function templateById(id) {
     for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i];
@@ -3584,7 +3864,8 @@
       creationDate: new Date()
     };
   }
-  async function buildVectorPdf(svg, tpl, ctx, cancelled, mode) {
+  async function buildVectorPdf(svgs, tpl, ctx, cancelled, mode) {
+    var list = Array.isArray(svgs) ? svgs : [svgs];
     // jsPDF serializa las coordenadas del PDF con `floatPrecision` (16 por
     // defecto). Con ese valor, el MediaBox de A4 sale como
     // `595.2799999999999727` en lugar de `595.28`: el tamaño interno es
@@ -3593,21 +3874,23 @@
     // dentro de una tolerancia invisible y dejan el MediaBox limpio.
     // `format` es un array [ancho, alto]; jsPDF lo normaliza con la orientación
     // por defecto (portrait), así que hay que declararla o el Atlas (A4
-    // horizontal) sale rotado a vertical. El resto de plantillas son verticales.
+    // horizontal) sale rotado a vertical.
     var orientation = tpl.pw > tpl.ph ? 'landscape' : 'portrait';
     var doc = new window.jspdf.jsPDF({ unit: 'pt', format: [tpl.pw, tpl.ph], orientation: orientation, floatPrecision: 2 });
     // Los marcadores (incluidos los emoji) ya viajan como SVG vectorial del
     // catálogo: no hace falta rasterizar ni depender de fuentes del sistema.
-    var prepared = svg;
-    await registerPdfFonts(doc, prepared);
+    await registerPdfFonts(doc, list.join('\n'));
     if (isCancelled(cancelled)) throw abortError();
-    var parsed = new DOMParser().parseFromString(prepared, 'image/svg+xml');
-    var root = parsed && parsed.documentElement;
-    if (!root || root.nodeName.toLowerCase() !== 'svg' || (parsed.getElementsByTagName && parsed.getElementsByTagName('parsererror').length)) {
-      throw generationError('svg', tr('No se pudo preparar el SVG vectorial del PDF.', 'Could not prepare the vector SVG for the PDF.'));
+    for (var i = 0; i < list.length; i++) {
+      if (i > 0) doc.addPage([tpl.pw, tpl.ph], orientation);
+      var parsed = new DOMParser().parseFromString(list[i], 'image/svg+xml');
+      var root = parsed && parsed.documentElement;
+      if (!root || root.nodeName.toLowerCase() !== 'svg' || (parsed.getElementsByTagName && parsed.getElementsByTagName('parsererror').length)) {
+        throw generationError('svg', tr('No se pudo preparar el SVG vectorial del PDF.', 'Could not prepare the vector SVG for the PDF.'));
+      }
+      await window.svg2pdf.svg2pdf(root, doc, { x: 0, y: 0, width: tpl.pw, height: tpl.ph });
+      if (isCancelled(cancelled)) throw abortError();
     }
-    await window.svg2pdf.svg2pdf(root, doc, { x: 0, y: 0, width: tpl.pw, height: tpl.ph });
-    if (isCancelled(cancelled)) throw abortError();
     var meta = pdfMetadata(ctx, tpl);
     doc.setProperties({
       title: meta.title,
@@ -3868,8 +4151,9 @@
     }
     if (onStatus) onStatus(tr('Preparando la página…', 'Preparing page…'));
     var buildStart = debugTime();
-    var svg = buildSvg(ctx, tpl, renderOpts);
-    debugPatch({ buildMs: Math.round((debugTime() - buildStart) * 10) / 10, buildBytes: svg.length, geometry: lastGeometryStats });
+    var svgs = buildSvgPages(ctx, tpl, renderOpts);
+    var buildBytes = svgs.reduce(function (sum, one) { return sum + one.length; }, 0);
+    debugPatch({ buildMs: Math.round((debugTime() - buildStart) * 10) / 10, buildBytes: buildBytes, pages: svgs.length, geometry: lastGeometryStats });
 
     // Ruta preferente: PDF vectorial. Se descarta en mapas densos (miles de
     // marcas harían un contenido enorme; su optimización es una tarea aparte),
@@ -3878,7 +4162,7 @@
     if (!densePoints && mode.preferVector && canBuildVectorPdf()) {
       try {
         var vectorStart = debugTime();
-        var vector = await buildVectorPdf(svg, tpl, ctx, cancelled, mode);
+        var vector = await buildVectorPdf(svgs, tpl, ctx, cancelled, mode);
         debugPatch({ vector: true, vectorMs: Math.round((debugTime() - vectorStart) * 10) / 10,
           quality: mode.id, rasterFormat: null, rasterDpi: null });
         return vector;
@@ -3903,28 +4187,34 @@
       }) };
     }
     var rasterStart = debugTime();
-    var page = await svgToRaster(svg, pixelW, pixelH, cancelled, overlay, payload, mode);
+    var rasterPages = [];
+    var page = null;
+    for (var pi = 0; pi < svgs.length; pi++) {
+      var isLast = pi === svgs.length - 1;
+      page = await svgToRaster(svgs[pi], pixelW, pixelH, cancelled, isLast ? overlay : null, isLast ? payload : null, mode);
+      rasterPages.push({
+        pw: tpl.pw, ph: tpl.ph,
+        width: page.width, height: page.height,
+        bytes: page.bytes,
+        filter: page.filter
+      });
+    }
     debugPatch({
       rasterMs: Math.round((debugTime() - rasterStart) * 10) / 10,
       canvasPoints: overlay ? points.count : 0,
       scaleFactor: factor,
       quality: mode.id,
-      rasterFormat: page.filter === 'FlateDecode' ? 'flate' : 'jpeg',
+      rasterFormat: page && page.filter === 'FlateDecode' ? 'flate' : 'jpeg',
       rasterDpi: Math.round(pixelW / tpl.pw * 72),
       rasterWidth: pixelW,
       rasterHeight: pixelH,
-      losslessFallback: !!page.losslessFallback
+      losslessFallback: !!(page && page.losslessFallback)
     });
     if (isCancelled(cancelled)) throw abortError();
     if (onStatus) onStatus(tr('Construyendo el PDF…', 'Building PDF…'));
     var blob;
     try {
-      blob = buildPdf([{
-        pw: tpl.pw, ph: tpl.ph,
-        width: page.width, height: page.height,
-        bytes: page.bytes,
-        filter: page.filter
-      }], pdfMetadata(ctx, tpl));
+      blob = buildPdf(rasterPages, pdfMetadata(ctx, tpl));
     } catch (e) {
       throw generationError('pdf', tr('No se pudo ensamblar el PDF.', 'Could not assemble the PDF.'), e);
     }
@@ -4001,6 +4291,19 @@
             '<div class="pdfx-templates-block">' +
               '<span class="pdfx-label" id="pdfx-templates-label">' + esc(tr('Plantillas', 'Templates')) + '</span>' +
               '<div class="pdfx-templates" role="radiogroup" aria-labelledby="pdfx-templates-label"></div>' +
+              '<div class="pdfx-format">' +
+                '<label class="pdfx-field pdfx-paper-field"><span id="pdfx-paper-label">' + esc(tr('Tamaño', 'Size')) + '</span>' +
+                  '<select id="pdfx-paper" class="pdfx-select" aria-labelledby="pdfx-paper-label">' +
+                    PAPER_FORMATS.map(function (p) {
+                      return '<option value="' + p.id + '">' + esc(paperLabel(p)) + '</option>';
+                    }).join('') +
+                  '</select></label>' +
+                '<div class="pdfx-orientation"><span class="pdfx-label" id="pdfx-orientation-label">' + esc(tr('Orientación', 'Orientation')) + '</span>' +
+                  '<div class="mana-seg pdfx-seg pdfx-orientation-seg" role="group" aria-labelledby="pdfx-orientation-label">' +
+                    '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-orientation="portrait" aria-pressed="true">' + esc(tr('Vertical', 'Portrait')) + '</button>' +
+                    '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-orientation="landscape" aria-pressed="false">' + esc(tr('Horizontal', 'Landscape')) + '</button>' +
+                  '</div></div>' +
+              '</div>' +
               '<span class="pdfx-template-size" id="pdfx-template-size"></span>' +
             '</div>' +
             '<div class="pdfx-frame">' +
@@ -4286,31 +4589,49 @@
       btn.addEventListener('click', function () {
         if (state.busy) return;
         var prevTemplate = state.template;
-        state.template = btn.getAttribute('data-id');
+        var nextTemplate = btn.getAttribute('data-id');
         list.querySelectorAll('.pdfx-card').forEach(function (b) {
           var on = b === btn;
           b.classList.toggle('on', on);
           b.setAttribute('aria-checked', on ? 'true' : 'false');
         });
-        // La zona se conserva al cambiar de plantilla: se reajusta al marco de
-        // la nueva hoja partiendo de la selección original, no de la ya
-        // ajustada, para no perder el zoom elegido ni ampliarlo en cada cambio.
-        // Si el nuevo marco revela más área, se reconstruye el contexto para
-        // que leyenda, tabla y KPIs describan lo que de verdad se ve.
-        if (prevTemplate !== state.template) {
-          var regionBefore = boundsKey(state.region);
-          if (refitRegionForTemplate(state.template) && boundsKey(state.region) !== regionBefore) {
-            rebuildContextForFrame();
-          }
+        if (prevTemplate === nextTemplate) return;
+        // Si el formato seguia siendo el de por defecto de la plantilla
+        // anterior, adopta el de la nueva (Atlas apaisado, Cartel 50x70...).
+        // Si el usuario ya eligio un papel u orientacion, se respeta.
+        var prevDef = templateDefaults(prevTemplate);
+        var nextDef = templateDefaults(nextTemplate);
+        if (state.paper === prevDef.paper && state.orientation === prevDef.orientation) {
+          state.paper = nextDef.paper;
+          state.orientation = nextDef.orientation;
         }
-        // Con el selector abierto manda su propia presentación (botones y
-        // pista de zona): solo se refresca el chip, que sigue reflejando la
-        // zona ya aplicada.
-        if (pickerOpen()) updateHeadSummary();
-        else updateFrameUI();
+        state.template = nextTemplate;
+        syncFormatUI(wrap);
         persistPdfConfig();
         track('pdf_template', { template: state.template });
-        renderPreview();
+        applyLayoutChange();
+      });
+    });
+    var paperSel = wrap.querySelector('#pdfx-paper');
+    if (paperSel) {
+      paperSel.addEventListener('change', function () {
+        if (state.busy) return;
+        state.paper = paperById(paperSel.value).id;
+        persistPdfConfig();
+        track('pdf_format', { paper: state.paper, orientation: state.orientation });
+        applyLayoutChange();
+      });
+    }
+    wrap.querySelectorAll('[data-orientation]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.busy) return;
+        var next = btn.getAttribute('data-orientation');
+        if (next !== 'landscape' && next !== 'portrait') return;
+        state.orientation = next;
+        syncFormatUI(wrap);
+        persistPdfConfig();
+        track('pdf_format', { paper: state.paper, orientation: state.orientation });
+        applyLayoutChange();
       });
     });
     // Radiogroup operable con teclado: las flechas cambian la plantilla y
@@ -4501,7 +4822,8 @@
     };
   }
   function flagsKey(tpl) {
-    return tpl.id + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey() + ':' + autoProposalsKey();
+    var lay = state.paper + ':' + state.orientation;
+    return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) + ':' + state.labelDensity + ':' + calloutsKey() + ':' + autoProposalsKey();
   }
   function optionsKey(tpl) {
     return flagsKey(tpl) + ':' + frameKey();
@@ -4556,11 +4878,31 @@
     var source = validBounds(state.regionSource) ? state.regionSource
       : (validBounds(state.region) ? state.region : null);
     if (!source) return false;
-    var aspect = FRAME_ASPECT_FALLBACK[tplId] || FRAME_ASPECT_FALLBACK.dossier;
+    var aspect = (isFinite(state.mapFrameAspect) && state.mapFrameAspect > 0)
+      ? state.mapFrameAspect
+      : (FRAME_ASPECT_FALLBACK[tplId] || FRAME_ASPECT_FALLBACK.dossier);
     var fitted = normalizeAspectBounds(source, aspect);
     if (!validBounds(fitted)) return false;
     state.region = fitted;
     return true;
+  }
+  // Cambiar de plantilla, tamano de papel u orientacion recompone la hoja con
+  // el estado ya actualizado, captura la proporcion real del nuevo marco y
+  // reajusta la zona elegida sin perder su centro ni recortar lo seleccionado.
+  function applyLayoutChange() {
+    if (!state.ctx) return;
+    state.mapFrameAspect = null;
+    state.cache = {};
+    var before = boundsKey(state.region);
+    renderPreview();
+    var changed = false;
+    if (state.frame === 'region') {
+      changed = !!refitRegionForTemplate(state.template) && boundsKey(state.region) !== before;
+      if (changed) rebuildContextForFrame();
+    }
+    if (pickerOpen()) updateHeadSummary(); else updateFrameUI();
+    if (changed) renderPreview();
+    renderThumbs();
   }
   function areaLabel() {
     if (state.frame === 'group' && state.group) return tr('Capa: ' + state.group, 'Layer: ' + state.group);
@@ -4577,7 +4919,7 @@
     return 'map';
   }
   function headSummaryText() {
-    var tpl = templateById(state.template) || TEMPLATES[0];
+    var tpl = activeTemplate() || TEMPLATES[0];
     var size = String((tpl && tpl.size) || '').replace(/\s*·\s*/g, ' ');
     return templateName(tpl) + (size ? ' · ' + size : '') + ' · ' + areaLabel();
   }
@@ -4586,8 +4928,9 @@
     if (sub) sub.textContent = headSummaryText();
     var sizeEl = document.getElementById('pdfx-template-size');
     if (sizeEl) {
-      var tpl = templateById(state.template) || TEMPLATES[0];
-      sizeEl.textContent = tpl ? tpl.size : '';
+      var tpl = activeTemplate() || TEMPLATES[0];
+      var pagesLabel = tpl.pages > 1 ? ' · ' + tpl.pages + ' ' + tr('páginas', 'pages') : '';
+      sizeEl.textContent = tpl ? tpl.size + pagesLabel : '';
     }
   }
   function areaMenuIsOpen() {
@@ -4901,8 +5244,8 @@
       overlay.innerHTML = '';
       return;
     }
-    var tpl = templateById(state.template);
-    var sx = ir.width / tpl.w, sy = ir.height / tpl.h;
+    var tpl = activeTemplate();
+    var sx = ir.width / tpl.designW, sy = ir.height / tpl.designH;
     var ox = ir.left - wr.left, oy = ir.top - wr.top;
     var ax = ox + L.anchor.x * sx, ay = oy + L.anchor.y * sy;
     var lx = ox + L.cx * sx, ly = oy + L.cy * sy;
@@ -5435,8 +5778,8 @@
     if (!img) return null;
     var r = img.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    var tpl = templateById(state.template);
-    return { x: (e.clientX - r.left) / r.width * tpl.w, y: (e.clientY - r.top) / r.height * tpl.h };
+    var tpl = activeTemplate();
+    return { x: (e.clientX - r.left) / r.width * tpl.designW, y: (e.clientY - r.top) / r.height * tpl.designH };
   }
   function pagePointToGeo(x, y, p) {
     if (!p || !p.s) return null;
@@ -6284,7 +6627,7 @@
     }
     var p = pk.p || pickerProjection();
     if (!p) { frameEl.hidden = true; return; }
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var aspect = frameAspect();
     var sel = validBounds(pk.sel) ? pk.sel : pk.view;
     var sx1 = p.tx(sel.minX), sx2 = p.tx(sel.maxX);
@@ -6778,6 +7121,8 @@
   function pickerSnapshot() {
     return {
       template: state.template,
+      paper: state.paper,
+      orientation: state.orientation,
       quality: state.quality,
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
@@ -6799,6 +7144,17 @@
       } : null
     };
   }
+  function syncFormatUI(wrap) {
+    wrap = wrap || document.getElementById('pdfx-modal');
+    if (!wrap) return;
+    var paperSel = wrap.querySelector('#pdfx-paper');
+    if (paperSel) paperSel.value = state.paper;
+    wrap.querySelectorAll('[data-orientation]').forEach(function (b) {
+      var on = b.getAttribute('data-orientation') === state.orientation;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   function syncControls(wrap) {
     wrap = wrap || document.getElementById('pdfx-modal');
     if (!wrap) return;
@@ -6813,6 +7169,7 @@
     if (lb) lb.checked = !!state.includeLabels;
     var tb = wrap.querySelector('#pdfx-opt-table');
     if (tb) tb.checked = !!state.includeTable;
+    syncFormatUI(wrap);
     updateQualityUI();
     updateDensityUI();
     updateContentUI();
@@ -6863,6 +7220,8 @@
     state.picker = null;
     if (!snap) return false;
     state.template = snap.template;
+    if (snap.paper) state.paper = snap.paper;
+    if (snap.orientation) state.orientation = snap.orientation;
     state.quality = snap.quality || 'vector';
     state.includeLegend = snap.includeLegend;
     state.includeLabels = snap.includeLabels;
@@ -6882,6 +7241,8 @@
       minX: snap.groupBounds.minX, maxX: snap.groupBounds.maxX,
       minY: snap.groupBounds.minY, maxY: snap.groupBounds.maxY
     } : null;
+    state.mapFrameAspect = null;
+    state.cache = {};
     syncControls();
     rebuildContextForFrame();
     showDataStatus();
@@ -6984,7 +7345,8 @@
       else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(layoutCalloutOverlay);
     }
     var cap = document.getElementById('pdfx-caption');
-    if (cap) cap.textContent = (crop ? tr('Zona', 'Area') + ' · ' : '') + templateName(tpl) + ' · ' + tpl.size;
+    var pagesSuffix = tpl.pages > 1 ? ' · ' + tpl.pages + ' ' + tr('páginas', 'pages') : '';
+    if (cap) cap.textContent = (crop ? tr('Zona', 'Area') + ' · ' : '') + templateName(tpl) + ' · ' + tpl.size + pagesSuffix;
     if (debug.last && debug.last.firstPaintMs == null) {
       debug.last.firstPaintMs = Math.round((debugTime() - debug.last.startedAt) * 10) / 10;
     }
@@ -7012,7 +7374,7 @@
     var crop = validBounds(cropBounds) ? cropBounds : null;
     // El contexto se libera al cerrar: sin mapa no hay nada que componer.
     if (!crop && !state.ctx) return;
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var key = crop ? ('crop:' + flagsKey(tpl) + ':' + boundsKey(crop)) : optionsKey(tpl);
     if (crop) {
       // Solo se conserva el último recorte: evita acumular SVG en memoria
@@ -7223,10 +7585,12 @@
   // de imágenes, por lo que sigue disponible cuando esos pasos fallan.
   function printFallback() {
     if (state.busy || !state.ctx) return;
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var svg;
     try {
-      svg = buildSvg(state.ctx, tpl, currentOptions());
+      svg = buildSvgPages(state.ctx, tpl, currentOptions()).map(function (one) {
+        return '<div class="pdfx-print-page">' + one + '</div>';
+      }).join('');
     } catch (e) {
       console.error('[pdf-export]', e);
       setStatus(tr('No se pudo preparar la impresión.', 'Could not prepare printing.'), true);
@@ -7241,7 +7605,7 @@
       if (!doc) throw new Error('sin documento');
       doc.open();
       doc.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(state.ctx.title || 'Maña Maps') +
-        '</title><style>@page{size:auto;margin:0}html,body{margin:0;padding:0;background:#fff}svg{display:block;width:100%;height:auto}</style></head><body>' +
+        '</title><style>@page{margin:0}html,body{margin:0;padding:0;background:#fff}svg{display:block;width:100%;height:auto}.pdfx-print-page{break-after:page;page-break-after:always}.pdfx-print-page:last-child{break-after:auto;page-break-after:auto}</style></head><body>' +
         svg + '</body></html>');
       doc.close();
     } catch (e) {
@@ -7282,7 +7646,7 @@
     if (state.busy) return;
     var factor = (typeof scaleFactor === 'number' && scaleFactor > 0) ? Math.min(1, scaleFactor) : 1;
     var btn = document.getElementById('pdfx-download');
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var started = Date.now();
     // Token de la apertura actual: si el modal se cierra durante la
     // generación, el PDF se descarta (no se descarga ni toca la UI).
@@ -7315,7 +7679,7 @@
     if (state.busy) return;
     var factor = (typeof scaleFactor === 'number' && scaleFactor > 0) ? Math.min(1, scaleFactor) : 1;
     var btn = document.getElementById('pdfx-download');
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var started = Date.now();
     var token = state.session;
     var cancelled = function () { return isStale(token); };
@@ -7351,7 +7715,7 @@
     try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
   }
   function shareArtifactKey() {
-    return optionsKey(templateById(state.template)) + ':' + state.quality;
+    return optionsKey(activeTemplate()) + ':' + state.quality;
   }
   function clearShareArtifact() {
     if (state.shareTimer) { clearTimeout(state.shareTimer); state.shareTimer = null; }
@@ -7367,7 +7731,7 @@
     if (state.shareKey === key) return;
     state.shareKey = key;
     state.shareArtifact = null;
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var token = state.session;
     var cancelled = function () { return isStale(token); };
     buildPdfArtifact(tpl, currentOptions(), null, cancelled).then(function (artifact) {
@@ -7413,7 +7777,7 @@
     }
     var shareBtn = document.getElementById('pdfx-share');
     var dlBtn = document.getElementById('pdfx-download');
-    var tpl = templateById(state.template);
+    var tpl = activeTemplate();
     var started = Date.now();
     var token = state.session;
     var cancelled = function () { return isStale(token); };
@@ -7587,6 +7951,8 @@
     state.ctx = initial;
     state.cache = {};
     state.template = 'dossier';
+    state.paper = TEMPLATE_LAYOUT.dossier.paper;
+    state.orientation = TEMPLATE_LAYOUT.dossier.orientation;
     state.quality = 'vector';
     state.includeLegend = true;
     state.includeLabels = !!state.ctx.labelsEnabled && state.ctx.feats.length <= 120;
