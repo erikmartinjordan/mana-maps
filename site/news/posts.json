@@ -1,16 +1,16 @@
 [
   {
     "date": "2026-12-18",
-    "event": "Análisis propio sin noticia de referencia (18-12-2026), con tres gráficos SVG generados a partir de datos descargados el 18-12-2026. 1) METR Time Horizon 1.1 (26 modelos; GPT-2 2019-02-14 p50 0,053778 min = 3,2 s; Claude Mythos Preview 2026-04-07 p50 1.044,780145 min = 17,41 h; ratio ~19.400×). Ajuste log-lineal propio sobre los 17 modelos de frontera con p50 ≤960 min (16 h): duplicación 187,8 días, R²=0,935. METR Q4 2026 informa de 3,61 meses (110 días) en suite combinada TH1.1+TH2. Escenarios propios (aritmética ilustrativa, no previsión) desde el ancla de 17,41 h (2026-04-07) hasta 2030-01-01 con H(t)=17,41 h×2^(Δt/meses): duplicación 24 meses → 63,6 h (2,65 días); 7 meses → 1.476,9 h (61,5 días); 3,6 meses → 97.850,5 h (11,2 años). 2) Epoch AI, LLM inference price trends (CSV; MMLU, umbral GPT-4-0314, 5 modelos): 37,50 US$/millón tokens (2023-03-14) → 0,175 US$/millón (2025-02-05) = 214,3× en 694 días (22,8 meses); informe Epoch 2026-09-22: −47 % por trimestre (~13×/año), 4× ADN, 6× cómputo, 18× baterías, 54× electricidad. 3) Cultura de Iain M. Banks (diez libros, 1987-2012: nueve novelas y un libro de relatos): sociedad interestelar postescasez sin dinero, Mentes que administran recursos; «el dinero es un signo de pobreza» (A Gift from the Culture, 1991); en Look to Windward las entradas reales generan intercambios monetarios; The Player of Games y prestigio. Escenarios 2030: lentos/medios/rápidos según velocidad de duplicación; no son predicciones ni definen AGI/ASI.",
+    "event": "Análisis propio sin noticia de referencia, actualizado el 18-12-2026 con los últimos datos públicos disponibles: METR Q4 2026 (publicado 20-11-2026; mediciones hasta 22-09-2026) y Epoch AI «The plunging price of thought» (22-09-2026; costes hasta 09-07-2026). 1) METR, Figura 10, suite combinada TH1.1+TH2 (15 modelos): GPT-4o 2024-05-13 p50 7,11244 min; GPT-6 Astra 2026-09-03 p50 2.416,33 min = 40,3 h (ratio 339,7×); Claude Fable 5.1 1.812,89 min; Claude Opus 5.5 2.337,38 min (2026-09-22). Tendencia publicada por METR: duplicación cada 3,61275 meses (110 días; R²=0,9857; 12 modelos de frontera, 2024-05-13 a 2026-09-03). 2) Escenarios propios ilustrativos desde el ancla de 40,272 h (2026-09-03) hasta 2030-01-01 con H(t)=40,27 h×2^(Δt/meses): duplicación 24 meses → 127,7 h (5,3 días); 7 meses → 2.103,4 h (87,6 días); 3,61275 meses → 85.822 h (9,8 años). 3) Epoch AI, Figura 2 (GPQA Diamond, nivel 75 %, 8 modelos; coste por pregunta): o3 high 2025-01-31 0,298906 US$ → GPT-5.6 Luna low 2026-07-09 0,000412 US$ = 725,5× en 524 días (17,2 meses). Informe Epoch: −47 % por trimestre (~13×/año), 4× ADN, 6× cómputo, 18× baterías, 54× electricidad. 4) Cultura de Iain M. Banks (diez libros, 1987-2012): sociedad postescasez sin dinero; «el dinero es un signo de pobreza» (A Gift from the Culture, 1991); en Look to Windward las entradas reales generan intercambios monetarios. No hay mediciones públicas de modelos de diciembre de 2026 en estas series; el gráfico marca hoy, 18-12-2026. Escenarios 2030: aritmética ilustrativa, no previsiones.",
     "type": "news",
     "format": "analisis",
     "topic": "otro",
     "mapSlug": null,
     "sourceUrls": [
-      "https://metr.org/time-horizons",
       "https://metr.org/blog/2026-11-20-q4-2026-capability-update/",
-      "https://epoch.ai/data/charts/llm-inference-price-trends/lowest_price_models_data.csv",
+      "https://metr.org/assets/images/q4-2026-capability-update/cad6b5d98261f80c.json",
       "https://epoch.ai/publications/the-plunging-price-of-thought",
+      "https://github.com/droodman/inference-cost/",
       "https://theculture.adactio.com/",
       "https://www.thenewatlantis.com/publications/the-ambiguous-utopia-of-iain-m-banks",
       "https://en.wikipedia.org/wiki/The_Culture",
@@ -21,14 +21,14 @@
       "es": {
         "slug": "era-postescasez-the-culture",
         "url": "/news/era-postescasez-the-culture/",
-        "title": "El horizonte de la IA se duplica cada 188 días: ¿llega la Cultura?",
-        "description": "La Cultura de Iain M. Banks no tiene dinero. Tres gráficos con datos de METR y Epoch AI miden la velocidad de la IA, el precio de pensar y tres futuros."
+        "title": "El horizonte de la IA se duplica cada 110 días: ¿llega la Cultura?",
+        "description": "La Cultura de Iain M. Banks no tiene dinero. Tres gráficos con datos de 2026 de METR y Epoch AI miden la velocidad de la IA, el precio de pensar y tres futuros."
       },
       "en": {
         "slug": "post-scarcity-culture-era",
         "url": "/en/news/post-scarcity-culture-era/",
-        "title": "AI's task horizon doubles every 188 days. Does the Culture arrive?",
-        "description": "Iain M. Banks's Culture has no money. Three charts using METR and Epoch AI data measure AI's speed, the price of thought and three possible futures for money."
+        "title": "AI's task horizon doubles every 110 days. Does the Culture arrive?",
+        "description": "Iain M. Banks's Culture has no money. Three charts using 2026 METR and Epoch AI data measure AI's speed, the price of thought and three possible futures."
       }
     }
   },
