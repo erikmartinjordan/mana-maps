@@ -548,7 +548,7 @@
   reutilizarlos al reabrir el PDF; permitir guardar un «set» de callouts como
   plantilla. Criterio: cerrar y reabrir el modal no pierde las anotaciones.
 
-- [ ] **Más plantillas y formatos**: informe de 2 páginas con portada, A5,
+- [x] **Más plantillas y formatos**: informe de 2 páginas con portada, A5, (18-12)
   Carta/Tabloide y «solo mapa». Reutilizar el motor actual y añadir selector de
   tamaño y orientación. Criterio: elegir formato sin romper el encuadre.
 
