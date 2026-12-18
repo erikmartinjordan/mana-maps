@@ -1,15 +1,18 @@
 [
   {
     "date": "2026-12-18",
-    "event": "Análisis propio sin noticia de referencia (18-12-2026). Relectura de la Cultura de Iain M. Banks (diez libros, 1987-2012: nueve novelas y un libro de relatos) a partir de A Few Notes on the Culture (1994), The New Atlantis (2009), The Encyclopedia of Science Fiction y las novelas citadas: sociedad interestelar postescasez, sin dinero ni salarios, gobernada por Mentes (IA superinteligentes) que administran recursos, Orbitals y GSV; el dicho «el dinero es un signo de pobreza» y el episodio de las entradas reales en Look to Windward muestran que el dinero desaparece donde no hay escasez y reaparece en bienes posicionales. Escenarios cualitativos (no previsiones) según la velocidad de la AGI/ASI (definiciones de IBM, consulta 18-12-2026): AGI lenta -> abundancia de tareas y persistencia del dinero en recursos físicos; AGI rápida -> ASI compartida (presión hacia la desmonetización de lo básico) o ASI capturada (dinero como llave del cómputo, la energía y los robots); IA estancada o desigual -> automatización sin abundancia y dinero como peaje de acceso. AGI y ASI son conceptos hipotéticos sin definición cerrada ni fecha.",
+    "event": "Análisis propio sin noticia de referencia (18-12-2026), con tres gráficos SVG generados a partir de datos descargados el 18-12-2026. 1) METR Time Horizon 1.1 (26 modelos; GPT-2 2019-02-14 p50 0,053778 min = 3,2 s; Claude Mythos Preview 2026-04-07 p50 1.044,780145 min = 17,41 h; ratio ~19.400×). Ajuste log-lineal propio sobre los 17 modelos de frontera con p50 ≤960 min (16 h): duplicación 187,8 días, R²=0,935. METR Q4 2026 informa de 3,61 meses (110 días) en suite combinada TH1.1+TH2. Escenarios propios (aritmética ilustrativa, no previsión) desde el ancla de 17,41 h (2026-04-07) hasta 2030-01-01 con H(t)=17,41 h×2^(Δt/meses): duplicación 24 meses → 63,6 h (2,65 días); 7 meses → 1.476,9 h (61,5 días); 3,6 meses → 97.850,5 h (11,2 años). 2) Epoch AI, LLM inference price trends (CSV; MMLU, umbral GPT-4-0314, 5 modelos): 37,50 US$/millón tokens (2023-03-14) → 0,175 US$/millón (2025-02-05) = 214,3× en 694 días (22,8 meses); informe Epoch 2026-09-22: −47 % por trimestre (~13×/año), 4× ADN, 6× cómputo, 18× baterías, 54× electricidad. 3) Cultura de Iain M. Banks (diez libros, 1987-2012: nueve novelas y un libro de relatos): sociedad interestelar postescasez sin dinero, Mentes que administran recursos; «el dinero es un signo de pobreza» (A Gift from the Culture, 1991); en Look to Windward las entradas reales generan intercambios monetarios; The Player of Games y prestigio. Escenarios 2030: lentos/medios/rápidos según velocidad de duplicación; no son predicciones ni definen AGI/ASI.",
     "type": "news",
     "format": "analisis",
     "topic": "otro",
     "mapSlug": null,
     "sourceUrls": [
+      "https://metr.org/time-horizons",
+      "https://metr.org/blog/2026-11-20-q4-2026-capability-update/",
+      "https://epoch.ai/data/charts/llm-inference-price-trends/lowest_price_models_data.csv",
+      "https://epoch.ai/publications/the-plunging-price-of-thought",
       "https://theculture.adactio.com/",
       "https://www.thenewatlantis.com/publications/the-ambiguous-utopia-of-iain-m-banks",
-      "https://sf-encyclopedia.com/entry/banks_iain_m",
       "https://en.wikipedia.org/wiki/The_Culture",
       "https://www.ibm.com/think/topics/artificial-general-intelligence",
       "https://www.ibm.com/think/topics/artificial-superintelligence"
@@ -18,14 +21,14 @@
       "es": {
         "slug": "era-postescasez-the-culture",
         "url": "/news/era-postescasez-the-culture/",
-        "title": "Iain Banks imaginó un mundo sin dinero. ¿Qué IA haría falta?",
-        "description": "La Cultura de Iain M. Banks no tiene dinero: es una utopía postescasez gobernada por Mentes. Tres escenarios según la velocidad de la AGI y la ASI, y el dinero."
+        "title": "El horizonte de la IA se duplica cada 188 días: ¿llega la Cultura?",
+        "description": "La Cultura de Iain M. Banks no tiene dinero. Tres gráficos con datos de METR y Epoch AI miden la velocidad de la IA, el precio de pensar y tres futuros."
       },
       "en": {
         "slug": "post-scarcity-culture-era",
         "url": "/en/news/post-scarcity-culture-era/",
-        "title": "Iain Banks imagined a world without money. What AI would it take?",
-        "description": "Iain M. Banks's Culture has no money: a post-scarcity utopia run by Minds. Three scenarios for how fast AGI and ASI arrive and what happens to money in each."
+        "title": "AI's task horizon doubles every 188 days. Does the Culture arrive?",
+        "description": "Iain M. Banks's Culture has no money. Three charts using METR and Epoch AI data measure AI's speed, the price of thought and three possible futures for money."
       }
     }
   },
