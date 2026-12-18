@@ -1,5 +1,40 @@
 [
   {
+    "date": "2026-12-18",
+    "event": "Análisis propio sin noticia de referencia (18-12-2026). Banco Mundial WDI (WLD, consulta 18-12-2026): pobreza internacional SI.POV.DDAY 10,1 % en 2024 (línea 3,00 US$/día, PPA 2021; indicador revisado, no comparable con ediciones anteriores); población 2024 8.142.081.411; 10,1 % = 822,4 millones. Sin electricidad (1 − 0,919277) × 8.142.081.411 = 657,3 millones (acceso 91,9277 %, 2024). Subnutrición 8,1 % = 659,5 millones. Sin internet (1 − 0,741) × 8.216.360.214 = 2.128,0 millones (uso 74,1 %, 2025). CO2 4,6931 t/cáp (2024) × 8.142.081.411 = 38,2 Gt CO2e (sin LULUCF). Esperanza de vida 73,48 años y mortalidad <5 37,4/1.000 (2024). IRENA (2026) vía OWID, LCOE mundial 2010→2025 en US$ constantes de 2025: solar 0,40771458→0,043538958 $/kWh (−89,3 %, factor 9,36); eólica terrestre 0,113624774→0,032949988 (−71,0 %); marina 0,20842612→0,07790795 (−62,6 %). AIE Global Critical Minerals Outlook 2026: inversión −9 % en 2025; litio más que triplicado a 2040 (STEPS); déficit de cobre ~25 % en 2035. GeoJSON del mapa Gini (205 elementos, 171 con valor, años 1992-2025): mediana no ponderada 35,3; ≥40: 45; ≥50: 11; <30: 33; España 33,4 (2023), EE. UU. 41,8 (2024), Colombia 54,4 (2024), Sudáfrica 54,1 (2022), Haití 60,5 (2012), India 23,0 (2023). Escenarios 2035, 2050 y 2100: ficción y extrapolación cualitativa, no previsiones.",
+    "type": "news",
+    "format": "analisis",
+    "topic": "otro",
+    "mapSlug": "gini-index-world",
+    "sourceUrls": [
+      "https://data.worldbank.org/indicator/SI.POV.DDAY",
+      "https://data.worldbank.org/indicator/SP.POP.TOTL",
+      "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS",
+      "https://data.worldbank.org/indicator/IT.NET.USER.ZS",
+      "https://data.worldbank.org/indicator/SN.ITK.DEFC.ZS",
+      "https://data.worldbank.org/indicator/EN.GHG.CO2.PC.CE.AR5",
+      "https://data.worldbank.org/indicator/SP.DYN.LE00.IN",
+      "https://data.worldbank.org/indicator/SH.DYN.MORT",
+      "https://ourworldindata.org/grapher/levelized-cost-of-energy",
+      "https://www.iea.org/reports/global-critical-minerals-outlook-2026",
+      "https://ourworldindata.org/grapher/gini-coefficient-wb"
+    ],
+    "translations": {
+      "es": {
+        "slug": "era-postescasez-the-culture",
+        "url": "/news/era-postescasez-the-culture/",
+        "title": "La era postescasez: qué falta para una sociedad tipo Cultura",
+        "description": "Análisis propio: el 10,1% vive en pobreza internacional y 657 millones sin electricidad. El mapa Gini y datos del Banco Mundial, IRENA y la AIE miden la brecha."
+      },
+      "en": {
+        "slug": "post-scarcity-culture-era",
+        "url": "/en/news/post-scarcity-culture-era/",
+        "title": "The post-scarcity era: what a Culture-style society still lacks",
+        "description": "Own analysis: 10.1% live in international poverty and 657 million lack electricity. The Gini map plus World Bank, IRENA and IEA data measure the global gap."
+      }
+    }
+  },
+  {
     "date": "2026-12-17",
     "event": "Colombia acordó el 15-12-2026 subir el salario mínimo un 10,1% hasta 1.927.746 COP/mes desde el 1-1-2027 (auxilio de transporte +18,13%, a 294.254 COP; total 2.222.000 COP), primera concertación en tres años; inflación anual de noviembre 6,62% (DANE), 3,48 puntos por debajo del alza. México pactó el 7-12-2026 un alza del 10,5% general (de 315,04 a 348,12 MXN/día; 10.588,65 MXN/mes) y del 5% en la Zona Libre de la Frontera Norte (462,91 MXN/día; 14.080,18 MXN/mes), con inflación de noviembre del 3,96% (El País). España aprobó el Real Decreto 1013/2026 (BOE 19-11-2026): SMI 2027 de 1.286 EUR/mes en 14 pagas, 18.004 EUR/año, 42,87 EUR/día, +5,3% sobre 1.221 EUR; IPC de noviembre 4,0% (INE). Cálculo propio sobre el GeoJSON del mapa de salario mínimo (OIT/ILOSTAT EAR_INEE_NOC_NB_A + Banco Mundial WDI PA.NUS.FCRF, 2024; descargado 17-12-2026; 205 países): salario mínimo anual en USD España 17.184, México 4.240, Colombia 3.829; ratios 17.184/4.240 = 4,05 y 17.184/3.829 = 4,49; 4.240/3.829 = 1,107 (+10,7%). Diferencias frente a inflación en puntos: España 5,3 - 4,0 = 1,3; México 10,5 - 3,96 = 6,54; Colombia 10,1 - 6,62 = 3,48.",
     "type": "news",
