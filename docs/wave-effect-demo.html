@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · Onda en el mapa al insertar un punto</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root { --brand: #e8b86d; --ink: #1f2937; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f172a; color: #e5e7eb; }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 14px 20px; background: #0b1220; border-bottom: 1px solid #1e293b;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  header p { margin: 0; font-size: 13px; color: #94a3b8; }
+
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid #334155; background: #1e293b; color: #e5e7eb;
+    font: 600 13px/1 inherit; transition: all .15s;
+  }
+  .btn:hover { background: #273449; }
+  .btn.active { background: var(--brand); color: #1a1205; border-color: var(--brand); }
+  .btn svg { width: 15px; height: 15px; }
+
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #map { position: absolute; inset: 0; background: #111827; }
+  .draw-point-mode { cursor: crosshair; }
+
+  .hint {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+    z-index: 900; padding: 9px 16px; border-radius: 999px;
+    background: rgba(15, 23, 42, .88); backdrop-filter: blur(6px);
+    border: 1px solid #334155; color: #e2e8f0; font-size: 13px;
+    pointer-events: none; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+
+  /* Marker pop-in */
+  .marker-pop {
+    animation: marker-pop .42s cubic-bezier(.2, 1.5, .45, 1) both;
+    transform-origin: 50% 100%;
+  }
+  @keyframes marker-pop {
+    0%   { transform: scale(0) translateY(-10px); opacity: 0; }
+    62%  { transform: scale(1.16); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  .leaflet-container { background: #111827; font-family: inherit; }
+  .leaflet-popup-content-wrapper { border-radius: 10px; }
+  .leaflet-popup-content { margin: 10px 14px; font-size: 13px; font-weight: 600; color: var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Onda en el mapa al insertar un punto</h1>
+    <p>Haz clic en el mapa: una onda suave sale del punto y recorre el mapa de fondo.</p>
+  </div>
+  <div class="toolbar">
+    <button class="btn active" id="btn-point">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>
+      </svg>
+      Punto
+    </button>
+    <button class="btn" id="btn-replay">Repetir onda</button>
+    <button class="btn" id="btn-clear">Limpiar</button>
+  </div>
+</header>
+
+<div class="stage">
+  <div id="map"></div>
+  <div class="hint" id="hint">Haz clic en el mapa para insertar un punto y ver la onda</div>
+</div>
+
+<!-- Filtro SVG: mapa de desplazamiento radial + feDisplacementMap -->
+<svg id="wave-svg" width="0" height="0" style="position:absolute;visibility:hidden" aria-hidden="true">
+  <defs>
+    <filter id="map-wave-filter" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB">
+      <feImage id="map-wave-map" x="0" y="0" width="100" height="100" preserveAspectRatio="none" result="disp"/>
+      <feDisplacementMap id="map-wave-disp" in="SourceGraphic" in2="disp" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var BRAND = '#e8b86d';
+  var pointMode = true;
+  var lastLatLng = null;
+
+  // ── Map (Madrid, como el editor) ──────────────────────────
+  var map = L.map('map', { zoomControl: true, attributionControl: true })
+    .setView([40.4168, -3.7038], 13);
+
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: '&copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
+  }).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19
+  }).addTo(map);
+
+  // ── Marker icon (pin con color de marca) ──────────────────
+  function makePin(color) {
+    var html =
+      '<svg class="marker-pop" xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42">' +
+        '<path d="M17 1.6C8.9 1.6 2.6 7.9 2.6 15.9c0 10.2 12.2 23.2 13.5 24.6a1.2 1.2 0 0 0 1.8 0C19.2 39.1 31.4 26.1 31.4 15.9 31.4 7.9 25.1 1.6 17 1.6z" ' +
+          'fill="' + color + '" stroke="#fff" stroke-width="2.2" filter="drop-shadow(0 3px 5px rgba(0,0,0,.45))"/>' +
+        '<circle cx="17" cy="15.5" r="5.4" fill="#fff" fill-opacity=".95"/>' +
+      '</svg>';
+    return L.divIcon({
+      html: html, className: '',
+      iconSize: [34, 42], iconAnchor: [17, 40], popupAnchor: [0, -38]
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // WAVE ON THE BACKGROUND MAP
+  // Genera un mapa de desplazamiento radial (canvas → feImage)
+  // y lo usa con feDisplacementMap sobre el pane del mapa.
+  // La onda sale del punto insertado y recorre el mapa.
+  // ═══════════════════════════════════════════════════════════
+  var mapEl = document.getElementById('map');
+  var mapPane = mapEl.querySelector('.leaflet-tile-pane');
+  var filterEl = document.getElementById('map-wave-filter');
+  var feImage = document.getElementById('map-wave-map');
+  var feDisp = document.getElementById('map-wave-disp');
+
+  var RES = 200;                         // resolución del mapa de desplazamiento
+  var dispCanvas = document.createElement('canvas');
+  dispCanvas.width = RES; dispCanvas.height = RES;
+  var dispCtx = dispCanvas.getContext('2d');
+  var imgData = dispCtx.createImageData(RES, RES);
+
+  // Precalcula direcciones/radios normalizados para cada píxel del canvas.
+  // Se recalcula al cambiar el punto de origen.
+  var field = null;
+
+  function buildField(originX, originY, sizeX, sizeY) {
+    // Normalizamos por la altura para que la onda sea circular en pantalla.
+    var aspect = sizeX / sizeY;
+    var ox = originX / sizeX * aspect;
+    var oy = originY / sizeY;
+    var dirX = new Float32Array(RES * RES);
+    var dirY = new Float32Array(RES * RES);
+    var dist = new Float32Array(RES * RES);
+    var i = 0;
+    for (var y = 0; y < RES; y++) {
+      var ny = (y + 0.5) / RES;
+      for (var x = 0; x < RES; x++, i++) {
+        var nx = (x + 0.5) / RES * aspect;
+        var dx = nx - ox;
+        var dy = ny - oy;
+        var r = Math.sqrt(dx * dx + dy * dy);
+        if (r < 1e-5) { dirX[i] = 0; dirY[i] = 0; dist[i] = 0; }
+        else { dirX[i] = dx / r; dirY[i] = dy / r; dist[i] = r; }
+      }
+    }
+    // Radio máximo necesario para cubrir toda la vista desde el origen
+    var maxR = 0;
+    var corners = [[0, 0], [aspect, 0], [0, 1], [aspect, 1]];
+    for (var c = 0; c < corners.length; c++) {
+      var cdx = corners[c][0] - ox, cdy = corners[c][1] - oy;
+      maxR = Math.max(maxR, Math.sqrt(cdx * cdx + cdy * cdy));
+    }
+    field = { dirX: dirX, dirY: dirY, dist: dist, maxR: maxR };
+  }
+
+  var MAX_SHIFT_PX = 28;   // píxeles de desplazamiento máximos
+  var WAVE_SPEED = 2.0;    // recorrido de la cresta (en alturas de pantalla / ciclo)
+  var LOBE = 24;           // frecuencia radial (número de ondas visibles)
+
+  // Renderiza el mapa de desplazamiento para un progreso 0..1
+  function renderDisplacement(progress) {
+    if (!field) return;
+    var data = imgData.data;
+    var dirX = field.dirX, dirY = field.dirY, dist = field.dist;
+    var waveR = progress * Math.max(WAVE_SPEED, field.maxR + 0.35);
+    var t = Math.max(0, Math.min(1, progress));
+    var fade = Math.pow(1 - t, 0.9);
+    var ringWidth = 0.32 + 0.16 * t;
+
+    for (var i = 0, p = 0; i < RES * RES; i++, p += 4) {
+      var r = dist[i];
+      // Anillo gaussiano centrado en el frente de onda
+      var dRing = (r - waveR) / ringWidth;
+      var envelope = Math.exp(-dRing * dRing);
+      // Oscilación senoidal dentro del anillo
+      var wave = Math.sin((r - waveR) * LOBE) * envelope * fade;
+      var amp = wave * 0.95; // -0.95..0.95 → satura suave hacia ±1
+      if (amp > 1) amp = 1; else if (amp < -1) amp = -1;
+
+      var vx = dirX[i] * amp;
+      var vy = dirY[i] * amp;
+      data[p]     = 128 + vx * 127; // R: desplazamiento X
+      data[p + 1] = 128 + vy * 127; // G: desplazamiento Y
+      data[p + 2] = 128;
+      data[p + 3] = 255;
+    }
+    dispCtx.putImageData(imgData, 0, 0);
+    var url = dispCanvas.toDataURL('image/png');
+    feImage.setAttribute('href', url);
+    feImage.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+  }
+
+  var waveAnim = null;
+
+  function triggerMapWave(latlng) {
+    var rect = mapEl.getBoundingClientRect();
+    var w = Math.round(rect.width), h = Math.round(rect.height);
+    var pt = map.latLngToContainerPoint(latlng);
+
+    // Región del filtro = tamaño del mapa (en userSpaceOnUse)
+    filterEl.setAttribute('width', w);
+    filterEl.setAttribute('height', h);
+    feImage.setAttribute('width', w);
+    feImage.setAttribute('height', h);
+    feDisp.setAttribute('scale', MAX_SHIFT_PX);
+
+    buildField(pt.x, pt.y, w, h);
+
+    // Aplicar el filtro solo al pane del mapa (teselas + marcadores);
+    // los controles de Leaflet quedan intactos y nítidos.
+    mapPane.style.filter = 'url(#map-wave-filter)';
+
+    var DURATION = 1150;
+    var start = performance.now();
+
+    if (waveAnim) cancelAnimationFrame(waveAnim);
+
+    function frame(now) {
+      var progress = (now - start) / DURATION;
+      if (progress >= 1) {
+        mapPane.style.filter = '';
+        feDisp.setAttribute('scale', '0');
+        waveAnim = null;
+        return;
+      }
+      renderDisplacement(progress);
+      waveAnim = requestAnimationFrame(frame);
+    }
+    waveAnim = requestAnimationFrame(frame);
+  }
+
+  // ── Insert point ──────────────────────────────────────────
+  function addPoint(latlng) {
+    lastLatLng = latlng;
+    var marker = L.marker(latlng, { icon: makePin(BRAND) });
+    marker.bindPopup('<strong>Nuevo punto</strong>');
+    marker.addTo(map);
+    triggerMapWave(latlng);
+  }
+
+  // ── UI ────────────────────────────────────────────────────
+  var hint = document.getElementById('hint');
+  var btnPoint = document.getElementById('btn-point');
+
+  function setPointMode(on) {
+    pointMode = on;
+    btnPoint.classList.toggle('active', on);
+    mapEl.classList.toggle('draw-point-mode', on);
+    hint.textContent = on
+      ? 'Haz clic en el mapa para insertar un punto y ver la onda'
+      : 'Herramienta desactivada';
+  }
+
+  btnPoint.addEventListener('click', function () { setPointMode(!pointMode); });
+
+  map.on('click', function (e) {
+    if (!pointMode) return;
+    addPoint(e.latlng);
+  });
+
+  document.getElementById('btn-replay').addEventListener('click', function () {
+    triggerMapWave(lastLatLng || map.getCenter());
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', function () {
+    map.eachLayer(function (l) { if (l instanceof L.Marker) map.removeLayer(l); });
+  });
+
+  // Hook de depuración para inspeccionar un fotograma concreto (p. ej. 0.35)
+  window.__waveDemo = {
+    pauseAt: function (progress, lat, lng) {
+      if (waveAnim) { cancelAnimationFrame(waveAnim); waveAnim = null; }
+      var ll = (lat != null) ? L.latLng(lat, lng) : (lastLatLng || map.getCenter());
+      var rect = mapEl.getBoundingClientRect();
+      var w = Math.round(rect.width), h = Math.round(rect.height);
+      var pt = map.latLngToContainerPoint(ll);
+      filterEl.setAttribute('width', w); filterEl.setAttribute('height', h);
+      feImage.setAttribute('width', w); feImage.setAttribute('height', h);
+      feDisp.setAttribute('scale', MAX_SHIFT_PX);
+      buildField(pt.x, pt.y, w, h);
+      renderDisplacement(progress);
+      mapPane.style.filter = 'url(#map-wave-filter)';
+    },
+    resume: function () {
+      mapPane.style.filter = '';
+      feDisp.setAttribute('scale', '0');
+    }
+  };
+
+  // Ejemplo inicial para que se vea el efecto nada más abrir
+  addPoint(L.latLng(40.4168, -3.7038));
+})();
+</script>
+</body>
+</html>

@@ -64,6 +64,7 @@ function initGlobe() {
     });
 
     globeMap.on('click', onGlobeFeatureClick);
+    globeMap.on('click', onGlobePointClick);
     globeMap.on('rotate', updateCompassIcon);
 
     setTimeout(function() { if (globeMap) globeMap.resize(); }, 300);
@@ -467,8 +468,24 @@ function _globePopupProps(props) {
   return out;
 }
 
+// Herramienta Punto en el globo 3D: añade el punto al grupo activo y lanza
+// la onda sobre el canvas del globo.
+async function onGlobePointClick(e) {
+  if (typeof activeBase === 'undefined' || activeBase !== 'globe') return;
+  if (typeof activeTool === 'undefined' || activeTool !== 'point') return;
+  if (window.manaSharedAccess && window.manaSharedAccess.canEdit === false) return;
+  if (globePopup) { globePopup.remove(); globePopup = null; }
+  if (typeof stopAll === 'function') stopAll();
+  const m = (typeof insertPointAt === 'function')
+    ? await insertPointAt(L.latLng(e.lngLat.lat, e.lngLat.lng))
+    : null;
+  if (!m) return;
+  if (typeof manaWaveOnGlobe === 'function') manaWaveOnGlobe(globeMap, e.lngLat);
+}
+
 function onGlobeFeatureClick(e) {
   if (!globeMap || (typeof activeBase !== 'undefined' && activeBase !== 'globe')) return;
+  if (typeof activeTool !== 'undefined' && activeTool === 'point') return;
   var layers = _globePopupLayers();
   if (!layers.length) return;
 

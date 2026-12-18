@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mana-maps-pwa-v89';
+const CACHE_NAME = 'mana-maps-pwa-v90';
 const PRECACHE_URLS = [
   '/',
   '/map/',
@@ -38,13 +38,14 @@ const PRECACHE_URLS = [
   '/js/map-preview.js?v=1791708010',
   '/js/vector-renderer.js?v=1791708010',
   '/js/stats.js?v=1776927826',
-  '/js/globe.js?v=20261125c',
+  '/js/wave-effect.js?v=20261218',
+  '/js/globe.js?v=20261218',
   '/js/globe-hand-variants.js?v=2',
   '/js/globe-hand-3d.js?v=8',
   '/js/globe-hand.js?v=16',
   'https://unpkg.com/three@0.128.0/build/three.min.js',
-  '/js/tools.js?v=20261205b',
-  '/js/context-menu.js?v=20261204c',
+  '/js/tools.js?v=20261218',
+  '/js/context-menu.js?v=20261218',
   '/js/import-export.js?v=20261204',
   '/js/chat.js?v=1776927827',
   '/js/undo-redo.js?v=1776927827',

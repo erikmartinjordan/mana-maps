@@ -1,6 +1,6 @@
 // ── tools.js ─ Drawing tools, ruler & geometry editing ──
 
-let activeTool = null, drawHandler = null;
+let activeTool = null, drawHandler = null, _pointClickHandler = null;
 
 // ── Numbered vertex handles (draw + edit) ─────────────────────
 // Replace Leaflet.draw's default square markers with numbered badges.
@@ -80,6 +80,7 @@ function stopAll() {
   _resetSelectedRouteFlow();
   stopRuler();
   if (_selectMode) stopSelect();
+  if (_pointClickHandler) { map.off('click', _pointClickHandler); _pointClickHandler = null; }
   document.getElementById('draw-hint').style.display = 'none';
   document.getElementById('map').classList.remove('draw-point-mode');
   document.querySelectorAll('.draw-btn').forEach(b => b.classList.remove('active'));
@@ -87,6 +88,22 @@ function stopAll() {
   if (tbRuler) tbRuler.classList.remove('active');
   _setDrawnLayersClickable(true);
   activeTool = null;
+}
+
+// Crea un punto en el mapa y lo añade al grupo activo. Compartido por el
+// dibujo en 2D, el globo 3D y el menú contextual.
+async function insertPointAt(latlng) {
+  stopAll();
+  const name = await askName(t('name_point'), t('default_point_name'));
+  if (name === null) return null;
+  if (typeof pushUndo === 'function') pushUndo();
+  const icon = makeMarkerIcon(drawColor, markerType);
+  const m = L.marker(latlng, { icon });
+  m._manaName = name; m._manaColor = drawColor; m._manaMarkerType = markerType;
+  m.bindPopup('<strong>' + name + '</strong>');
+  addDrawnLayerToGroup(m);
+  if (typeof refreshGlobeLayers === 'function') refreshGlobeLayers();
+  return m;
 }
 
 function setTool(tool) {
@@ -119,17 +136,16 @@ function setTool(tool) {
     getOrCreateActiveGroup('point');
     hint.textContent = t('hint_point');
     document.getElementById('map').classList.add('draw-point-mode');
-    map.once('click', async e => {
-      stopAll();
-      const name = await askName(t('name_point'), t('default_point_name'));
-      if (name === null) return;
-      if (typeof pushUndo === 'function') pushUndo();
-      const icon = makeMarkerIcon(drawColor, markerType);
-      const m = L.marker(e.latlng, { icon });
-      m._manaName = name; m._manaColor = drawColor; m._manaMarkerType = markerType;
-      m.bindPopup('<strong>' + name + '</strong>');
-      addDrawnLayerToGroup(m);
-    });
+    // En el globo 3D el clic lo gestiona globe.js (onGlobePointClick).
+    if (typeof activeBase === 'undefined' || activeBase !== 'globe') {
+      _pointClickHandler = async e => {
+        _pointClickHandler = null;
+        const m = await insertPointAt(e.latlng);
+        if (!m) return;
+        if (typeof manaWaveOnMap === 'function') manaWaveOnMap(map, e.latlng);
+      };
+      map.once('click', _pointClickHandler);
+    }
   } else if (tool === 'line') {
     // Ensure active group is compatible with lines
     getOrCreateActiveGroup('line');

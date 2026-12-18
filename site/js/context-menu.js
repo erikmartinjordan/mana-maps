@@ -701,6 +701,7 @@ async function ctxAddPoint() {
   m._manaMarkerType = markerType;
   m.bindPopup('<strong>' + name + '</strong>');
   addDrawnLayerToGroup(m);
+  if (typeof manaWaveOnMap === 'function') manaWaveOnMap(map, ctxLatLng);
   stats();
   if (typeof saveState === 'function') saveState();
 }
