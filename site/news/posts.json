@@ -1,36 +1,31 @@
 [
   {
     "date": "2026-12-18",
-    "event": "Análisis propio sin noticia de referencia (18-12-2026). Banco Mundial WDI (WLD, consulta 18-12-2026): pobreza internacional SI.POV.DDAY 10,1 % en 2024 (línea 3,00 US$/día, PPA 2021; indicador revisado, no comparable con ediciones anteriores); población 2024 8.142.081.411; 10,1 % = 822,4 millones. Sin electricidad (1 − 0,919277) × 8.142.081.411 = 657,3 millones (acceso 91,9277 %, 2024). Subnutrición 8,1 % = 659,5 millones. Sin internet (1 − 0,741) × 8.216.360.214 = 2.128,0 millones (uso 74,1 %, 2025). CO2 4,6931 t/cáp (2024) × 8.142.081.411 = 38,2 Gt CO2e (sin LULUCF). Esperanza de vida 73,48 años y mortalidad <5 37,4/1.000 (2024). IRENA (2026) vía OWID, LCOE mundial 2010→2025 en US$ constantes de 2025: solar 0,40771458→0,043538958 $/kWh (−89,3 %, factor 9,36); eólica terrestre 0,113624774→0,032949988 (−71,0 %); marina 0,20842612→0,07790795 (−62,6 %). AIE Global Critical Minerals Outlook 2026: inversión −9 % en 2025; litio más que triplicado a 2040 (STEPS); déficit de cobre ~25 % en 2035. GeoJSON del mapa Gini (205 elementos, 171 con valor, años 1992-2025): mediana no ponderada 35,3; ≥40: 45; ≥50: 11; <30: 33; España 33,4 (2023), EE. UU. 41,8 (2024), Colombia 54,4 (2024), Sudáfrica 54,1 (2022), Haití 60,5 (2012), India 23,0 (2023). Escenarios 2035, 2050 y 2100: ficción y extrapolación cualitativa, no previsiones.",
+    "event": "Análisis propio sin noticia de referencia (18-12-2026). Relectura de la Cultura de Iain M. Banks (diez libros, 1987-2012: nueve novelas y un libro de relatos) a partir de A Few Notes on the Culture (1994), The New Atlantis (2009), The Encyclopedia of Science Fiction y las novelas citadas: sociedad interestelar postescasez, sin dinero ni salarios, gobernada por Mentes (IA superinteligentes) que administran recursos, Orbitals y GSV; el dicho «el dinero es un signo de pobreza» y el episodio de las entradas reales en Look to Windward muestran que el dinero desaparece donde no hay escasez y reaparece en bienes posicionales. Escenarios cualitativos (no previsiones) según la velocidad de la AGI/ASI (definiciones de IBM, consulta 18-12-2026): AGI lenta -> abundancia de tareas y persistencia del dinero en recursos físicos; AGI rápida -> ASI compartida (presión hacia la desmonetización de lo básico) o ASI capturada (dinero como llave del cómputo, la energía y los robots); IA estancada o desigual -> automatización sin abundancia y dinero como peaje de acceso. AGI y ASI son conceptos hipotéticos sin definición cerrada ni fecha.",
     "type": "news",
     "format": "analisis",
     "topic": "otro",
-    "mapSlug": "gini-index-world",
+    "mapSlug": null,
     "sourceUrls": [
-      "https://data.worldbank.org/indicator/SI.POV.DDAY",
-      "https://data.worldbank.org/indicator/SP.POP.TOTL",
-      "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS",
-      "https://data.worldbank.org/indicator/IT.NET.USER.ZS",
-      "https://data.worldbank.org/indicator/SN.ITK.DEFC.ZS",
-      "https://data.worldbank.org/indicator/EN.GHG.CO2.PC.CE.AR5",
-      "https://data.worldbank.org/indicator/SP.DYN.LE00.IN",
-      "https://data.worldbank.org/indicator/SH.DYN.MORT",
-      "https://ourworldindata.org/grapher/levelized-cost-of-energy",
-      "https://www.iea.org/reports/global-critical-minerals-outlook-2026",
-      "https://ourworldindata.org/grapher/gini-coefficient-wb"
+      "https://theculture.adactio.com/",
+      "https://www.thenewatlantis.com/publications/the-ambiguous-utopia-of-iain-m-banks",
+      "https://sf-encyclopedia.com/entry/banks_iain_m",
+      "https://en.wikipedia.org/wiki/The_Culture",
+      "https://www.ibm.com/think/topics/artificial-general-intelligence",
+      "https://www.ibm.com/think/topics/artificial-superintelligence"
     ],
     "translations": {
       "es": {
         "slug": "era-postescasez-the-culture",
         "url": "/news/era-postescasez-the-culture/",
-        "title": "La era postescasez: qué falta para una sociedad tipo Cultura",
-        "description": "Análisis propio: el 10,1% vive en pobreza internacional y 657 millones sin electricidad. El mapa Gini y datos del Banco Mundial, IRENA y la AIE miden la brecha."
+        "title": "Iain Banks imaginó un mundo sin dinero. ¿Qué IA haría falta?",
+        "description": "La Cultura de Iain M. Banks no tiene dinero: es una utopía postescasez gobernada por Mentes. Tres escenarios según la velocidad de la AGI y la ASI, y el dinero."
       },
       "en": {
         "slug": "post-scarcity-culture-era",
         "url": "/en/news/post-scarcity-culture-era/",
-        "title": "The post-scarcity era: what a Culture-style society still lacks",
-        "description": "Own analysis: 10.1% live in international poverty and 657 million lack electricity. The Gini map plus World Bank, IRENA and IEA data measure the global gap."
+        "title": "Iain Banks imagined a world without money. What AI would it take?",
+        "description": "Iain M. Banks's Culture has no money: a post-scarcity utopia run by Minds. Three scenarios for how fast AGI and ASI arrive and what happens to money in each."
       }
     }
   },
