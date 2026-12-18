@@ -28,6 +28,55 @@ test('gallery loads without errors and shows empty state when Firebase is unavai
   expect(pageErrors, `Unexpected runtime errors:\n${pageErrors.join('\n')}`).toEqual([]);
 });
 
+test('gallery keeps skeletons instead of flashing the empty state while loading', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await page.route(EXTERNAL_CDN, (route) => route.abort());
+
+  let releaseRest;
+  let markRestStarted;
+  const restStarted = new Promise((resolve) => { markRestStarted = resolve; });
+
+  // Mantiene la consulta REST en vuelo para comprobar qué se ve mientras carga.
+  // En la primera carga, DOMContentLoaded dispara mana:langchange desde i18n.js;
+  // la galería no debe interpretar «aún sin datos» como «galería vacía».
+  await page.route(/firestore\.googleapis\.com\/.*:runQuery/, async (route) => {
+    markRestStarted();
+    await new Promise((resolve) => { releaseRest = resolve; });
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          document: {
+            name: 'projects/demo/databases/(default)/documents/maps/mapa-uno',
+            fields: {
+              slug: { stringValue: 'mapa-uno' },
+              title: { stringValue: 'Mapa uno' },
+              isPublished: { booleanValue: true },
+              createdAtMs: { integerValue: '1000' },
+              featureCount: { integerValue: '1' },
+              shareMode: { stringValue: 'view' },
+            },
+          },
+        },
+      ]),
+    });
+  });
+
+  await page.goto('/gallery/', { waitUntil: 'domcontentloaded' });
+  await restStarted;
+  await page.waitForTimeout(150);
+
+  await expect(page.locator('#gallery-list .skel').first()).toBeVisible();
+  await expect(page.locator('.empty-title')).toHaveCount(0);
+
+  releaseRest();
+  await expect(page.locator('#gallery-list .card-link[aria-label="Mapa uno"]')).toHaveCount(1, { timeout: 20_000 });
+  expect(pageErrors, `Unexpected runtime errors:\n${pageErrors.join('\n')}`).toEqual([]);
+});
+
 test('gallery hides unlisted share links but keeps them published by URL', async ({ page }) => {
   await page.route(EXTERNAL_CDN, (route) => route.abort());
 

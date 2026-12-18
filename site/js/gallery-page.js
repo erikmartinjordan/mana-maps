@@ -673,6 +673,7 @@
   // ═══════════════════════════════════════════════════════════════
 
   var _allMaps = [];
+  var _mapsLoaded = false;
   var _activeTags = [];
   var _allTags = [];
   var _tagCounts = {};
@@ -2516,6 +2517,7 @@
 
   function applyMaps(items) {
     _allMaps = items || [];
+    _mapsLoaded = true;
     renderCatBar(_allMaps);
     if (!_activeTags.length) renderCards(_allMaps);
     syncJsonLdCount(_allMaps.length);
@@ -2562,7 +2564,10 @@
     if (_allMaps && _allMaps.length) {
       renderCatBar(_allMaps);
       applyFilter();
-    } else {
+    } else if (_mapsLoaded) {
+      // Solo pintar el estado vacío cuando la carga ya terminó; mientras
+      // tanto se mantienen los esqueletos iniciales (evita el flash de
+      // «Todavía no hay mapas publicados» al entrar por primera vez).
       renderCards([]);
     }
 
