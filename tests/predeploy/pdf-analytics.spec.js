@@ -80,7 +80,7 @@ test('opening the studio emits an anonymous pdf_open event', async ({ page }) =>
   const [open] = await events(page, 'pdf_open');
   expect(Object.keys(open.params).sort()).toEqual(['featureCount', 'labels', 'quality', 'templates']);
   expect(open.params.featureCount).toBe('2-50');
-  expect(open.params.templates).toBe(5);
+  expect(open.params.templates).toBe(7);
   expect(open.params.quality).toBe('vector');
   expect(typeof open.params.labels).toBe('boolean');
 
