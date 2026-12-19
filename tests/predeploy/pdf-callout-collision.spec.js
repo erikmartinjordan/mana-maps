@@ -30,7 +30,7 @@ function geoWithMarker() {
 async function setTemplate(page, id) {
   await page.locator(`.pdfx-card[data-id="${id}"]`).click();
   await expect(page.locator(`.pdfx-card[data-id="${id}"]`)).toHaveClass(/on/);
-  await expect.poll(async () => (await previewSvg(page)).match(/class="pdfx-callout pdfx-callout--auto"/g)?.length || 0).toBe(3);
+  await expect.poll(async () => (await previewSvg(page)).match(/class="pdfx-callout pdfx-callout--auto"/g)?.length || 0).toBe(5);
 }
 
 test('automatic callouts avoid labels, markers and each other', async ({ page }) => {
@@ -55,7 +55,7 @@ test('automatic callouts avoid labels, markers and each other', async ({ page })
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
   await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
   await page.locator('#pdfx-opt-callouts').check();
-  await expect.poll(async () => (await previewGeometry(page)).callouts.length).toBe(3);
+  await expect.poll(async () => (await previewGeometry(page)).callouts.length).toBe(5);
 
   const geom = await previewGeometry(page);
   expect(geom.mapRect).toBeTruthy();

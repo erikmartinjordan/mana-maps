@@ -1009,6 +1009,19 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-density{gap:10px}
 .pdfx-density-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pdfx-faint)}
 .pdfx-density-seg .mana-seg-btn{padding:6px 8px;font-size:11.5px}
+.pdfx-callouts-config{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-1px}
+.pdfx-callouts-config[hidden]{display:none}
+.pdfx-callout-opt{display:flex;align-items:center;gap:6px;min-width:0}
+.pdfx-callout-opt[hidden]{display:none}
+.pdfx-callout-opt>span{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--pdfx-faint);white-space:nowrap}
+.pdfx-callout-opt .pdfx-select{width:auto;height:28px;min-width:0;padding:0 22px 0 8px;border-radius:7px;
+  border-color:var(--pdfx-line);background-color:var(--pdfx-card);font-size:11.5px;font-weight:600}
+.pdfx-callout-opt:not(.pdfx-callout-opt--count) .pdfx-select{min-width:100px}
+.pdfx-callout-opt--count .pdfx-select{width:58px}
+.pdfx-callout-opt .pdfx-select:disabled{opacity:.55;cursor:default}
+.pdfx-callout-note{font-size:11px;line-height:1.35;color:var(--pdfx-muted)}
+.pdfx-callout-note[hidden]{display:none}
 
 /* Disclosures discretos, sin cajas apiladas */
 .pdfx-disclosure{
@@ -1074,8 +1087,9 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 
 /* Ajuste fino de densidad para que el inspector quepa sin scroll en portátiles */
 .pdfx-side{padding:14px 14px 10px}
-.pdfx-side-inner{gap:14px}
-.pdfx-section{gap:8px;padding-bottom:12px}
+.pdfx-side-inner{gap:12px}
+.pdfx-section{gap:8px;padding-bottom:10px}
+.pdfx-content{gap:7px}
 .pdfx-check-label .pdfx-ico{order:0}
 .pdfx-options{padding:4px 5px}
 .pdfx-check-chip{min-height:29px;padding:3px 7px}

@@ -371,8 +371,10 @@ zona y al filtrado de datos.
   que una isla no arrastra una línea de un borde al otro.
 - La latitud se recorta al límite de Mercator (±85,05°): un punto en el polo
   produce un encuadre válido en vez de una hoja en blanco o con `NaN`.
-- En una vista mundial, `screenWrapCopies` añade solo las copias que tocan el
-  marco para que la mitad de una geometría partida por ±180 no desaparezca.
+- En una vista mundial más ancha que el marco, `screenWrapCopies` añade solo
+  las copias que tocan el marco para que la mitad de una geometría partida por
+  ±180 no desaparezca. Si el mundo entero cabe en el marco con holgura (p. ej.
+  Dossier A4 horizontal), no se replica: se dibuja un único mapamundi centrado.
 - Regresión: `tests/predeploy/pdf-antimeridian.spec.js` (franja del Pacífico,
   Fiyi partida, vista con wrap en editor y visor público, selector cerca del
   borde y puntos polares).
@@ -556,16 +558,21 @@ Los callouts ya no son una capa que se edite a mano ni una cola de propuestas:
 se derivan automáticamente de las etiquetas y de la variable de la leyenda.
 
 - **Origen**: si el mapa tiene una leyenda numérica (`legend.kind === 'ramp'` y
-  `legend.key`), al componer la hoja se toman los 3 valores más altos del
-  encuadre. El texto usa la etiqueta real del feature (`labelText` con su
+  `legend.key`), al componer la hoja se destacan por defecto los 5 valores más
+  altos del encuadre (1–12, Mayores o Menores, elegibles en el inspector). El
+  texto usa la etiqueta real del feature (`labelText` con su
   `_manaLabelStyle.field`, p. ej. `_manaName` o un campo de datos) y el valor
   formateado con `legend.format`: `Europa · 120`.
-- **Sin configuración**: desaparecen el formulario manual, el botón «Proponer
-  callouts», la aceptación/descarte, el límite/criterio y las plantillas de
-  callouts. En «Contenido» solo queda la casilla `#pdfx-opt-callouts`
-  («Callouts»), desactivada por defecto: el PDF sale sin callouts y aparecen al
-  marcarla. La preferencia se guarda en la configuración del mapa. Si el mapa
-  no tiene variable numérica no se dibuja ningún callout.
+- **Sin configuración manual**: desaparecen el formulario manual, el botón
+  «Proponer callouts», la aceptación/descarte y las plantillas de callouts. En
+  «Contenido» está la casilla `#pdfx-opt-callouts` («Callouts»), desactivada
+  por defecto: el PDF sale sin callouts y aparecen al marcarla. Al activarla se
+  muestra una fila compacta con **Criterio** (`#pdfx-callouts-mode`: Mayores /
+  Menores) y **Cantidad** (`#pdfx-callouts-count`: 1–12). Ambas preferencias,
+  junto con la casilla, se guardan en la configuración del mapa y entran en la
+  clave de caché de la vista previa. Si el mapa no tiene variable numérica no se
+  dibuja ningún callout y la fila lo explica en lugar de mostrar controles
+  vacíos.
 - **Colocación**: las etiquetas del mapa se dibujan primero y los callouts
   automáticos evitan etiquetas, marcadores, zonas reservadas de la plantilla y
   otras anotaciones; si no caben cerca del punto buscan la caja libre más
@@ -575,7 +582,8 @@ se derivan automáticamente de las etiquetas y de la variable de la leyenda.
   `role="group"`, `aria-label` y `<title>` con el texto. El PDF conserva el
   idioma (`/Lang`) y texto seleccionable.
 - **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (automáticos y casilla),
-  `pdf-auto-callouts.spec.js` (top 3 y mapas sin variable),
+  `pdf-auto-callouts.spec.js` (top 5, mapas sin variable y controles de
+  criterio/cantidad),
   `pdf-callouts-accessible.spec.js` (vectores, nombres accesibles y `/Lang`) y
   `pdf-callout-collision.spec.js` (sin solapes ni salidas del marco).
 
