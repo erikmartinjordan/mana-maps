@@ -22,6 +22,11 @@
   var MONO = "'DM Mono',ui-monospace,SFMono-Regular,Menlo,monospace";
   var DEG = 180 / Math.PI;
   var WORLD_MAX = 85.051129;
+  // Callouts automáticos: cuántos valores destacados se muestran por defecto y
+  // el rango permitido desde el inspector (Criterio + Cantidad).
+  var AUTO_CALLOUT_DEFAULT = 5;
+  var AUTO_CALLOUT_MIN = 1;
+  var AUTO_CALLOUT_MAX = 12;
 
   var ICON = 'M42.3,-74.7C55.1,-65.8,66.1,-55.2,74.7,-42.4C83.2,-29.7,89.3,-14.8,89.7,0.2C90,15.2,84.6,30.5,74.3,40.2C64,49.8,48.7,54,35.6,62.1C22.4,70.2,11.2,82.3,-0.8,83.6C-12.7,84.9,-25.4,75.4,-36.1,65.9C-46.9,56.4,-55.6,46.8,-61.3,35.8C-66.9,24.8,-69.5,12.4,-72,-1.4C-74.5,-15.3,-76.9,-30.5,-70.9,-41C-64.9,-51.4,-50.6,-57.1,-37.4,-65.8C-24.2,-74.5,-12.1,-86.1,1.3,-88.4C14.7,-90.7,29.5,-83.6,42.3,-74.7Z';
   // «M̃» interior del icono con las coordenadas YA escaladas (×0.00732422):
@@ -194,7 +199,7 @@
     // para los valores más altos (o más bajos) de la clave de leyenda.
     autoProposals: [],
     autoProposalSeq: 0,
-    autoLimit: 3,
+    autoLimit: AUTO_CALLOUT_DEFAULT,
     autoMode: 'top',
     autoEditingId: null,
     // Última proyección del mapa en la hoja (la fija `renderMap`): permite
@@ -1366,6 +1371,11 @@
   function screenWrapCopies(points, p, rect) {
     var spanPx = FULL_TURN * p.s;
     if (!(spanPx > 0) || !points || points.length < 2) return [];
+    // Si el mundo entero cabe en el marco con holgura (p. ej. Dossier A4
+    // horizontal), no se replican países en los márgenes: se dibuja un único
+    // mapamundi centrado. Solo tiene sentido envolver cuando el mundo es más
+    // ancho que el marco y un elemento cruza el borde por el antimeridiano.
+    if (spanPx < rect.w) return [];
     var minX = Infinity, maxX = -Infinity;
     for (var i = 0; i < points.length; i++) {
       if (points[i][0] < minX) minX = points[i][0];
@@ -1734,7 +1744,7 @@
       state.labelDensity = saved.labelDensity;
     }
     if (isFinite(Number(saved.autoLimit))) {
-      state.autoLimit = Math.max(1, Math.min(12, Math.round(Number(saved.autoLimit)) || 3));
+      state.autoLimit = Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, Math.round(Number(saved.autoLimit)) || AUTO_CALLOUT_DEFAULT));
     }
     if (saved.autoMode === 'bottom' || saved.autoMode === 'top') state.autoMode = saved.autoMode;
     if (Array.isArray(saved.callouts)) {
@@ -2066,7 +2076,9 @@
   function renderCallouts(p, rect, opts, obstacles) {
     var legend = state.ctx && state.ctx.legend;
     if (!legend || legend.kind !== 'ramp' || !legend.key) return '';
-    var autoRes = autoCalloutRows(3, 'top');
+    var calloutLimit = Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, Math.round(Number(state.autoLimit)) || AUTO_CALLOUT_DEFAULT));
+    var calloutMode = state.autoMode === 'bottom' ? 'bottom' : 'top';
+    var autoRes = autoCalloutRows(calloutLimit, calloutMode);
     if (!autoRes || !autoRes.rows || !autoRes.rows.length) return '';
     var auto = autoRes.rows.map(function (row, i) {
       var f = calloutFeatureAt(row.index);
@@ -4818,6 +4830,23 @@
                       '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="all" aria-pressed="false">' + esc(tr('Todas', 'All')) + '</button>' +
                     '</div>' +
                   '</div>' +
+                  '<div class="pdfx-callouts-config" id="pdfx-callouts-config" hidden>' +
+                    '<label class="pdfx-callout-opt"><span>' + esc(tr('Criterio', 'Criterion')) + '</span>' +
+                      '<select id="pdfx-callouts-mode" class="pdfx-select" aria-label="' + esc(tr('Criterio de los callouts', 'Callout criterion')) + '">' +
+                        '<option value="top">' + esc(tr('Mayores', 'Highest')) + '</option>' +
+                        '<option value="bottom">' + esc(tr('Menores', 'Lowest')) + '</option>' +
+                      '</select></label>' +
+                    '<label class="pdfx-callout-opt pdfx-callout-opt--count"><span>' + esc(tr('Cantidad', 'Count')) + '</span>' +
+                      '<select id="pdfx-callouts-count" class="pdfx-select" aria-label="' + esc(tr('Cantidad de callouts', 'Number of callouts')) + '">' +
+                        Array.apply(null, Array(AUTO_CALLOUT_MAX)).map(function (_, i) {
+                          var n = i + AUTO_CALLOUT_MIN;
+                          return '<option value="' + n + '">' + n + '</option>';
+                        }).join('') +
+                      '</select></label>' +
+                    '<span class="pdfx-callout-note" id="pdfx-callouts-note" hidden>' +
+                      esc(tr('Este mapa no tiene variable numérica para destacar.', 'This map has no numeric variable to highlight.')) +
+                    '</span>' +
+                  '</div>' +
                 '</div>' +
               '</section>' +
               '<details class="pdfx-disclosure" id="pdfx-meta-wrap">' +
@@ -5102,13 +5131,40 @@
       renderThumbs();
     });
     wrap.querySelector('#pdfx-opt-callouts').addEventListener('change', function (e) {
+      if (state.busy) return;
       state.includeCallouts = !!e.target.checked;
       updateContentUI();
       state.cache = {};
+      clearShareArtifact();
       persistPdfConfig();
       renderPreview();
       renderThumbs();
       scheduleShareArtifact();
+    });
+    var calloutCountSel = wrap.querySelector('#pdfx-callouts-count');
+    if (calloutCountSel) calloutCountSel.addEventListener('change', function (e) {
+      if (state.busy) return;
+      var n = Math.round(Number(e.target.value));
+      state.autoLimit = isFinite(n) ? Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, n)) : AUTO_CALLOUT_DEFAULT;
+      updateCalloutsConfigUI();
+      state.cache = {};
+      clearShareArtifact();
+      persistPdfConfig();
+      renderPreview();
+      scheduleShareArtifact();
+      track('pdf_callouts', { mode: state.autoMode, limit: state.autoLimit });
+    });
+    var calloutModeSel = wrap.querySelector('#pdfx-callouts-mode');
+    if (calloutModeSel) calloutModeSel.addEventListener('change', function (e) {
+      if (state.busy) return;
+      state.autoMode = e.target.value === 'bottom' ? 'bottom' : 'top';
+      updateCalloutsConfigUI();
+      state.cache = {};
+      clearShareArtifact();
+      persistPdfConfig();
+      renderPreview();
+      scheduleShareArtifact();
+      track('pdf_callouts', { mode: state.autoMode, limit: state.autoLimit });
     });
     [
       ['#pdfx-opt-logo', 'includeLogo'],
@@ -5303,7 +5359,8 @@
   function flagsKey(tpl) {
     var lay = state.paper + ':' + state.orientation;
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
-      (state.includeCallouts === true ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
+      (state.includeCallouts === true ? 1 : 0) + ':' + (state.autoMode === 'bottom' ? 'b' : 't') + (state.autoLimit || AUTO_CALLOUT_DEFAULT) + ':' +
+      (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
       (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
       ':' + metaKey();
   }
@@ -5629,6 +5686,38 @@
       var label = input.closest('.pdfx-check');
       if (label) label.classList.toggle('on', !!pair[1]);
     });
+    updateCalloutsConfigUI();
+  }
+  function hasNumericCalloutLegend() {
+    var legend = state.ctx && state.ctx.legend;
+    return !!(legend && legend.kind === 'ramp' && legend.key);
+  }
+  function updateCalloutsConfigUI() {
+    var wrap = document.getElementById('pdfx-modal');
+    if (!wrap) return;
+    var box = wrap.querySelector('#pdfx-callouts-config');
+    if (!box) return;
+    var show = state.includeCallouts === true;
+    box.hidden = !show;
+    if (!show) return;
+    var available = hasNumericCalloutLegend();
+    var mode = wrap.querySelector('#pdfx-callouts-mode');
+    var count = wrap.querySelector('#pdfx-callouts-count');
+    var note = wrap.querySelector('#pdfx-callouts-note');
+    if (mode) {
+      mode.value = state.autoMode === 'bottom' ? 'bottom' : 'top';
+      mode.disabled = !available;
+      var modeLabel = mode.closest('.pdfx-callout-opt');
+      if (modeLabel) modeLabel.hidden = !available;
+    }
+    if (count) {
+      var n = Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, Math.round(Number(state.autoLimit)) || AUTO_CALLOUT_DEFAULT));
+      count.value = String(n);
+      count.disabled = !available;
+      var countLabel = count.closest('.pdfx-callout-opt');
+      if (countLabel) countLabel.hidden = !available;
+    }
+    if (note) note.hidden = available;
   }
   function syncMetaUI(wrap) {
     wrap = wrap || document.getElementById('pdfx-modal');
@@ -5853,7 +5942,7 @@
   }
   function generateAutoCallouts() {
     if (state.busy) return;
-    var limit = Math.max(1, Math.min(12, Math.round(Number(state.autoLimit)) || 3));
+    var limit = Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, Math.round(Number(state.autoLimit)) || AUTO_CALLOUT_DEFAULT));
     state.autoLimit = limit;
     var res = autoCalloutRows(limit, state.autoMode);
     if (res.error) {
@@ -6453,7 +6542,7 @@
     state.calloutDrag = null;
     state.autoProposals = [];
     state.autoProposalSeq = 0;
-    state.autoLimit = 3;
+    state.autoLimit = AUTO_CALLOUT_DEFAULT;
     state.autoMode = 'top';
     state.autoEditingId = null;
     state.mapLayout = null;
@@ -6534,12 +6623,12 @@
     var autoLimit = wrap.querySelector('#pdfx-auto-callout-limit');
     if (autoLimit) autoLimit.addEventListener('input', function (e) {
       var n = Math.round(Number(e.target.value));
-      state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
+      state.autoLimit = isFinite(n) ? Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, n)) : AUTO_CALLOUT_DEFAULT;
       persistPdfConfig();
     });
     if (autoLimit) autoLimit.addEventListener('change', function (e) {
       var n = Math.round(Number(e.target.value));
-      state.autoLimit = isFinite(n) ? Math.max(1, Math.min(12, n)) : 3;
+      state.autoLimit = isFinite(n) ? Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, n)) : AUTO_CALLOUT_DEFAULT;
       e.target.value = String(state.autoLimit);
       persistPdfConfig();
     });
@@ -7625,6 +7714,9 @@
       includeLegend: state.includeLegend,
       includeLabels: state.includeLabels,
       includeTable: state.includeTable,
+      includeCallouts: state.includeCallouts === true,
+      autoLimit: state.autoLimit,
+      autoMode: state.autoMode,
       includeLogo: state.includeLogo,
       includeNotes: state.includeNotes,
       includeQr: state.includeQr,
@@ -7744,6 +7836,11 @@
     state.includeLegend = snap.includeLegend;
     state.includeLabels = snap.includeLabels;
     state.includeTable = snap.includeTable;
+    if (typeof snap.includeCallouts === 'boolean') state.includeCallouts = snap.includeCallouts;
+    if (isFinite(Number(snap.autoLimit))) {
+      state.autoLimit = Math.max(AUTO_CALLOUT_MIN, Math.min(AUTO_CALLOUT_MAX, Math.round(Number(snap.autoLimit)) || AUTO_CALLOUT_DEFAULT));
+    }
+    if (snap.autoMode === 'bottom' || snap.autoMode === 'top') state.autoMode = snap.autoMode;
     if (typeof snap.includeLogo === 'boolean') state.includeLogo = snap.includeLogo;
     if (typeof snap.includeNotes === 'boolean') state.includeNotes = snap.includeNotes;
     if (typeof snap.includeQr === 'boolean') state.includeQr = snap.includeQr;

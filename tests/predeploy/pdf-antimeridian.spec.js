@@ -296,3 +296,61 @@ test('polar points render with a valid Mercator frame instead of a blank sheet',
   expect(svg).toContain('3 elementos');
   expect(svg).not.toContain('NaN');
 });
+
+// Un mapamundi real repartido por todo el círculo. En una hoja apaisada el
+// mundo cabe a lo ancho con holgura; debe pintarse UNA vez, no replicado en
+// los márgenes por las copias de envolvimiento del antimeridiano.
+function worldBox(name, color, lon0, lon1, lat0, lat1) {
+  return {
+    type: 'Feature',
+    properties: {
+      _manaName: name,
+      _manaColor: color,
+      Dato: 'Zona de prueba',
+      _manaGroupName: 'Mundo',
+      _manaGroupId: 'mundo',
+      _manaLabelStyle: { enabled: true, field: '_manaName', haloWidth: 2 },
+    },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[[lon0, lat0], [lon1, lat0], [lon1, lat1], [lon0, lat1], [lon0, lat0]]],
+    },
+  };
+}
+const WORLD_WIDE = {
+  type: 'FeatureCollection',
+  features: [
+    worldBox('América', '#7fb3d5', -180, -100, 10, 60),
+    worldBox('Europa', '#f0a868', -20, 40, 30, 65),
+    worldBox('África', '#543005', -10, 50, -35, 10),
+    worldBox('Asia', '#c98474', 60, 140, 10, 60),
+    worldBox('Oceanía', '#9fb98a', 145, 180, -30, 10),
+  ],
+};
+
+test('a world map fitted to a landscape sheet is drawn once, not repeated', async ({ page }) => {
+  await boot(page, WORLD_WIDE);
+  await page.locator('[data-orientation="landscape"]').click();
+  await expect(page.locator('#pdfx-caption')).toContainText('horizontal');
+
+  const subpaths = await page.evaluate(async () => {
+    const img = document.querySelector('#pdfx-preview img');
+    const text = await (await fetch(img.src)).text();
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden';
+    holder.innerHTML = text;
+    document.body.appendChild(holder);
+    const colors = ['#7fb3d5', '#f0a868', '#543005', '#c98474', '#9fb98a'];
+    const out = {};
+    colors.forEach(function (color) {
+      const path = Array.from(holder.querySelectorAll('path')).find(function (p) {
+        return (p.getAttribute('fill') || '').toLowerCase() === color;
+      });
+      out[color] = path ? (path.getAttribute('d').match(/M/g) || []).length : 0;
+    });
+    holder.remove();
+    return out;
+  });
+  // Cada país/región es un único polígono: una sola subruta «M» por color.
+  expect(subpaths).toEqual({ '#7fb3d5': 1, '#f0a868': 1, '#543005': 1, '#c98474': 1, '#9fb98a': 1 });
+});
