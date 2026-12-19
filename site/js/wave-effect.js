@@ -165,8 +165,8 @@
     if (!target) return;
     if (prefersReducedMotion()) return;
     var rect = target.getBoundingClientRect();
-    var w = Math.round(rect.width) || target.clientWidth;
-    var h = Math.round(rect.height) || target.clientHeight;
+    var w = (opts && opts.width) || Math.round(rect.width) || target.clientWidth;
+    var h = (opts && opts.height) || Math.round(rect.height) || target.clientHeight;
     if (!w || !h) return;
 
     opts = opts || {};
@@ -222,10 +222,18 @@
     var mapRect = container.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
     var pt = map.latLngToContainerPoint(latlng);
+    var opts = {};
+    // La capa satélite deja el tile-pane sin caja propia; usamos el tamaño
+    // del contenedor del mapa para que la onda también funcione ahí.
+    if (!targetRect.width || !targetRect.height) {
+      opts.width = Math.round(mapRect.width);
+      opts.height = Math.round(mapRect.height);
+    }
     playWave(
       target,
       mapRect.left + pt.x - targetRect.left,
-      mapRect.top + pt.y - targetRect.top
+      mapRect.top + pt.y - targetRect.top,
+      opts
     );
   }
 
