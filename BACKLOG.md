@@ -552,7 +552,7 @@
   Carta/Tabloide y «solo mapa». Reutilizar el motor actual y añadir selector de
   tamaño y orientación. Criterio: elegir formato sin romper el encuadre.
 
-- [ ] **Metadatos editables en el modal**: título, subtítulo, descripción,
+- [x] **Metadatos editables en el modal**: título, subtítulo, descripción, (19-12)
   fuente, año y autor; toggles para logo, leyenda, tabla, notas, QR y escala.
   Recordar las preferencias del usuario. Criterio: se puede ajustar el PDF sin
   editar el nombre del proyecto ni las propiedades del mapa.
