@@ -557,7 +557,7 @@
   Recordar las preferencias del usuario. Criterio: se puede ajustar el PDF sin
   editar el nombre del proyecto ni las propiedades del mapa.
 
-- [ ] **QR y atribución**: QR al mapa interactivo (`/gallery/?slug=…` o URL
+- [x] **QR y atribución**: QR al mapa interactivo (`/gallery/?slug=…` o URL (19-12)
   actual) y línea de crédito/fuente; opción de ocultarlo. Criterio: el PDF
   impreso lleva al mapa vivo sin depender de escribir una URL.
 
