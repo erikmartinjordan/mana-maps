@@ -3221,16 +3221,16 @@
   }
   function qrTargetUrl() {
     var pub = state.publicCtx;
-    if (pub && (pub.slug || pub.id)) return 'https://mana.com/gallery/?slug=' + encodeURIComponent(pub.slug || pub.id);
+    if (pub && (pub.slug || pub.id)) return 'https://maña.com/gallery/?slug=' + encodeURIComponent(pub.slug || pub.id);
     try {
       var loc = window.location;
-      if (!loc || !loc.href) return 'https://mana.com';
+      if (!loc || !loc.href) return 'https://maña.com';
       var u = new URL(loc.href);
       var slug = u.searchParams.get('slug') || u.searchParams.get('gallery');
-      if (slug) return 'https://mana.com/gallery/?slug=' + encodeURIComponent(slug);
+      if (slug) return 'https://maña.com/gallery/?slug=' + encodeURIComponent(slug);
       if (u.origin && u.origin !== 'null' && u.protocol.indexOf('http') === 0) return u.href.split('#')[0];
     } catch (e) { /* fuera del navegador */ }
-    return 'https://mana.com';
+    return 'https://maña.com';
   }
   function scaleBarData(p, rect, opts) {
     if (!p || !rect || !(p.s > 0) || !isFinite(p.s)) return null;
