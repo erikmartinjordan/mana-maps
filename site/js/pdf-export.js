@@ -4802,13 +4802,13 @@
                   '<span class="pdfx-label">' + esc(tr('Contenido', 'Content')) + '</span>' +
                   '<div class="pdfx-options">' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
-                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
-                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-logo" checked> <span class="pdfx-check-label">' + icon('logo') + esc(tr('Logo', 'Logo')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-notes" checked> <span class="pdfx-check-label">' + icon('notes') + esc(tr('Notas', 'Notes')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
-                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-callouts" checked> <span class="pdfx-check-label">' + icon('target') + esc(tr('Callouts', 'Callouts')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
                   '</div>' +
                   '<div class="pdfx-density" id="pdfx-density" hidden>' +
                     '<span class="pdfx-density-label">' + esc(tr('Densidad de etiquetas', 'Label density')) + '</span>' +

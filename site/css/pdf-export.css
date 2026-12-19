@@ -889,3 +889,200 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 
 /* Panel único del inspector (sin pestañas): las secciones respiran en columna */
 .pdfx-side-inner{display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:6px}
+
+/* ── Acabado macOS: inspector con material, filas y switches nativos ──────
+   La superficie lateral deja de ser una lista de campos y pasa a ser un
+   inspector agrupado: etiqueta a la izquierda, control a la derecha,
+   switches de sistema en Contenido y disclosures sin cajas. Todo con tokens
+   existentes para conservar claro/oscuro. */
+.pdfx-dialog{width:min(1200px,100%)}
+.pdfx-head{padding:18px 26px 14px;border-bottom-color:var(--pdfx-line-soft)}
+.pdfx-title{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.pdfx-head .mana-modal-sub{font-size:12.5px;margin-top:3px;color:var(--pdfx-muted)}
+.pdfx-main{grid-template-columns:minmax(0,1fr) minmax(340px,376px);gap:22px;padding:18px 24px}
+.pdfx-side{
+  gap:0;padding:16px 16px 12px;border:1px solid var(--pdfx-line-soft);border-radius:20px;
+  background:var(--pdfx-control);
+  box-shadow:inset 0 1px 0 var(--pdfx-inset-soft),0 1px 2px var(--pdfx-line-soft);
+}
+.pdfx-side-inner{display:flex;flex-direction:column;gap:18px;min-width:0;padding-bottom:2px}
+.pdfx-section{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--pdfx-line-soft)}
+.pdfx-section:last-of-type{padding-bottom:2px;border-bottom:0}
+.pdfx-section-head{align-items:center}
+.pdfx-label,.pdfx-frame>.pdfx-label,.pdfx-quality>.pdfx-label{
+  font-size:11px;font-weight:600;letter-spacing:.045em;text-transform:uppercase;color:var(--pdfx-faint)
+}
+.pdfx-template-size{font-size:10.5px;color:var(--pdfx-faint);letter-spacing:.01em}
+
+/* Plantillas: contact sheet macOS con tarjetas limpias */
+.pdfx-templates{gap:9px;padding:1px 1px 6px;scroll-padding-left:1px}
+.pdfx-templates .pdfx-card{
+  flex:0 0 72px;min-width:72px;padding:6px 6px 7px;gap:6px;align-items:center;
+  border-radius:13px;border-color:var(--pdfx-line-soft);background:var(--pdfx-card);
+  box-shadow:0 1px 2px var(--pdfx-line-soft);
+}
+.pdfx-templates .pdfx-card:hover{transform:translateY(-1px);border-color:var(--pdfx-line-strong);
+  box-shadow:0 6px 14px -10px var(--pdfx-shadow-mid)}
+.pdfx-templates .pdfx-card.on{
+  border-color:var(--pdfx-gold);background:var(--pdfx-card);
+  box-shadow:0 0 0 1px var(--pdfx-gold),0 8px 16px -12px var(--pdfx-shadow-mid);
+}
+.pdfx-templates .pdfx-card.on::after{top:8px;right:8px;width:13px;height:13px;box-shadow:0 0 0 2px var(--pdfx-card)}
+.pdfx-templates .pdfx-card b{
+  width:100%;text-align:center;font-size:10px;font-weight:600;letter-spacing:-.005em;
+  color:var(--pdfx-muted);padding:0;
+}
+.pdfx-templates .pdfx-card.on b{color:var(--pdfx-ink)}
+.pdfx-templates .pdfx-thumb{height:52px;border-radius:8px;border-color:var(--pdfx-line-soft)}
+.pdfx-templates .pdfx-thumb.land{height:29px;margin:11px 0}
+
+/* Formato y Área como filas de inspector: etiqueta izquierda, control derecha */
+.pdfx-format{display:flex;flex-direction:column;gap:8px;align-items:stretch;margin:0}
+.pdfx-paper-field{
+  display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;column-gap:12px;
+  flex:none;min-width:0;gap:0;
+}
+.pdfx-paper-field>span{
+  font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pdfx-muted);
+}
+.pdfx-orientation{
+  display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;column-gap:12px;
+  flex:none;min-width:0;gap:0;
+}
+.pdfx-orientation>.pdfx-label{
+  font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pdfx-muted);
+}
+.pdfx-select,.pdfx-input,.pdfx-number{
+  height:32px;border-radius:8px;border-color:var(--pdfx-line);background:var(--pdfx-card);
+  font-size:12.5px;font-weight:500;color:var(--pdfx-ink);
+}
+.pdfx-select{padding-right:24px}
+.pdfx-orientation-seg{border-radius:9px}
+.pdfx-orientation-seg .mana-seg-btn{padding:6px 10px;font-size:12px;font-weight:600}
+.pdfx-frame{
+  display:grid;grid-template-columns:74px minmax(0,1fr);column-gap:12px;row-gap:8px;align-items:center;
+}
+.pdfx-area-head{grid-column:1;gap:4px;align-items:center}
+.pdfx-area-head .pdfx-label{
+  font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pdfx-muted);
+}
+.pdfx-area-trigger{grid-column:2;min-height:32px;padding:0 10px;border-radius:8px;
+  border-color:var(--pdfx-line);background:var(--pdfx-card);font-size:12.5px;font-weight:500}
+.pdfx-frame-rule{grid-column:1/-1;margin:0;padding-left:9px;font-size:11px;line-height:1.45}
+.pdfx-frame-rule[hidden]+.pdfx-hint{display:none}
+
+/* Contenido: inset group macOS con switches nativos en dos columnas */
+.pdfx-content{gap:9px}
+.pdfx-options{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px;padding:5px 6px;
+  border:1px solid var(--pdfx-line-soft);border-radius:12px;background:var(--pdfx-card);
+  box-shadow:0 1px 2px var(--pdfx-line-soft);
+}
+.pdfx-check-chip{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;
+  padding:4px 8px;border:0;border-radius:7px;background:transparent;box-shadow:none;
+  font-size:12.5px;font-weight:500;color:var(--pdfx-ink);cursor:pointer;transition:background .14s;
+}
+.pdfx-check-chip:hover{background:var(--pdfx-control-hover);border-color:transparent;color:var(--pdfx-ink)}
+.pdfx-check-chip.on{background:transparent;border:0;box-shadow:none;color:var(--pdfx-ink)}
+.pdfx-check-label{
+  order:1;flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:flex-start;
+  gap:7px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pdfx-check-label .pdfx-ico{order:1;width:14px;height:14px;color:var(--pdfx-faint);opacity:1;flex:0 0 auto}
+.pdfx-check-chip.on .pdfx-check-label .pdfx-ico{color:var(--pdfx-gold)}
+.pdfx-check-chip input{
+  order:2;appearance:none;-webkit-appearance:none;position:relative;flex:0 0 auto;
+  width:32px!important;height:19px!important;margin:0!important;border-radius:999px;
+  border:1px solid var(--pdfx-line-strong);background:var(--pdfx-seg-bg);
+  box-shadow:inset 0 1px 2px var(--pdfx-line-soft);cursor:pointer;
+  transition:background .16s ease,border-color .16s ease;
+}
+.pdfx-check-chip input::after{
+  content:"";position:absolute;top:1px;left:1px;width:15px;height:15px;border-radius:50%;
+  background:var(--pdfx-page);box-shadow:0 1px 2px var(--pdfx-shadow-mid),0 0 0 .5px var(--pdfx-line);
+  transition:transform .16s ease;
+}
+.pdfx-check-chip input:checked{background:var(--pdfx-gold);border-color:var(--pdfx-gold)}
+.pdfx-check-chip input:checked::after{transform:translateX(13px)}
+.pdfx-check-chip input:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-density{gap:10px}
+.pdfx-density-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--pdfx-faint)}
+.pdfx-density-seg .mana-seg-btn{padding:6px 8px;font-size:11.5px}
+
+/* Disclosures discretos, sin cajas apiladas */
+.pdfx-disclosure{
+  margin-top:-6px;border:0;border-top:1px solid var(--pdfx-line-soft);border-radius:0;
+  background:transparent;overflow:visible;
+}
+.pdfx-disclosure>summary{
+  padding:12px 2px;font-size:12.5px;font-weight:600;color:var(--pdfx-ink);border-radius:7px;
+}
+.pdfx-disclosure>summary:hover{background:transparent;color:var(--pdfx-gold)}
+.pdfx-disclosure>summary::after{width:6px;height:6px;margin-right:4px}
+.pdfx-disclosure-body{
+  padding:2px 0 6px;border-top:0;gap:10px;
+}
+.pdfx-meta{padding:0;border:0;border-radius:0;background:transparent;gap:10px}
+.pdfx-meta-head{justify-content:flex-end}
+.pdfx-meta-reset{font-size:11.5px;font-weight:600;color:var(--pdfx-muted);padding:0}
+.pdfx-meta-reset:hover{color:var(--pdfx-gold)}
+.pdfx-meta-grid{gap:9px}
+.pdfx-meta .pdfx-field>span{font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--pdfx-faint)}
+.pdfx-meta .pdfx-input{height:32px;border-radius:8px}
+.pdfx-textarea{min-height:58px;padding:7px 9px}
+
+.pdfx-more{
+  margin:0;padding:12px 2px 2px;border:0;border-top:1px solid var(--pdfx-line-soft);border-radius:0;
+  background:transparent;font-size:12.5px;font-weight:600;color:var(--pdfx-ink);
+}
+.pdfx-more:hover{background:transparent;color:var(--pdfx-gold);border-color:transparent}
+.pdfx-more-sum{font-size:10.5px;color:var(--pdfx-faint);font-weight:500}
+.pdfx-advanced{padding:4px 0 2px;border:0;background:transparent;gap:12px}
+.pdfx-advanced .pdfx-quality{gap:8px}
+.pdfx-quality>.pdfx-label{font-size:11px;letter-spacing:.045em;text-transform:uppercase;color:var(--pdfx-faint)}
+.pdfx-quality-seg .mana-seg-btn{padding:7px 8px;font-size:11.5px}
+.pdfx-print-hint{margin-top:0;font-size:11px;line-height:1.45}
+
+/* Pie más ligero y botones con proporción macOS */
+.pdfx-foot{padding:12px 24px 14px;background:transparent;border-top:1px solid var(--pdfx-line-soft)}
+.pdfx-actions{gap:8px}
+.pdfx-actions .mana-btn{height:36px;padding:0 16px;border-radius:9px;font-size:12.5px;font-weight:600}
+.pdfx-actions .mana-btn--ghost{border-color:var(--pdfx-line);color:var(--pdfx-ink);background:var(--pdfx-card)}
+.pdfx-actions .mana-btn--ghost:hover{background:var(--pdfx-control-hover);border-color:var(--pdfx-line-strong)}
+.pdfx-actions [data-close]{border-color:transparent;background:transparent;color:var(--pdfx-muted)}
+.pdfx-actions [data-close]:hover{background:var(--pdfx-control);color:var(--pdfx-ink);border-color:transparent}
+.pdfx-actions .mana-btn--primary{box-shadow:0 1px 2px var(--pdfx-shadow-mid)}
+
+@media (max-width:860px){
+  .pdfx-side{padding:14px 14px 12px;border-radius:16px}
+  .pdfx-side-inner{gap:16px}
+  .pdfx-main{padding:16px;gap:16px}
+  .pdfx-options{gap:0 4px;padding:5px}
+  .pdfx-check-chip{min-height:36px;padding:4px 7px}
+}
+@media (max-width:560px){
+  .pdfx-head{padding:16px 16px 12px}
+  .pdfx-main{padding:14px 14px}
+  .pdfx-side{padding:14px 12px 10px}
+  .pdfx-paper-field,.pdfx-orientation,.pdfx-frame{grid-template-columns:70px minmax(0,1fr)}
+  .pdfx-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2px}
+  .pdfx-check-chip{font-size:12px;min-height:38px;padding:4px 6px}
+  .pdfx-check-label .pdfx-ico{width:13px;height:13px}
+  .pdfx-actions .mana-btn{height:38px;padding:0 10px;font-size:11.5px}
+}
+
+/* Ajuste fino de densidad para que el inspector quepa sin scroll en portátiles */
+.pdfx-side{padding:14px 14px 10px}
+.pdfx-side-inner{gap:14px}
+.pdfx-section{gap:8px;padding-bottom:12px}
+.pdfx-check-label .pdfx-ico{order:0}
+.pdfx-options{padding:4px 5px}
+.pdfx-check-chip{min-height:29px;padding:3px 7px}
+.pdfx-disclosure>summary{padding:10px 2px}
+.pdfx-more{padding:10px 2px 2px}
+@media (max-width:860px){
+  .pdfx-side{padding:14px 14px 12px}
+  .pdfx-side-inner{gap:16px}
+  .pdfx-check-chip{min-height:36px}
+}
