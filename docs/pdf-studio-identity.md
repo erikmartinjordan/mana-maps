@@ -550,56 +550,43 @@ raster queda marcado como no fiel para que no se cuele una hoja borrosa.
 checklist manual al 400–800 % y en impresión está en
 [`pdf-fidelity.md`](pdf-fidelity.md).
 
-## 13. Callouts y valores destacados
+## 13. Callouts automáticos
 
-Las anotaciones del estudio viven en `state.callouts` (capa independiente del
-GeoJSON) y se dibujan con la misma tinta, halo y tipografía de la hoja:
+Los callouts ya no son una capa que se edite a mano ni una cola de propuestas:
+se derivan automáticamente de las etiquetas y de la variable de la leyenda.
 
-- **Manuales**: elemento desde la lista o clic en la vista previa, texto
-  editable, lado izquierda/derecha/arriba/abajo, línea recta/codo/punteada,
-  halo, color y tamaño. Se pueden mover (etiqueta y ancla), ocultar, editar y
-  borrar.
-- **Automáticos**: `Generar propuestas` en «Valores destacados» toma los N
-  valores más altos o más bajos (1–12) de la clave numérica de la leyenda y
-  propone guías en L con el nombre y el valor formateado. Cada propuesta se
-  acepta, se edita o se descarta; las propuestas solo se ven en la vista previa
-  (`pdfx-callout--proposal`) y nunca se exportan al PDF hasta aceptarlas
-  (`pdfx-callout--auto`).
-- **Colocación y jerarquía**: los callouts manuales tienen prioridad alta: su
-  caja se reserva antes de colocar las etiquetas del mapa y los callouts
-  automáticos, que se apartan de ella. Toda anotación evita etiquetas,
-  marcadores, zonas reservadas de cada plantilla (panel de título y tarjeta de
-  leyenda en Atlas) y otras anotaciones, y se mantiene dentro del área
-  imprimible con un margen de seguridad. Si el lado preferido está ocupado se
-  prueban desplazamientos cercanos; cuando la etiqueta no cabe cerca del punto
-  se busca la caja libre más próxima en toda la hoja y la guía (leader line)
-  sigue uniendo el ancla con el texto.
-- **Vector y accesible**: cada callout se compone en el SVG de la hoja con un
-  `<path>` para la guía, un `<circle>` para el ancla y `<text>` real para el
-  texto (con halo como copia `aria-hidden`), de modo que la ruta vectorial del
-  PDF conserva líneas, punto y texto seleccionable sin imágenes. El grupo lleva
-  `role="group"`, `aria-label` y `<title>` con el texto del callout; el PDF
-  declara su idioma (`/Lang`). En la vista previa las asas son botones
-  enfocables: las flechas mueven la etiqueta o el ancla (Mayús multiplica el
-  paso) y `#pdfx-callout-hint` (`role="status"`) anuncia la nueva posición, con
-  el foco conservado tras cada repintado.
-- **Persistencia y plantillas**: la configuración de exportación (plantilla,
-  calidad, contenido, densidad y automatización) y los callouts aceptados se
-  guardan por mapa en `localStorage` (`mana-pdf-studio:v1:<slug|mapId|título>`)
-  al editarlos, de modo que cerrar y reabrir el estudio no pierde las
-  anotaciones; el encuadre/zona sigue siendo efímero. Si el documento del mapa
-  trae `pdfConfig` (se incluye al guardar/publicar desde el editor y en
-  `/maps/{slug}`), se usa como respaldo cuando no hay estado local. Un set de
-  callouts se guarda como plantilla con nombre en
-  `mana-pdf-callout-templates:v1` y se aplica resolviendo cada elemento por
-  `featureName` (o índice), además de poder eliminarse.
-- **Regresión**: `tests/predeploy/pdf-callout-persistence.spec.js`
-  (persistencia local y del mapa, cerrar/reabrir, plantillas),
-  `tests/predeploy/pdf-callouts.spec.js` (manuales),
-  `tests/predeploy/pdf-callouts-accessible.spec.js` (vectores con nombres
-  accesibles, PDF sin imágenes, movimiento con teclado y anuncio de estado),
-  `tests/predeploy/pdf-auto-callouts.spec.js` (propuestas, límite, criterio,
-  aceptar/editar/descartar y exportación solo de aceptados) y
-  `tests/predeploy/pdf-callout-collision.spec.js` (solape entre callouts,
-  etiquetas y marcadores, prioridad manual, bordes/zonas reservadas y guías al
-  alejar la etiqueta).
+- **Origen**: si el mapa tiene una leyenda numérica (`legend.kind === 'ramp'` y
+  `legend.key`), al componer la hoja se toman los 3 valores más altos del
+  encuadre. El texto usa la etiqueta real del feature (`labelText` con su
+  `_manaLabelStyle.field`, p. ej. `_manaName` o un campo de datos) y el valor
+  formateado con `legend.format`: `Europa · 120`.
+- **Sin configuración**: desaparecen el formulario manual, el botón «Proponer
+  callouts», la aceptación/descarte, el límite/criterio y las plantillas de
+  callouts. En «Contenido» solo queda la casilla `#pdfx-opt-callouts`
+  («Callouts»), activada por defecto y guardada en la configuración del mapa.
+  Si el mapa no tiene variable numérica no se dibuja ningún callout.
+- **Colocación**: las etiquetas del mapa se dibujan primero y los callouts
+  automáticos evitan etiquetas, marcadores, zonas reservadas de la plantilla y
+  otras anotaciones; si no caben cerca del punto buscan la caja libre más
+  próxima dentro del área imprimible y mantienen la guía en L hasta el ancla.
+- **Vector y accesible**: cada callout se compone en el SVG con `<path>` para la
+  guía, `<circle>` para el ancla y `<text>` real (halo aparte `aria-hidden`), más
+  `role="group"`, `aria-label` y `<title>` con el texto. El PDF conserva el
+  idioma (`/Lang`) y texto seleccionable.
+- **Regresión**: `tests/predeploy/pdf-callouts.spec.js` (automáticos y casilla),
+  `pdf-auto-callouts.spec.js` (top 3 y mapas sin variable),
+  `pdf-callouts-accessible.spec.js` (vectores, nombres accesibles y `/Lang`) y
+  `pdf-callout-collision.spec.js` (sin solapes ni salidas del marco).
+
+### 13.1 Inspector único y divulgación progresiva
+
+El panel lateral es una sola columna tranquila, sin pestañas:
+
+- **Plantillas** en carrusel horizontal con tarjetas legibles; después
+  Tamaño/Orientación, Área y Contenido (7–8 opciones en rejilla de 4 columnas).
+- **Metadatos** y **Más opciones** (calidad/imprenta) son `details` plegados; el
+  estado inicial siempre está cerrado.
+- Controles más altos (34–38 px), etiquetas sin mayúsculas micro, secciones con
+  hairlines y `hidden` siempre efectivo dentro del overlay.
+- En móvil la rejilla de contenido pasa a 2 columnas y el pie reparte los
+  botones a ancho completo.

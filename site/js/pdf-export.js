@@ -156,6 +156,7 @@
     includeLegend: true,
     includeLabels: false,
     includeTable: true,
+    includeCallouts: true,
     // Interruptores de contenido del PDF: logo, notas de método, QR y escala.
     includeLogo: true,
     includeNotes: true,
@@ -1716,6 +1717,7 @@
     if (typeof saved.includeLegend === 'boolean') state.includeLegend = saved.includeLegend;
     if (typeof saved.includeLabels === 'boolean') state.includeLabels = saved.includeLabels;
     if (typeof saved.includeTable === 'boolean') state.includeTable = saved.includeTable;
+    if (typeof saved.includeCallouts === 'boolean') state.includeCallouts = saved.includeCallouts;
     if (typeof saved.includeLogo === 'boolean') state.includeLogo = saved.includeLogo;
     if (typeof saved.includeNotes === 'boolean') state.includeNotes = saved.includeNotes;
     if (typeof saved.includeQr === 'boolean') state.includeQr = saved.includeQr;
@@ -1754,6 +1756,7 @@
       includeLegend: !!state.includeLegend,
       includeLabels: !!state.includeLabels,
       includeTable: !!state.includeTable,
+      includeCallouts: state.includeCallouts !== false,
       includeLogo: !!state.includeLogo,
       includeNotes: !!state.includeNotes,
       includeQr: !!state.includeQr,
@@ -2060,43 +2063,35 @@
     return { entries: entries, blocked: blocked };
   }
   var calloutLayoutCache = { p: null, rect: null, map: {} };
-  function renderCallouts(p, rect, opts, obstacles, manualEntries) {
-    var manual = [], auto = [], proposals = [];
-    (state.callouts || []).forEach(function (c) {
-      if (!c) return;
-      if (c.source === 'auto') auto.push(c); else manual.push(c);
-    });
-    ((opts && opts.proposals) || []).forEach(function (c) {
-      if (c) proposals.push(c);
-    });
+  function renderCallouts(p, rect, opts, obstacles) {
+    var legend = state.ctx && state.ctx.legend;
+    if (!legend || legend.kind !== 'ramp' || !legend.key) return '';
+    var autoRes = autoCalloutRows(3, 'top');
+    if (!autoRes || !autoRes.rows || !autoRes.rows.length) return '';
+    var auto = autoRes.rows.map(function (row, i) {
+      var f = calloutFeatureAt(row.index);
+      if (!f) return null;
+      var pr = f.properties || {};
+      var label = '';
+      try { label = labelText(pr, labelStyle(pr._manaLabelStyle), f); } catch (e) { label = ''; }
+      if (!label) label = calloutFeatureName(row.index);
+      var side = 'right';
+      try {
+        var a = labelAnchor(f.geometry, p);
+        if (a) side = (a.x - rect.x) >= (rect.x + rect.w - a.x) ? 'left' : 'right';
+      } catch (e) { /* sin geometría, lado por defecto */ }
+      return {
+        id: 'auto-' + row.index, featureIndex: row.index,
+        text: ((label ? label + ' · ' : '') + formatVal(row.value, legend.format)).slice(0, 160),
+        side: side, lineStyle: 'elbow', color: CALLOUT_DEFAULT_COLOR, size: 12, halo: true,
+        visible: true, label: null, anchor: null, source: 'auto', autoPlace: true, rank: i + 1
+      };
+    }).filter(Boolean);
+    if (!auto.length) return '';
     calloutLayoutCache = { p: p, rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h }, map: {} };
-    var list = manual.concat(auto, proposals);
-    if (!list.length) return '';
     var blocked = (obstacles || []).slice();
-    var prepared = {};
-    if (manualEntries && manualEntries.length) {
-      manualEntries.forEach(function (e) {
-        if (e && e.c && e.L) prepared[String(e.c.id)] = e.L;
-      });
-    } else {
-      manual.forEach(function (c) {
-        if (c.visible === false) return;
-        var L = calloutLayout(c, p, rect, blocked, false);
-        if (L) {
-          prepared[String(c.id)] = L;
-          blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
-        }
-      });
-    }
-    manual.forEach(function (c) {
-      var L = prepared[String(c.id)];
-      if (!L || c.visible === false) return;
-      blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
-    });
     var out = '<g class="pdfx-callouts">';
-    var entries = manual.map(function (c) { return { c: c, proposal: false, layout: prepared[String(c.id)] }; })
-      .concat(auto.map(function (c) { return { c: c, proposal: false }; }))
-      .concat(proposals.map(function (c) { return { c: c, proposal: true }; }));
+    var entries = auto.map(function (c) { return { c: c, proposal: false }; });
     entries.forEach(function (entry) {
       var c = entry.c;
       if (c.visible === false) return;
@@ -2364,19 +2359,12 @@
     var reservedBoxes = (opts.reserved || []).slice();
     if (scaleBox) reservedBoxes.push(scaleBox);
     var baseObstacles = reservedBoxes.concat(markerBoxes);
-    var calloutPrep = null;
     var labelObstacles = baseObstacles;
-    if (opts.includeCallouts !== false) {
-      // Primero los callouts manuales (prioridad alta); después las etiquetas
-      // y por último los automáticos, que evitan todo lo anterior.
-      calloutPrep = prepareManualCallouts(p, rect, baseObstacles);
-      labelObstacles = calloutPrep.blocked;
-    }
     if (opts.labels) out += renderLabels({ type: 'FeatureCollection', features: features }, p, rect, opts, labelObstacles, labelBoxes);
     if (scaleSvg) out += scaleSvg;
     out += '</g>';
     if (opts.includeCallouts !== false) {
-      out += renderCallouts(p, rect, opts, labelObstacles.concat(labelBoxes), calloutPrep.entries);
+      out += renderCallouts(p, rect, opts, labelObstacles.concat(labelBoxes));
     }
     if (opts.border) out += '<rect x="' + rect.x + '" y="' + rect.y + '" width="' + rect.w + '" height="' + rect.h + '" rx="' + (opts.radius || 0) + '" fill="none" stroke="' + LINE + '"/>';
     return out;
@@ -3414,7 +3402,7 @@
     var footerY = H - 34;
     var lowerH = o.includeTable ? 158 : 74;
     var mapH = Math.max(260, footerY - 24 - lowerH - 22 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
@@ -3457,7 +3445,7 @@
     // leyenda: los callouts automáticos reservan esas cajas para no taparlas.
     s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
       id: 'atlas', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.08,
-      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: atlasLayout,
+      viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: atlasLayout, includeCallouts: o.includeCallouts,
       includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; },
       scaleBottomOffset: 92,
       reserved: [
@@ -3543,7 +3531,7 @@
     var footerY = H - 34;
     var lowerH = 150;
     var mapH = Math.max(300, footerY - 30 - lowerH - 24 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var colLegend = o.includeLegend ? available * 0.26 : 0;
@@ -3602,7 +3590,7 @@
     var lowerH = (o.includeLegend ? 96 : 0) + (o.includeTable ? 150 : 0);
     var mapY = bandH;
     var mapH = Math.max(320, Math.min(o.includeLegend ? 680 : 760, H - 90 - bandH - lowerH));
-    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale });
+    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
     var by = mapY + mapH + 24;
     if (o.includeLegend) {
       var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3);
@@ -3634,7 +3622,7 @@
     s += '<line x1="0" y1="' + sepY + '" x2="' + W + '" y2="' + sepY + '" stroke="' + ACC + '" stroke-width="2.4"/>';
     var mapTop = 262;
     var mapH = Math.max(320, H - mapTop - 212);
-    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, scaleBottomOffset: 24 });
+    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, scaleBottomOffset: 24, includeCallouts: o.includeCallouts });
     if (o.includeLegend) {
       var lg = ctx.legend;
       if (lg && lg.kind !== 'none') {
@@ -4715,8 +4703,6 @@
         '<div class="pdfx-main">' +
           '<div class="pdfx-preview-wrap">' +
             '<div class="pdfx-preview" id="pdfx-preview"><div class="pdfx-spinner"></div></div>' +
-            '<div class="pdfx-callout-overlay" id="pdfx-callout-overlay" hidden role="group" aria-label="' +
-              esc(tr('Posición del callout', 'Callout position')) + '"></div>' +
             '<div class="pdfx-caption" id="pdfx-caption"></div>' +
             '<div class="pdfx-picker" id="pdfx-picker" hidden>' +
               '<div class="pdfx-picker-head">' +
@@ -4760,198 +4746,126 @@
             '</div>' +
           '</div>' +
           '<div class="pdfx-side">' +
-            '<div class="pdfx-templates-block">' +
-              '<span class="pdfx-label" id="pdfx-templates-label">' + esc(tr('Plantillas', 'Templates')) + '</span>' +
-              '<div class="pdfx-templates" role="radiogroup" aria-labelledby="pdfx-templates-label"></div>' +
-              '<div class="pdfx-format">' +
-                '<label class="pdfx-field pdfx-paper-field"><span id="pdfx-paper-label">' + esc(tr('Tamaño', 'Size')) + '</span>' +
-                  '<select id="pdfx-paper" class="pdfx-select" aria-labelledby="pdfx-paper-label">' +
-                    PAPER_FORMATS.map(function (p) {
-                      return '<option value="' + p.id + '">' + esc(paperLabel(p)) + '</option>';
-                    }).join('') +
-                  '</select></label>' +
-                '<div class="pdfx-orientation"><span class="pdfx-label" id="pdfx-orientation-label">' + esc(tr('Orientación', 'Orientation')) + '</span>' +
-                  '<div class="mana-seg pdfx-seg pdfx-orientation-seg" role="group" aria-labelledby="pdfx-orientation-label">' +
-                    '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-orientation="portrait" aria-pressed="true">' + esc(tr('Vertical', 'Portrait')) + '</button>' +
-                    '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-orientation="landscape" aria-pressed="false">' + esc(tr('Horizontal', 'Landscape')) + '</button>' +
-                  '</div></div>' +
-              '</div>' +
-              '<span class="pdfx-template-size" id="pdfx-template-size"></span>' +
-            '</div>' +
-            '<div class="pdfx-frame">' +
-              '<div class="pdfx-area-head">' +
-                '<span class="pdfx-label" id="pdfx-area-label">' + esc(tr('Área', 'Area')) + '</span>' +
-                '<button type="button" class="pdfx-info" id="pdfx-area-info" aria-expanded="false" aria-controls="pdfx-frame-rule" aria-label="' +
-                  esc(tr('Cómo se encuadra el PDF', 'How the PDF is framed')) + '">' + icon('info') + '</button>' +
-              '</div>' +
-              '<button type="button" class="pdfx-area-trigger" id="pdfx-area-trigger" aria-haspopup="menu" aria-expanded="false" aria-labelledby="pdfx-area-label">' +
-                '<span class="pdfx-area-glyph" id="pdfx-area-glyph" aria-hidden="true">' + icon('map') + '</span>' +
-                '<span class="pdfx-area-value" id="pdfx-area-value">' + esc(tr('Todo el mapa', 'Whole map')) + '</span>' +
-                '<span class="pdfx-area-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
+            '<div class="pdfx-side-inner">' +
+              '<section class="pdfx-section">' +
+                '<div class="pdfx-section-head">' +
+                  '<span class="pdfx-label" id="pdfx-templates-label">' + esc(tr('Plantillas', 'Templates')) + '</span>' +
+                  '<span class="pdfx-template-size" id="pdfx-template-size"></span>' +
+                '</div>' +
+                '<div class="pdfx-templates" role="radiogroup" aria-labelledby="pdfx-templates-label"></div>' +
+              '</section>' +
+              '<section class="pdfx-section">' +
+                '<div class="pdfx-format">' +
+                  '<label class="pdfx-field pdfx-paper-field"><span id="pdfx-paper-label">' + esc(tr('Tamaño', 'Size')) + '</span>' +
+                    '<select id="pdfx-paper" class="pdfx-select" aria-labelledby="pdfx-paper-label">' +
+                      PAPER_FORMATS.map(function (p) {
+                        return '<option value="' + p.id + '">' + esc(paperLabel(p)) + '</option>';
+                      }).join('') +
+                    '</select></label>' +
+                  '<div class="pdfx-orientation"><span class="pdfx-label" id="pdfx-orientation-label">' + esc(tr('Orientación', 'Orientation')) + '</span>' +
+                    '<div class="mana-seg pdfx-seg pdfx-orientation-seg" role="group" aria-labelledby="pdfx-orientation-label">' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-orientation="portrait" aria-pressed="true">' + esc(tr('Vertical', 'Portrait')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-orientation="landscape" aria-pressed="false">' + esc(tr('Horizontal', 'Landscape')) + '</button>' +
+                    '</div></div>' +
+                '</div>' +
+              '</section>' +
+              '<section class="pdfx-section">' +
+                '<div class="pdfx-frame">' +
+                  '<div class="pdfx-area-head">' +
+                    '<span class="pdfx-label" id="pdfx-area-label">' + esc(tr('Área', 'Area')) + '</span>' +
+                    '<button type="button" class="pdfx-info" id="pdfx-area-info" aria-expanded="false" aria-controls="pdfx-frame-rule" aria-label="' +
+                      esc(tr('Cómo se encuadra el PDF', 'How the PDF is framed')) + '">' + icon('info') + '</button>' +
+                  '</div>' +
+                  '<button type="button" class="pdfx-area-trigger" id="pdfx-area-trigger" aria-haspopup="menu" aria-expanded="false" aria-labelledby="pdfx-area-label">' +
+                    '<span class="pdfx-area-glyph" id="pdfx-area-glyph" aria-hidden="true">' + icon('map') + '</span>' +
+                    '<span class="pdfx-area-value" id="pdfx-area-value">' + esc(tr('Todo el mapa', 'Whole map')) + '</span>' +
+                    '<span class="pdfx-area-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
+                  '</button>' +
+                  '<div class="pdfx-area-menu" id="pdfx-area-menu" role="menu" aria-labelledby="pdfx-area-label" hidden>' +
+                    '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="true" data-area="fit">' + icon('map') + '<span class="pdfx-area-item-text">' + esc(tr('Todo el mapa', 'Whole map')) + '</span></button>' +
+                    '<button type="button" class="pdfx-area-item" id="pdfx-area-view" role="menuitemradio" aria-checked="false" data-area="view">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Vista actual', 'Current view')) + '</span></button>' +
+                    '<button type="button" class="pdfx-area-item" id="pdfx-area-capture" data-area="capture">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Ajustar la vista…', 'Adjust the view…')) + '</span></button>' +
+                    '<div class="pdfx-area-sep" id="pdfx-area-layers-sep" hidden></div>' +
+                    '<div class="pdfx-area-heading" id="pdfx-area-layers-head" hidden>' + esc(tr('Capas', 'Layers')) + '</div>' +
+                    '<div id="pdfx-area-layers"></div>' +
+                    '<div class="pdfx-area-sep"></div>' +
+                    '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="false" data-area="region">' + icon('crop') + '<span class="pdfx-area-item-text" id="pdfx-area-region-text">' + esc(tr('Dibujar una zona…', 'Draw an area…')) + '</span></button>' +
+                  '</div>' +
+                  '<p class="pdfx-hint pdfx-sr-only" id="pdfx-frame-hint" role="status" aria-live="polite" aria-atomic="true">' + esc(tr('Se usará todo el mapa.', 'The whole map will be used.')) + '</p>' +
+                  '<p class="pdfx-frame-rule" id="pdfx-frame-rule" hidden>' +
+                    esc(tr('Los elementos que tocan el encuadre cuentan enteros en leyenda, tabla y KPIs. Las etiquetas siguen el mismo criterio y solo se ocultan si no caben en el marco.',
+                      'Items that touch the frame count in full in the legend, table and KPIs. Labels follow the same rule and are only hidden when they do not fit inside the frame.')) + '</p>' +
+                '</div>' +
+              '</section>' +
+              '<section class="pdfx-section">' +
+                '<div class="pdfx-content">' +
+                  '<span class="pdfx-label">' + esc(tr('Contenido', 'Content')) + '</span>' +
+                  '<div class="pdfx-options">' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-logo" checked> <span class="pdfx-check-label">' + icon('logo') + esc(tr('Logo', 'Logo')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-notes" checked> <span class="pdfx-check-label">' + icon('notes') + esc(tr('Notas', 'Notes')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-callouts" checked> <span class="pdfx-check-label">' + icon('target') + esc(tr('Callouts', 'Callouts')) + '</span></label>' +
+                  '</div>' +
+                  '<div class="pdfx-density" id="pdfx-density" hidden>' +
+                    '<span class="pdfx-density-label">' + esc(tr('Densidad de etiquetas', 'Label density')) + '</span>' +
+                    '<div class="mana-seg pdfx-seg pdfx-density-seg" role="group" aria-label="' + esc(tr('Densidad de etiquetas', 'Label density')) + '">' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="none" aria-pressed="false">' + esc(tr('Ninguna', 'None')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-density="auto" aria-pressed="true">' + esc(tr('Automática', 'Auto')) + '</button>' +
+                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="all" aria-pressed="false">' + esc(tr('Todas', 'All')) + '</button>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</section>' +
+              '<details class="pdfx-disclosure" id="pdfx-meta-wrap">' +
+                '<summary>' + esc(tr('Metadatos', 'Metadata')) + '</summary>' +
+                '<div class="pdfx-disclosure-body">' +
+                  '<div class="pdfx-meta" id="pdfx-meta">' +
+                    '<div class="pdfx-meta-head">' +
+                      '<button type="button" class="pdfx-link pdfx-meta-reset" id="pdfx-meta-reset">' + esc(tr('Restablecer', 'Reset')) + '</button>' +
+                    '</div>' +
+                    '<div class="pdfx-meta-grid">' +
+                      '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Título', 'Title')) + '</span>' +
+                        '<input type="text" id="pdfx-meta-title" class="pdfx-input" maxlength="120" autocomplete="off"></label>' +
+                      '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Subtítulo', 'Subtitle')) + '</span>' +
+                        '<input type="text" id="pdfx-meta-subtitle" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
+                      '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Descripción', 'Description')) + '</span>' +
+                        '<textarea id="pdfx-meta-description" class="pdfx-input pdfx-textarea" rows="2" maxlength="320"></textarea></label>' +
+                      '<label class="pdfx-field"><span>' + esc(tr('Fuente', 'Source')) + '</span>' +
+                        '<input type="text" id="pdfx-meta-source" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
+                      '<label class="pdfx-field"><span>' + esc(tr('Año', 'Year')) + '</span>' +
+                        '<input type="text" id="pdfx-meta-year" class="pdfx-input" maxlength="20" autocomplete="off"></label>' +
+                      '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Autor', 'Author')) + '</span>' +
+                        '<input type="text" id="pdfx-meta-author" class="pdfx-input" maxlength="80" autocomplete="off" placeholder="Maña Maps"></label>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</details>' +
+              '<button type="button" class="pdfx-more" id="pdfx-more" aria-expanded="false" aria-controls="pdfx-advanced">' +
+                '<span>' + esc(tr('Más opciones', 'More options')) + '</span>' +
+                '<span class="pdfx-more-sum" id="pdfx-more-sum"></span>' +
+                '<span class="pdfx-more-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
               '</button>' +
-              '<div class="pdfx-area-menu" id="pdfx-area-menu" role="menu" aria-labelledby="pdfx-area-label" hidden>' +
-                '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="true" data-area="fit">' + icon('map') + '<span class="pdfx-area-item-text">' + esc(tr('Todo el mapa', 'Whole map')) + '</span></button>' +
-                '<button type="button" class="pdfx-area-item" id="pdfx-area-view" role="menuitemradio" aria-checked="false" data-area="view">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Vista actual', 'Current view')) + '</span></button>' +
-                '<button type="button" class="pdfx-area-item" id="pdfx-area-capture" data-area="capture">' + icon('eye') + '<span class="pdfx-area-item-text">' + esc(tr('Ajustar la vista…', 'Adjust the view…')) + '</span></button>' +
-                '<div class="pdfx-area-sep" id="pdfx-area-layers-sep" hidden></div>' +
-                '<div class="pdfx-area-heading" id="pdfx-area-layers-head" hidden>' + esc(tr('Capas', 'Layers')) + '</div>' +
-                '<div id="pdfx-area-layers"></div>' +
-                '<div class="pdfx-area-sep"></div>' +
-                '<button type="button" class="pdfx-area-item" role="menuitemradio" aria-checked="false" data-area="region">' + icon('crop') + '<span class="pdfx-area-item-text" id="pdfx-area-region-text">' + esc(tr('Dibujar una zona…', 'Draw an area…')) + '</span></button>' +
-              '</div>' +
-              '<p class="pdfx-hint pdfx-sr-only" id="pdfx-frame-hint" role="status" aria-live="polite" aria-atomic="true">' + esc(tr('Se usará todo el mapa.', 'The whole map will be used.')) + '</p>' +
-              '<p class="pdfx-frame-rule" id="pdfx-frame-rule" hidden>' +
-                esc(tr('Los elementos que tocan el encuadre cuentan enteros en leyenda, tabla y KPIs. Las etiquetas siguen el mismo criterio y solo se ocultan si no caben en el marco.',
-                  'Items that touch the frame count in full in the legend, table and KPIs. Labels follow the same rule and are only hidden when they do not fit inside the frame.')) + '</p>' +
-            '</div>' +
-            '<div class="pdfx-content">' +
-              '<span class="pdfx-label">' + esc(tr('Contenido', 'Content')) + '</span>' +
-              '<div class="pdfx-options">' +
-                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-legend" checked> <span class="pdfx-check-label">' + icon('legend') + esc(tr('Leyenda', 'Legend')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-labels"> <span class="pdfx-check-label">' + icon('tag') + esc(tr('Etiquetas', 'Labels')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-logo" checked> <span class="pdfx-check-label">' + icon('logo') + esc(tr('Logo', 'Logo')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-notes" checked> <span class="pdfx-check-label">' + icon('notes') + esc(tr('Notas', 'Notes')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
-                '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
-              '</div>' +
-              '<div class="pdfx-density" id="pdfx-density" hidden>' +
-                '<span class="pdfx-density-label">' + esc(tr('Densidad de etiquetas', 'Label density')) + '</span>' +
-                '<div class="mana-seg pdfx-seg pdfx-density-seg" role="group" aria-label="' + esc(tr('Densidad de etiquetas', 'Label density')) + '">' +
-                  '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="none" aria-pressed="false">' + esc(tr('Ninguna', 'None')) + '</button>' +
-                  '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-density="auto" aria-pressed="true">' + esc(tr('Automática', 'Auto')) + '</button>' +
-                  '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-density="all" aria-pressed="false">' + esc(tr('Todas', 'All')) + '</button>' +
+              '<div class="pdfx-advanced" id="pdfx-advanced" hidden>' +
+                '<div class="pdfx-quality">' +
+                  '<span class="pdfx-label" id="pdfx-quality-label">' + esc(tr('Calidad', 'Quality')) + '</span>' +
+                  '<div class="mana-seg pdfx-seg pdfx-quality-seg" role="group" aria-labelledby="pdfx-quality-label">' +
+                    QUALITY_MODES.map(function (mode, i) {
+                      return '<button type="button" class="mana-seg-btn pdfx-seg-btn' + (i === 0 ? ' on' : '') +
+                        '" data-quality="' + mode.id + '" aria-pressed="' + (i === 0) + '">' +
+                        icon(mode.id) + esc(qualityName(mode)) + '</button>';
+                    }).join('') +
+                  '</div>' +
+                  '<p class="pdfx-hint" id="pdfx-quality-hint" role="status" aria-live="polite" aria-atomic="true">' +
+                    esc(qualityHint(qualityMode('vector'))) + '</p>' +
                 '</div>' +
+                '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
+                  esc(tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
+                    'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.')) + '</p>' +
               '</div>' +
-            '</div>' +
-            '<div class="pdfx-meta" id="pdfx-meta">' +
-              '<div class="pdfx-meta-head">' +
-                '<span class="pdfx-label">' + esc(tr('Metadatos', 'Metadata')) + '</span>' +
-                '<button type="button" class="pdfx-link pdfx-meta-reset" id="pdfx-meta-reset">' + esc(tr('Restablecer', 'Reset')) + '</button>' +
-              '</div>' +
-              '<div class="pdfx-meta-grid">' +
-                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Título', 'Title')) + '</span>' +
-                  '<input type="text" id="pdfx-meta-title" class="pdfx-input" maxlength="120" autocomplete="off"></label>' +
-                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Subtítulo', 'Subtitle')) + '</span>' +
-                  '<input type="text" id="pdfx-meta-subtitle" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
-                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Descripción', 'Description')) + '</span>' +
-                  '<textarea id="pdfx-meta-description" class="pdfx-input pdfx-textarea" rows="2" maxlength="320"></textarea></label>' +
-                '<label class="pdfx-field"><span>' + esc(tr('Fuente', 'Source')) + '</span>' +
-                  '<input type="text" id="pdfx-meta-source" class="pdfx-input" maxlength="180" autocomplete="off"></label>' +
-                '<label class="pdfx-field"><span>' + esc(tr('Año', 'Year')) + '</span>' +
-                  '<input type="text" id="pdfx-meta-year" class="pdfx-input" maxlength="20" autocomplete="off"></label>' +
-                '<label class="pdfx-field pdfx-meta-full"><span>' + esc(tr('Autor', 'Author')) + '</span>' +
-                  '<input type="text" id="pdfx-meta-author" class="pdfx-input" maxlength="80" autocomplete="off" placeholder="Maña Maps"></label>' +
-              '</div>' +
-            '</div>' +
-            '<div class="pdfx-callouts" id="pdfx-callouts">' +
-              '<div class="pdfx-callouts-head">' +
-                '<span class="pdfx-label">' + esc(tr('Anotaciones', 'Callouts')) + '</span>' +
-                '<span class="pdfx-callout-count" id="pdfx-callout-count">0</span>' +
-              '</div>' +
-              '<div class="pdfx-auto-callouts" id="pdfx-auto-callouts">' +
-                '<span class="pdfx-callout-mini">' + esc(tr('Valores destacados', 'Highlights')) + '</span>' +
-                '<div class="pdfx-auto-callouts-row">' +
-                  '<label class="pdfx-auto-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Límite', 'Limit')) + '</span>' +
-                    '<input type="number" id="pdfx-auto-callout-limit" class="pdfx-number" min="1" max="12" step="1" value="3" aria-label="' +
-                    esc(tr('Límite de callouts automáticos', 'Automatic callout limit')) + '"></label>' +
-                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Criterio', 'Criterion')) + '</span>' +
-                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Valores a destacar', 'Values to highlight')) + '">' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn on" data-auto-mode="top" aria-pressed="true">' + esc(tr('Más altos', 'Highest')) + '</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-auto-mode="bottom" aria-pressed="false">' + esc(tr('Más bajos', 'Lowest')) + '</button>' +
-                    '</div></div>' +
-                '</div>' +
-                '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-auto-callout-generate">' +
-                  icon('target') + '<span>' + esc(tr('Proponer callouts', 'Propose callouts')) + '</span></button>' +
-                '<p class="pdfx-hint" id="pdfx-auto-callout-hint" role="status" aria-live="polite"></p>' +
-                '<ul class="pdfx-auto-callout-list" id="pdfx-auto-callout-list" aria-label="' +
-                  esc(tr('Callouts propuestos', 'Proposed callouts')) + '"></ul>' +
-              '</div>' +
-              '<div class="pdfx-callout-form">' +
-                '<div class="pdfx-callout-pickrow">' +
-                  '<label class="pdfx-field"><span>' + esc(tr('Elemento', 'Feature')) + '</span>' +
-                    '<select id="pdfx-callout-feature" class="pdfx-select"></select></label>' +
-                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn pdfx-callout-pick" id="pdfx-callout-pick" aria-pressed="false" title="' +
-                    esc(tr('Elegir un elemento haciendo clic en la vista previa', 'Pick a feature by clicking the preview')) + '">' +
-                    icon('target') + '<span>' + esc(tr('Elegir en el mapa', 'Pick on map')) + '</span></button>' +
-                '</div>' +
-                '<label class="pdfx-field"><span>' + esc(tr('Texto', 'Text')) + '</span>' +
-                  '<input type="text" id="pdfx-callout-text" class="pdfx-input" maxlength="140" placeholder="' +
-                    esc(tr('Escribe la anotación', 'Write the callout')) + '"></label>' +
-                '<div class="pdfx-callout-grid">' +
-                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Lado', 'Side')) + '</span>' +
-                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Lado del callout', 'Callout side')) + '">' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="left" aria-pressed="false" aria-label="' + esc(tr('Izquierda', 'Left')) + '" title="' + esc(tr('Izquierda', 'Left')) + '">←</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="right" aria-pressed="true" aria-label="' + esc(tr('Derecha', 'Right')) + '" title="' + esc(tr('Derecha', 'Right')) + '">→</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="top" aria-pressed="false" aria-label="' + esc(tr('Arriba', 'Up')) + '" title="' + esc(tr('Arriba', 'Up')) + '">↑</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-side="bottom" aria-pressed="false" aria-label="' + esc(tr('Abajo', 'Down')) + '" title="' + esc(tr('Abajo', 'Down')) + '">↓</button>' +
-                    '</div></div>' +
-                  '<div class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Línea', 'Line')) + '</span>' +
-                    '<div class="mana-seg pdfx-seg pdfx-callout-seg" role="group" aria-label="' + esc(tr('Estilo de línea', 'Line style')) + '">' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="straight" aria-pressed="true">' + esc(tr('Recta', 'Straight')) + '</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="elbow" aria-pressed="false">' + esc(tr('Codo', 'Elbow')) + '</button>' +
-                      '<button type="button" class="mana-seg-btn pdfx-seg-btn" data-callout-line="dashed" aria-pressed="false">' + esc(tr('Punteada', 'Dashed')) + '</button>' +
-                    '</div></div>' +
-                '</div>' +
-                '<div class="pdfx-callout-meta">' +
-                  '<label class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Color', 'Color')) + '</span>' +
-                    '<input type="color" id="pdfx-callout-color" class="pdfx-color" value="#111214" aria-label="' + esc(tr('Color del callout', 'Callout color')) + '"></label>' +
-                  '<label class="pdfx-callout-field"><span class="pdfx-callout-mini">' + esc(tr('Tamaño', 'Size')) + '</span>' +
-                    '<input type="number" id="pdfx-callout-size" class="pdfx-number" min="8" max="32" step="1" value="13" aria-label="' + esc(tr('Tamaño del texto', 'Text size')) + '"></label>' +
-                  '<label class="mana-check pdfx-check pdfx-callout-halo on"><input type="checkbox" id="pdfx-callout-halo" checked> <span class="pdfx-check-label">' + esc(tr('Halo', 'Halo')) + '</span></label>' +
-                '</div>' +
-                '<div class="pdfx-callout-actions">' +
-                  '<button type="button" class="mana-btn mana-btn--primary mana-btn--xs pdfx-btn" id="pdfx-callout-save">' + icon('plus') + '<span>' + esc(tr('Añadir callout', 'Add callout')) + '</span></button>' +
-                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-cancel" hidden>' + esc(tr('Cancelar', 'Cancel')) + '</button>' +
-                '</div>' +
-                '<p class="pdfx-hint" id="pdfx-callout-hint" role="status" aria-live="polite" aria-atomic="true"></p>' +
-                '<p class="pdfx-sr-only" id="pdfx-callout-kbd-hint">' +
-                  esc(tr('Con el foco en un asa del callout, las flechas mueven la etiqueta o el ancla; Mayús más flechas da pasos mayores.',
-                    'With focus on a callout handle, arrow keys move the label or anchor; Shift plus arrows moves further.')) +
-                '</p>' +
-              '</div>' +
-              '<ul class="pdfx-callout-list" id="pdfx-callout-list" aria-label="' + esc(tr('Callouts del mapa', 'Map callouts')) + '"></ul>' +
-              '<div class="pdfx-callout-templates" id="pdfx-callout-templates">' +
-                '<span class="pdfx-label">' + esc(tr('Plantillas de callouts', 'Callout templates')) + '</span>' +
-                '<div class="pdfx-callout-template-save">' +
-                  '<label class="pdfx-field"><span>' + esc(tr('Nombre de la plantilla', 'Template name')) + '</span>' +
-                    '<input type="text" id="pdfx-callout-template-name" class="pdfx-input" maxlength="60" placeholder="' +
-                      esc(tr('p. ej. Portada editorial', 'e.g. Editorial cover')) + '"></label>' +
-                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-save">' +
-                    icon('plus') + '<span>' + esc(tr('Guardar set', 'Save set')) + '</span></button>' +
-                '</div>' +
-                '<div class="pdfx-callout-template-row">' +
-                  '<label class="pdfx-field"><span>' + esc(tr('Plantilla guardada', 'Saved template')) + '</span>' +
-                    '<select id="pdfx-callout-template-select" class="pdfx-select"></select></label>' +
-                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-apply">' +
-                    esc(tr('Aplicar', 'Apply')) + '</button>' +
-                  '<button type="button" class="mana-btn mana-btn--ghost mana-btn--xs pdfx-btn" id="pdfx-callout-template-delete">' +
-                    icon('trash') + '<span>' + esc(tr('Eliminar', 'Delete')) + '</span></button>' +
-                '</div>' +
-                '<p class="pdfx-hint" id="pdfx-callout-template-hint" role="status" aria-live="polite"></p>' +
-              '</div>' +
-            '</div>' +
-            '<button type="button" class="pdfx-more" id="pdfx-more" aria-expanded="false" aria-controls="pdfx-advanced">' +
-              '<span>' + esc(tr('Más opciones', 'More options')) + '</span>' +
-              '<span class="pdfx-more-sum" id="pdfx-more-sum"></span>' +
-              '<span class="pdfx-more-chev" aria-hidden="true">' + icon('chevron') + '</span>' +
-            '</button>' +
-            '<div class="pdfx-advanced" id="pdfx-advanced" hidden>' +
-              '<div class="pdfx-quality">' +
-                '<span class="pdfx-label" id="pdfx-quality-label">' + esc(tr('Calidad', 'Quality')) + '</span>' +
-                '<div class="mana-seg pdfx-seg pdfx-quality-seg" role="group" aria-labelledby="pdfx-quality-label">' +
-                  QUALITY_MODES.map(function (mode, i) {
-                    return '<button type="button" class="mana-seg-btn pdfx-seg-btn' + (i === 0 ? ' on' : '') +
-                      '" data-quality="' + mode.id + '" aria-pressed="' + (i === 0) + '">' +
-                      icon(mode.id) + esc(qualityName(mode)) + '</button>';
-                  }).join('') +
-                '</div>' +
-                '<p class="pdfx-hint" id="pdfx-quality-hint" role="status" aria-live="polite" aria-atomic="true">' +
-                  esc(qualityHint(qualityMode('vector'))) + '</p>' +
-              '</div>' +
-              '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
-                esc(tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
-                  'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.')) + '</p>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -5187,6 +5101,15 @@
       renderPreview();
       renderThumbs();
     });
+    wrap.querySelector('#pdfx-opt-callouts').addEventListener('change', function (e) {
+      state.includeCallouts = !!e.target.checked;
+      updateContentUI();
+      state.cache = {};
+      persistPdfConfig();
+      renderPreview();
+      renderThumbs();
+      scheduleShareArtifact();
+    });
     [
       ['#pdfx-opt-logo', 'includeLogo'],
       ['#pdfx-opt-notes', 'includeNotes'],
@@ -5366,7 +5289,7 @@
       includeNotes: state.includeNotes !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
-      includeCallouts: true,
+      includeCallouts: state.includeCallouts !== false,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
@@ -5380,9 +5303,9 @@
   function flagsKey(tpl) {
     var lay = state.paper + ':' + state.orientation;
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
-      ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
+      (state.includeCallouts !== false ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
       (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
-      ':' + metaKey() + ':' + calloutsKey() + ':' + autoProposalsKey();
+      ':' + metaKey();
   }
   function optionsKey(tpl) {
     return flagsKey(tpl) + ':' + frameKey();
@@ -5698,6 +5621,7 @@
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap) return;
     [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable],
+     ['#pdfx-opt-callouts', state.includeCallouts !== false],
      ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
      ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
@@ -6157,6 +6081,8 @@
   function updateCalloutUI() {
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap || !state.ctx) return;
+    // La UI de gestión de callouts ya no existe: los callouts son automáticos.
+    if (!document.getElementById('pdfx-callouts')) return;
     if (!state.calloutDraft) state.calloutDraft = calloutDraftDefaults();
     var draft = state.calloutDraft;
     var select = document.getElementById('pdfx-callout-feature');
@@ -6539,6 +6465,7 @@
     if (prev) prev.classList.remove('is-picking-callout');
   }
   function bindCalloutControls(wrap) {
+    if (!wrap || !wrap.querySelector('#pdfx-callouts')) return;
     var select = wrap.querySelector('#pdfx-callout-feature');
     if (select) select.addEventListener('change', function (e) {
       setCalloutDraftFeature(e.target.value);
@@ -7749,6 +7676,8 @@
     if (lb) lb.checked = !!state.includeLabels;
     var tb = wrap.querySelector('#pdfx-opt-table');
     if (tb) tb.checked = !!state.includeTable;
+    var co = wrap.querySelector('#pdfx-opt-callouts');
+    if (co) co.checked = state.includeCallouts !== false;
     var lgo = wrap.querySelector('#pdfx-opt-logo');
     if (lgo) lgo.checked = state.includeLogo !== false;
     var nts = wrap.querySelector('#pdfx-opt-notes');
@@ -7992,7 +7921,7 @@
       includeNotes: state.includeNotes !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
-      includeCallouts: true,
+      includeCallouts: state.includeCallouts !== false,
       proposals: state.autoProposals,
       viewBounds: crop || frameBounds(),
       maxLabels: labelMax(),
@@ -8042,7 +7971,7 @@
       includeNotes: opts.includeNotes,
       includeQr: opts.includeQr,
       includeScale: opts.includeScale,
-      includeCallouts: true,
+      includeCallouts: opts.includeCallouts,
       proposals: state.autoProposals,
       viewBounds: opts.viewBounds,
       onLayout: captureMapFrame
@@ -8566,6 +8495,7 @@
     state.includeLegend = true;
     state.includeLabels = !!state.ctx.labelsEnabled && state.ctx.feats.length <= 120;
     state.includeTable = true;
+    state.includeCallouts = true;
     state.includeLogo = true;
     state.includeNotes = true;
     state.includeQr = false;
@@ -8577,6 +8507,7 @@
     applyStoredPdfConfig(loadStoredPdfConfig());
     applyMetaOverrides(state.ctx);
     var wrap = ensureModal();
+    Array.prototype.forEach.call(wrap.querySelectorAll('details.pdfx-disclosure'), function (d) { d.open = false; });
     var advanced = document.getElementById('pdfx-advanced');
     if (advanced) advanced.hidden = true;
     updateMoreUI();

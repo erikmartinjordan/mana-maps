@@ -675,3 +675,217 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
   .pdfx-preview img,.pdfx-picker,.pdfx-fallback{animation:none!important}
   .pdfx-hint,.pdfx-status,.pdfx-ico,.pdfx-picker-handle,.pdfx-picker-frame{transition:none!important}
 }
+
+/* ── Inspector sereno: jerarquía tipo Apple ───────────────────────────────
+   El panel deja de ser una columna de controles apilados: dos pestañas
+   (Documento / Anotaciones), secciones separadas por hairlines, controles
+   más altos y cómodos y las opciones secundarias (estilo del callout,
+   valores automáticos y plantillas) plegadas hasta que hacen falta. */
+.pdfx-dialog{width:min(1180px,100%)}
+.pdfx-main{grid-template-columns:minmax(0,1fr) minmax(336px,372px);gap:24px;padding:20px 24px}
+.pdfx-side{display:flex;flex-direction:column;gap:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:4px;scrollbar-width:thin}
+
+/* Pestañas */
+.pdfx-tabs{position:sticky;top:0;z-index:6;display:flex;gap:3px;padding:3px;margin-bottom:16px;
+  border:1px solid var(--pdfx-line);border-radius:12px;background:var(--pdfx-control);
+  box-shadow:inset 0 1px 2px var(--pdfx-line-soft)}
+.pdfx-tab{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:34px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--pdfx-muted);
+  font:inherit;font-size:12.5px;font-weight:700;letter-spacing:-.005em;cursor:pointer;
+  transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.pdfx-tab:hover{color:var(--pdfx-ink)}
+.pdfx-tab.on{background:var(--pdfx-card);color:var(--pdfx-ink);
+  box-shadow:0 1px 3px var(--pdfx-shadow-mid),0 0 0 1px var(--pdfx-line-soft)}
+.pdfx-tab:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:2px}
+.pdfx-tab .pdfx-callout-count{min-width:20px;padding:2px 6px;border-radius:var(--pdfx-pill);
+  background:var(--pdfx-control);color:var(--pdfx-muted);font-size:10px;font-weight:700;text-align:center}
+.pdfx-tab.on .pdfx-callout-count{background:var(--pdfx-gold-bg);color:var(--pdfx-gold)}
+
+/* Paneles y secciones */
+.pdfx-pane{display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:6px}
+.pdfx-pane[hidden]{display:none!important}
+.pdfx-section{display:flex;flex-direction:column;gap:9px;min-width:0;padding-bottom:15px;
+  border-bottom:1px solid var(--pdfx-line-soft)}
+.pdfx-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.pdfx-label,.pdfx-frame>.pdfx-label,.pdfx-quality>.pdfx-label,.pdfx-field>span,.pdfx-callout-mini,
+.pdfx-density-label,.pdfx-paper-field>span{font-size:12px;font-weight:700;letter-spacing:-.01em;
+  text-transform:none;color:var(--pdfx-muted);line-height:1.25}
+.pdfx-field,.pdfx-callout-field{gap:5px}
+.pdfx-hint{font-size:11.5px;line-height:1.45;color:var(--pdfx-faint);min-height:0}
+.pdfx-hint:empty{display:none}
+.pdfx-template-size{font-size:11px;color:var(--pdfx-faint);font-family:'DM Mono',ui-monospace,monospace}
+
+/* Plantillas: carrusel horizontal con tarjetas legibles */
+.pdfx-templates{display:flex;gap:10px;padding:2px 2px 8px;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x proximity;scrollbar-width:none;-ms-overflow-style:none}
+.pdfx-templates::-webkit-scrollbar{display:none}
+.pdfx-templates .pdfx-card{flex:0 0 72px;min-width:72px;padding:6px;border-radius:12px;gap:6px;scroll-snap-align:start}
+.pdfx-templates .pdfx-card b{font-size:10px;font-weight:700;line-height:1.2;padding:0;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfx-templates .pdfx-thumb{height:54px;border-radius:8px}
+.pdfx-templates .pdfx-thumb.land{height:30px;margin:12px 0}
+
+/* Controles: 34 px de alto, radios consistentes */
+.pdfx-select,.pdfx-input,.pdfx-number{height:34px;padding:0 10px;border-radius:9px;
+  border:1px solid var(--pdfx-line);background:var(--pdfx-card);font-size:12.5px;font-weight:600}
+.pdfx-paper-field .pdfx-select{font-size:12px}
+.pdfx-format{gap:10px;margin-top:0;align-items:flex-end}
+.pdfx-orientation-seg .mana-seg-btn,.pdfx-seg .mana-seg-btn{padding:8px 8px;font-size:12px}
+.pdfx-frame{gap:9px}
+.pdfx-area-trigger{min-height:38px;padding:0 12px;border-radius:10px;border-color:var(--pdfx-line);
+  background:var(--pdfx-card);font-size:12.5px}
+.pdfx-area-head{align-items:center}
+.pdfx-area-glyph .pdfx-ico{width:15px;height:15px}
+.pdfx-content{gap:10px}
+
+/* Contenido: tres opciones limpias en una fila */
+.pdfx-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pdfx-check-chip{justify-content:center;min-height:40px;padding:8px 6px;border-radius:10px;
+  border:1px solid var(--pdfx-line);background:var(--pdfx-card);color:var(--pdfx-muted);
+  gap:5px;font-size:11.5px;font-weight:600;transition:border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.pdfx-check-chip:hover{border-color:var(--pdfx-line-strong);background:var(--pdfx-card);color:var(--pdfx-ink)}
+.pdfx-check-chip.on{border-color:var(--pdfx-line-strong);background:var(--pdfx-card);color:var(--pdfx-ink);
+  box-shadow:0 1px 3px var(--pdfx-shadow-mid)}
+.pdfx-check-chip.on .pdfx-check-label .pdfx-ico{color:var(--pdfx-gold)}
+.pdfx-check-chip input{width:14px;height:14px;margin:0;flex:0 0 auto}
+.pdfx-check-label{flex-wrap:wrap;justify-content:center}
+.pdfx-density{gap:10px;margin-top:0}
+.pdfx-density-seg .mana-seg-btn{padding:6px 8px;font-size:11.5px}
+
+/* «Más opciones» como fila discreta */
+.pdfx-more{margin-top:-2px;padding:2px 0 6px;border:0;border-radius:0;background:transparent;
+  font-size:12px;font-weight:600;color:var(--pdfx-muted)}
+.pdfx-more:hover{color:var(--pdfx-ink);border-color:transparent}
+.pdfx-advanced{padding:6px 0 0;border:0;border-radius:0;background:transparent;gap:12px}
+.pdfx-advanced .pdfx-quality{gap:8px}
+.pdfx-quality-seg .mana-seg-btn{padding:8px 6px;font-size:11.5px}
+
+/* Anotaciones: formulario esencial + secciones plegables */
+.pdfx-callouts{display:flex;flex-direction:column;gap:14px;flex:0 0 auto}
+.pdfx-callout-form{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--pdfx-line);
+  border-radius:14px;background:var(--pdfx-control)}
+.pdfx-callout-form .pdfx-section-head{margin-bottom:0}
+.pdfx-callout-pickrow{align-items:flex-end;gap:8px}
+.pdfx-callout-pickrow .pdfx-field{flex:1}
+.pdfx-callout-pick{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--pdfx-line);
+  background:var(--pdfx-card);font-size:12px;font-weight:600;gap:5px}
+.pdfx-callout-pick:hover{background:var(--pdfx-card);border-color:var(--pdfx-line-strong)}
+.pdfx-callout-pick[aria-pressed="true"]{border-color:var(--pdfx-gold);background:var(--pdfx-gold-bg);color:var(--pdfx-ink)}
+.pdfx-callout-pick .pdfx-ico{width:14px;height:14px}
+.pdfx-callout-grid{gap:10px;align-items:end}
+.pdfx-callout-seg .mana-seg-btn{padding:6px 6px;font-size:11.5px}
+.pdfx-callout-meta{gap:10px;align-items:flex-end}
+.pdfx-color{width:36px;height:34px;border-radius:9px;border:1px solid var(--pdfx-line)}
+.pdfx-callout-halo{align-self:flex-end;padding:6px 9px;font-size:11.5px;border-radius:9px}
+.pdfx-callout-actions{gap:8px;margin-top:2px}
+.pdfx-callout-actions .mana-btn{height:36px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:700}
+.pdfx-callout-actions #pdfx-callout-save{flex:1;justify-content:center}
+.pdfx-callout-actions #pdfx-callout-cancel{flex:0 0 auto}
+.pdfx-callout-actions .pdfx-ico{width:14px;height:14px}
+
+/* Secciones plegables tipo macOS */
+.pdfx-disclosure{border:1px solid var(--pdfx-line);border-radius:14px;background:var(--pdfx-control);overflow:hidden}
+.pdfx-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  list-style:none;padding:12px 14px;font-size:12.5px;font-weight:700;color:var(--pdfx-ink);
+  cursor:pointer;user-select:none;transition:background .16s ease}
+.pdfx-disclosure>summary::-webkit-details-marker{display:none}
+.pdfx-disclosure>summary::after{content:"";width:7px;height:7px;margin-right:2px;flex:0 0 auto;
+  border-right:1.8px solid var(--pdfx-faint);border-bottom:1.8px solid var(--pdfx-faint);
+  transform:rotate(45deg);transition:transform .16s ease}
+.pdfx-disclosure[open]>summary::after{transform:rotate(-135deg)}
+.pdfx-disclosure>summary:hover{background:var(--pdfx-control-hover)}
+.pdfx-disclosure>summary:focus-visible{outline:2px solid var(--pdfx-focus);outline-offset:-2px}
+.pdfx-disclosure-body{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;
+  border-top:1px solid var(--pdfx-line-soft)}
+
+/* El estilo del callout vive dentro del formulario como disclosure interno */
+.pdfx-callout-style{border:0;border-top:1px solid var(--pdfx-line-soft);border-radius:0;background:transparent;overflow:visible}
+.pdfx-callout-style>summary{padding:10px 0 2px;font-size:11.5px;font-weight:700;color:var(--pdfx-muted)}
+.pdfx-callout-style>summary:hover{background:transparent;color:var(--pdfx-ink)}
+.pdfx-callout-style>summary::after{width:6px;height:6px}
+.pdfx-callout-style>.pdfx-disclosure-body{border-top:0;padding:8px 0 2px;gap:10px}
+
+/* Valores automáticos */
+.pdfx-auto-callouts{padding:0;border:0;border-radius:0;background:transparent;gap:10px}
+.pdfx-auto-callouts-row{display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;align-items:end}
+.pdfx-auto-callout-field{min-width:0}
+.pdfx-auto-callout-field .pdfx-number{width:100%}
+.pdfx-auto-callouts .pdfx-callout-field{min-width:0}
+.pdfx-auto-callouts .mana-btn{width:100%;justify-content:center;height:34px;padding:0 12px;border-radius:9px;
+  border:1px solid var(--pdfx-line);background:var(--pdfx-card);font-size:12px}
+.pdfx-auto-callouts .pdfx-ico{width:14px;height:14px}
+.pdfx-auto-callout-list{max-height:180px;gap:6px}
+.pdfx-auto-callout-item{padding:7px 8px;border-radius:10px;border:1px solid var(--pdfx-line);background:var(--pdfx-card)}
+.pdfx-auto-callout-text{font-size:11.5px;font-weight:700}
+.pdfx-auto-callout-meta{font-size:10px}
+.pdfx-auto-callout-actions .mana-btn{padding:5px 7px;font-size:10px;border-radius:7px}
+
+/* Lista de callouts */
+.pdfx-callout-list{display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;scrollbar-width:thin}
+.pdfx-callout-list:empty{display:none}
+.pdfx-callout-item{display:flex;align-items:center;gap:4px;padding:7px 7px 7px 11px;border:1px solid var(--pdfx-line);
+  border-radius:11px;background:var(--pdfx-card)}
+.pdfx-callout-item.on{border-color:var(--pdfx-gold-border);background:var(--pdfx-gold-bg)}
+.pdfx-callout-edit{gap:2px}
+.pdfx-callout-item-text{font-size:12px;font-weight:700}
+.pdfx-callout-item-meta{font-size:10.5px;color:var(--pdfx-muted)}
+.pdfx-icon-mini{width:28px;height:28px;border-radius:8px}
+.pdfx-icon-mini .pdfx-ico{width:14px;height:14px}
+
+/* Plantillas guardadas */
+.pdfx-callout-templates{padding:0;border:0;border-radius:0;background:transparent;gap:10px}
+.pdfx-callout-template-save,.pdfx-callout-template-row{gap:8px}
+.pdfx-callout-template-save .mana-btn,.pdfx-callout-template-row .mana-btn{height:34px;padding:0 12px;
+  border-radius:9px;border:1px solid var(--pdfx-line);background:var(--pdfx-card);font-size:12px}
+.pdfx-callout-template-save .pdfx-ico,.pdfx-callout-template-row .pdfx-ico{width:14px;height:14px}
+
+/* Adaptación móvil del nuevo inspector */
+@media (max-width:860px){
+  .pdfx-dialog{width:100%}
+  .pdfx-main{padding:16px}
+  .pdfx-tabs{margin-bottom:14px}
+  .pdfx-tab{height:38px;font-size:13px}
+  .pdfx-templates .pdfx-card{flex:0 0 68px}
+  .pdfx-options{gap:6px}
+  .pdfx-check-chip{min-height:44px;font-size:11px;padding:7px 4px}
+  .pdfx-callout-form{padding:13px}
+}
+@media (max-width:560px){
+  .pdfx-main{padding:14px 16px}
+  .pdfx-tabs{margin-bottom:12px}
+  .pdfx-callout-pickrow{flex-wrap:wrap}
+  .pdfx-callout-pickrow .mana-btn{flex:1}
+  .pdfx-callout-actions{flex-wrap:wrap}
+  .pdfx-options{grid-template-columns:1fr}
+  .pdfx-check-chip{justify-content:flex-start;padding:0 12px;min-height:42px}
+  .pdfx-check-label{justify-content:flex-start}
+}
+
+/* `hidden` manda siempre dentro del estudio (p. ej. «Cancelar» mientras se
+   crea un callout nuevo o las secciones plegadas). */
+.pdfx-overlay [hidden]{display:none!important}
+
+@media (max-width:560px){
+  .pdfx-foot{padding:10px 12px;gap:10px}
+  .pdfx-actions{gap:6px;width:100%;flex-wrap:nowrap}
+  .pdfx-actions .mana-btn{flex:1 1 auto;min-width:0;padding:0 10px;font-size:11.5px;gap:5px}
+  .pdfx-actions .mana-btn .pdfx-ico{width:13px;height:13px}
+}
+
+/* Contenido en 4 columnas (7 opciones en dos filas) y metadatos plegados */
+.pdfx-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pdfx-meta{padding:0;border:0;border-radius:0;background:transparent;gap:10px}
+.pdfx-meta-head{justify-content:flex-end}
+.pdfx-meta-reset{font-size:11.5px;font-weight:700;color:var(--pdfx-gold)}
+.pdfx-meta-grid{gap:10px}
+.pdfx-textarea{height:auto;min-height:58px;padding:8px 10px;resize:vertical}
+@media (max-width:560px){
+  .pdfx-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media (max-width:560px){
+  .pdfx-actions .mana-btn{height:38px}
+}
+
+/* Panel único del inspector (sin pestañas): las secciones respiran en columna */
+.pdfx-side-inner{display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:6px}

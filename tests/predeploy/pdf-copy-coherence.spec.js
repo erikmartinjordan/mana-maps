@@ -192,3 +192,25 @@ test('reduced motion disables the studio entrance animations', async ({ page }) 
   expect(animations.preview).toBe('none');
   expect(animations.hint).toBe('0s');
 });
+
+test('the inspector keeps callouts automatic and hides secondary controls', async ({ page }) => {
+  await bootPdf(page, 'es');
+
+  // Ya no hay pestañas ni formulario de anotaciones: los callouts son una
+  // casilla más de Contenido y el resto son ajustes plegados.
+  await expect(page.locator('#pdfx-tab-document')).toHaveCount(0);
+  await expect(page.locator('#pdfx-tab-callouts')).toHaveCount(0);
+  await expect(page.locator('#pdfx-callout-feature')).toHaveCount(0);
+  await expect(page.locator('#pdfx-auto-callout-generate')).toHaveCount(0);
+  await expect(page.locator('#pdfx-opt-callouts')).toBeVisible();
+  await expect(page.locator('#pdfx-opt-callouts')).toBeChecked();
+
+  await expect(page.locator('#pdfx-meta-title')).toBeHidden();
+  await page.locator('#pdfx-meta-wrap summary').click();
+  await expect(page.locator('#pdfx-meta-title')).toBeVisible();
+  await expect(page.locator('#pdfx-meta-title')).toHaveValue('Mapa de prueba');
+
+  await page.locator('.pdfx-close').click();
+  await page.evaluate(() => window.openPdfExport());
+  await expect(page.locator('#pdfx-meta-title')).toBeHidden();
+});

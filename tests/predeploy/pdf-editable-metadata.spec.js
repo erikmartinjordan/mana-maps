@@ -72,6 +72,7 @@ async function openModal(page) {
   await page.evaluate(() => window.openPdfExport());
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
+  await page.locator('#pdfx-meta-wrap summary').click();
 }
 
 async function previewSvg(page) {
