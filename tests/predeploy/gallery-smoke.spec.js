@@ -34,6 +34,20 @@ test('gallery keeps skeletons instead of flashing the empty state while loading'
 
   await page.route(EXTERNAL_CDN, (route) => route.abort());
 
+  await page.addInitScript(() => {
+    // `firebase-config.local.js` is untracked and absent in CI. Provide a
+    // throwaway config so the gallery always takes the REST path this test
+    // intercepts, locally and in CI alike.
+    window.MANA_FIREBASE_CONFIGS = {
+      pre: {
+        apiKey: 'demo-key',
+        authDomain: 'demo.firebaseapp.com',
+        projectId: 'demo',
+        appId: '1:1:web:demo',
+      },
+    };
+  });
+
   let releaseRest;
   let markRestStarted;
   const restStarted = new Promise((resolve) => { markRestStarted = resolve; });
