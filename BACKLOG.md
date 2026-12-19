@@ -561,7 +561,7 @@
   actual) y línea de crédito/fuente; opción de ocultarlo. Criterio: el PDF
   impreso lleva al mapa vivo sin depender de escribir una URL.
 
-- [ ] **Calidad de impresión**: opción 150/300 DPI, metadatos del PDF
+- [x] **Calidad de impresión**: opción 150/300 DPI, metadatos del PDF (19-12)
   (título/autor/asunto), marcas de corte/sangrado y, si es viable, texto
   vectorial en lugar de página rasterizada. Criterio: texto nítido a tamaño
   real y peso razonable (<10 MB por página).
