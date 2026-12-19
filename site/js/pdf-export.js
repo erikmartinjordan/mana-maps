@@ -92,21 +92,42 @@
   // mapa es denso o faltan las librerías, cae al JPEG histórico. «Alta
   // calidad» mantiene el vector cuando puede y, en las zonas que hay que
   // rasterizar, escribe 300 DPI sin pérdida (FlateDecode) en vez de JPEG.
-  // «Borrador» evita el vector y usa 96 DPI JPEG para que el archivo sea ligero.
+  // «Impresión» ofrece 150 DPI (más ligero, sin perder nitidez de imprenta) y
+  // «Borrador» evita el vector y usa 96 DPI JPEG para el archivo más ligero.
   var QUALITY_MODES = [
     { id: 'vector', name: 'Vectorial', nameEn: 'Vector', dpi: 0, format: 'jpeg', preferVector: true },
     { id: 'high', name: 'Alta calidad (300 DPI)', nameEn: 'High quality (300 DPI)', dpi: 300, format: 'flate', preferVector: true },
+    { id: 'print', name: 'Impresión (150 DPI)', nameEn: 'Print (150 DPI)', dpi: 150, format: 'jpeg', preferVector: true },
     { id: 'draft', name: 'Borrador', nameEn: 'Draft', dpi: 96, format: 'jpeg', preferVector: false }
   ];
   function qualityMode(id) {
     for (var i = 0; i < QUALITY_MODES.length; i++) if (QUALITY_MODES[i].id === id) return QUALITY_MODES[i];
+    // Alias tolerantes para configuraciones guardadas o enlaces con el DPI.
+    if (String(id) === '150' || String(id) === 'dpi150') {
+      for (var j = 0; j < QUALITY_MODES.length; j++) if (QUALITY_MODES[j].dpi === 150) return QUALITY_MODES[j];
+    }
+    if (String(id) === '300' || String(id) === 'dpi300') {
+      for (var k = 0; k < QUALITY_MODES.length; k++) if (QUALITY_MODES[k].dpi === 300) return QUALITY_MODES[k];
+    }
     return QUALITY_MODES[0];
   }
   function qualityName(mode) { return lang() === 'en' ? (mode.nameEn || mode.name) : mode.name; }
   function qualityHint(mode) {
     if (mode.id === 'high') return tr('300 DPI sin pérdida en las zonas rasterizadas.', '300 DPI lossless for rasterized areas.');
+    if (mode.id === 'print') return tr('150 DPI para impresión: archivo más ligero que 300 DPI.', '150 DPI for print: lighter file than 300 DPI.');
     if (mode.id === 'draft') return tr('96 DPI, el archivo más ligero.', '96 DPI, the lightest file.');
     return tr('Texto y geometría vectoriales; los mapas densos caen a JPEG.', 'Vector text and geometry; dense maps fall back to JPEG.');
+  }
+  function printHintText(bleed, cropMarks) {
+    if (!bleed && !cropMarks) {
+      return tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
+        'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.');
+    }
+    var extrasEs = [], extrasEn = [];
+    if (bleed) { extrasEs.push('sangrado de 3 mm'); extrasEn.push('3 mm bleed'); }
+    if (cropMarks) { extrasEs.push('marcas de corte'); extrasEn.push('crop marks'); }
+    return tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): incluye ' + extrasEs.join(' y ') + '.',
+      'For print, print at 100% (no “fit to page”): includes ' + extrasEn.join(' and ') + '.');
   }
 
   // ── Iconos del chrome ──
@@ -131,6 +152,7 @@
     check: '<polyline points="20 6 9 17 4 12"/>',
     vector: '<polygon points="12 2 22 8 12 14 2 8 12 2"/><polyline points="2 14 12 20 22 14"/>',
     high: '<path d="M12 2 15 8.6 22 9.5 17 14.4 18.2 21.5 12 18.2 5.8 21.5 7 14.4 2 9.5 9 8.6z"/>',
+    print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     draft: '<path d="M13 2 3 14h7l-1 8 10-12h-7z"/>',
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
@@ -171,6 +193,11 @@
     includeCredit: true,
     includeQr: false,
     includeScale: true,
+    // Preparación de imprenta: sangrado de 3 mm y marcas de corte opcionales.
+    // Por defecto van apagados para que la hoja mida exactamente el papel y
+    // «Imprimir al 100 %» reproduzca el arte sin recortes.
+    bleed: false,
+    cropMarks: false,
     // Metadatos editables del PDF. Cada campo es `null` mientras no se haya
     // sobrescrito y se hereda del mapa; nunca se escribe en el proyecto ni en
     // las propiedades de las features.
@@ -1737,6 +1764,8 @@
     if (typeof saved.includeCredit === 'boolean') state.includeCredit = saved.includeCredit;
     if (typeof saved.includeQr === 'boolean') state.includeQr = saved.includeQr;
     if (typeof saved.includeScale === 'boolean') state.includeScale = saved.includeScale;
+    if (typeof saved.bleed === 'boolean') state.bleed = saved.bleed;
+    if (typeof saved.cropMarks === 'boolean') state.cropMarks = saved.cropMarks;
     if (saved.meta && typeof saved.meta === 'object' && !Array.isArray(saved.meta)) {
       state.meta = defaultMeta();
       META_FIELDS.forEach(function (key) {
@@ -1763,7 +1792,7 @@
       meta[key] = (state.meta && typeof state.meta[key] === 'string') ? state.meta[key] : null;
     });
     return {
-      version: 3,
+      version: 4,
       template: state.template,
       paper: state.paper,
       orientation: state.orientation,
@@ -1777,6 +1806,8 @@
       includeCredit: state.includeCredit !== false,
       includeQr: !!state.includeQr,
       includeScale: !!state.includeScale,
+      bleed: !!state.bleed,
+      cropMarks: !!state.cropMarks,
       meta: meta,
       labelDensity: state.labelDensity,
       autoLimit: state.autoLimit,
@@ -4353,7 +4384,90 @@
       creationDate: new Date()
     };
   }
-  async function buildVectorPdf(svgs, tpl, ctx, cancelled, mode) {
+  // ── Preparación de imprenta: sangrado y marcas de corte ──
+  // El sangrado (3 mm) amplía el arte por los cuatro lados y el trimBox
+  // conserva el tamaño nominal. Las marcas de corte viven fuera del bleedBox,
+  // en un margen blanco de 4 mm, para que no entren en el área impresa.
+  var BLEED_MM = 3;
+  var CROP_MARK_MM = 4;
+  function printLayoutFor(tpl, opts) {
+    var bleed = !!(opts && opts.bleed);
+    var cropMarks = !!(opts && opts.cropMarks);
+    var pxPerPt = tpl.w / tpl.pw;
+    if (!bleed && !cropMarks) {
+      return { bleed: false, cropMarks: false, artTpl: tpl, outerTpl: tpl, boxes: null,
+        pxPerPt: pxPerPt, bleedCss: 0, markCss: 0, bleedPt: 0, markPt: 0 };
+    }
+    var bleedPt = bleed ? BLEED_MM * 72 / 25.4 : 0;
+    var markPt = cropMarks ? CROP_MARK_MM * 72 / 25.4 : 0;
+    var bleedCss = bleedPt * pxPerPt;
+    var markCss = markPt * pxPerPt;
+    var pageScale = tpl.pageScale || 1;
+    var artTpl = {};
+    Object.keys(tpl).forEach(function (k) { artTpl[k] = tpl[k]; });
+    artTpl.w = tpl.w + 2 * bleedCss;
+    artTpl.h = tpl.h + 2 * bleedCss;
+    artTpl.pw = tpl.pw + 2 * bleedPt;
+    artTpl.ph = tpl.ph + 2 * bleedPt;
+    artTpl.designW = tpl.designW + 2 * (bleedCss / pageScale);
+    artTpl.designH = tpl.designH + 2 * (bleedCss / pageScale);
+    var outerTpl = {};
+    Object.keys(tpl).forEach(function (k) { outerTpl[k] = tpl[k]; });
+    outerTpl.w = tpl.w + 2 * bleedCss + 2 * markCss;
+    outerTpl.h = tpl.h + 2 * bleedCss + 2 * markCss;
+    outerTpl.pw = tpl.pw + 2 * (bleedPt + markPt);
+    outerTpl.ph = tpl.ph + 2 * (bleedPt + markPt);
+    outerTpl.designW = tpl.designW + 2 * ((bleedCss + markCss) / pageScale);
+    outerTpl.designH = tpl.designH + 2 * ((bleedCss + markCss) / pageScale);
+    var offset = bleedPt + markPt;
+    return {
+      bleed: bleed, cropMarks: cropMarks, artTpl: artTpl, outerTpl: outerTpl,
+      pxPerPt: pxPerPt, bleedCss: bleedCss, markCss: markCss,
+      bleedPt: bleedPt, markPt: markPt,
+      boxes: {
+        trim: [offset, offset, offset + tpl.pw, offset + tpl.ph],
+        bleed: [markPt, markPt, markPt + tpl.pw + 2 * bleedPt, markPt + tpl.ph + 2 * bleedPt]
+      }
+    };
+  }
+  function pdfBoxObject(arr) {
+    return { bottomLeftX: arr[0], bottomLeftY: arr[1], topRightX: arr[2], topRightY: arr[3] };
+  }
+  function cropMarksSvg(layout) {
+    if (!layout || !layout.cropMarks) return '';
+    var mark = layout.markCss;
+    if (!(mark > 0)) return '';
+    var mediaW = layout.outerTpl.w;
+    var mediaH = layout.outerTpl.h;
+    var xL = mark + layout.bleedCss;
+    var yT = mark + layout.bleedCss;
+    var xR = xL + layout.artTpl.w - 2 * layout.bleedCss;
+    var yB = yT + layout.artTpl.h - 2 * layout.bleedCss;
+    var sw = (0.25 * layout.pxPerPt).toFixed(3);
+    var d = [
+      'M0 ' + yT.toFixed(2) + 'H' + mark.toFixed(2),
+      'M' + (mediaW - mark).toFixed(2) + ' ' + yT.toFixed(2) + 'H' + mediaW.toFixed(2),
+      'M0 ' + yB.toFixed(2) + 'H' + mark.toFixed(2),
+      'M' + (mediaW - mark).toFixed(2) + ' ' + yB.toFixed(2) + 'H' + mediaW.toFixed(2),
+      'M' + xL.toFixed(2) + ' 0V' + mark.toFixed(2),
+      'M' + xL.toFixed(2) + ' ' + (mediaH - mark).toFixed(2) + 'V' + mediaH.toFixed(2),
+      'M' + xR.toFixed(2) + ' 0V' + mark.toFixed(2),
+      'M' + xR.toFixed(2) + ' ' + (mediaH - mark).toFixed(2) + 'V' + mediaH.toFixed(2)
+    ];
+    return '<path d="' + d.join('') + '" fill="none" stroke="#000000" stroke-width="' + sw + '"/>';
+  }
+  function wrapPrintSvg(svg, layout) {
+    if (!layout || (!layout.bleed && !layout.cropMarks)) return svg;
+    var mediaW = layout.outerTpl.w;
+    var mediaH = layout.outerTpl.h;
+    var inner = svg.replace(/^\s*<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + mediaW.toFixed(3) + '" height="' + mediaH.toFixed(3) +
+      '" viewBox="0 0 ' + mediaW.toFixed(3) + ' ' + mediaH.toFixed(3) + '">' +
+      '<rect width="' + mediaW.toFixed(3) + '" height="' + mediaH.toFixed(3) + '" fill="#ffffff"/>' +
+      '<g transform="translate(' + layout.markCss.toFixed(3) + ' ' + layout.markCss.toFixed(3) + ')">' + inner + '</g>' +
+      cropMarksSvg(layout) + '</svg>';
+  }
+  async function buildVectorPdf(svgs, tpl, ctx, cancelled, mode, boxes) {
     var list = Array.isArray(svgs) ? svgs : [svgs];
     // jsPDF serializa las coordenadas del PDF con `floatPrecision` (16 por
     // defecto). Con ese valor, el MediaBox de A4 sale como
@@ -4391,6 +4505,19 @@
     if (typeof doc.setLanguage === 'function') doc.setLanguage(meta.lang || 'es');
     // jsPDF fija CreationDate aparte de las propiedades de texto.
     if (typeof doc.setCreationDate === 'function') doc.setCreationDate(meta.creationDate);
+    // Cajas de recorte y sangrado: el MediaBox ya es la página ampliada; el
+    // TrimBox conserva el tamaño nominal y el BleedBox los 3 mm pactados.
+    if (boxes && typeof doc.internal.getPageInfo === 'function') {
+      for (var pb = 0; pb < list.length; pb++) {
+        try {
+          var pi = doc.internal.getPageInfo(pb + 1);
+          if (pi && pi.pageContext) {
+            if (boxes.trim) pi.pageContext.trimBox = pdfBoxObject(boxes.trim);
+            if (boxes.bleed) pi.pageContext.bleedBox = pdfBoxObject(boxes.bleed);
+          }
+        } catch (e) { /* sin cajas: la página sigue siendo válida */ }
+      }
+    }
     var blob;
     try { blob = doc.output('blob'); } catch (e) {
       var buf = doc.output('arraybuffer');
@@ -4418,10 +4545,13 @@
     for (var j = 0; j < s.length; j++) hex += s.charCodeAt(j).toString(16).padStart(4, '0');
     return '<' + hex + '>';
   }
-  function buildPdf(pages, metadata) {
+  function buildPdf(pages, metadata, boxes) {
     var enc = new TextEncoder();
     var N = pages.length;
     var meta = metadata || pdfMetadata(null, null);
+    function boxStr(arr) {
+      return '[' + arr[0].toFixed(2) + ' ' + arr[1].toFixed(2) + ' ' + arr[2].toFixed(2) + ' ' + arr[3].toFixed(2) + ']';
+    }
     var total = 2 + N * 3;          // catálogo + árbol de páginas + 3 por página
     var totalObjects = total + 1;   // + diccionario /Info
     var infoNum = totalObjects;
@@ -4436,11 +4566,14 @@
       var imgNum = pageNum + 1;
       var contNum = pageNum + 2;
       var media = '[0 0 ' + pg.pw.toFixed(2) + ' ' + pg.ph.toFixed(2) + ']';
-      // Sin sangrado ni marcas de corte: el área de recorte (TrimBox) y la de
-      // sangrado (BleedBox) son la página completa. Un `MediaBox` limpio y
-      // exacto hace que «imprimir al 100 %» salga a tamaño real.
+      // Sin extras (por defecto), el área de recorte (TrimBox) y la de
+      // sangrado (BleedBox) son la página completa: un `MediaBox` limpio y
+      // exacto hace que «imprimir al 100 %» salga a tamaño real. Con sangrado
+      // o marcas de corte, las cajas se anidan dentro del MediaBox ampliado.
+      var trim = boxes && boxes.trim ? boxStr(boxes.trim) : media;
+      var bleed = boxes && boxes.bleed ? boxStr(boxes.bleed) : media;
       objects[pageNum - 1] = enc.encode('<< /Type /Page /Parent 2 0 R /MediaBox ' + media +
-        ' /TrimBox ' + media + ' /BleedBox ' + media +
+        ' /TrimBox ' + trim + ' /BleedBox ' + bleed +
         ' /Resources << /XObject << /Im0 ' + imgNum + ' 0 R >> >> /Contents ' + contNum + ' 0 R >>');
 
       // JPEG para el raster histórico y FlateDecode (RGB sin pérdida, calidad
@@ -4565,15 +4698,16 @@
     });
     return { layers: layers, count: total };
   }
-  function pointCoords(layer, p, rect, scale) {
+  function pointCoords(layer, p, rect, scale, ox, oy) {
     var out = [];
-    var x0 = rect.x * scale, x1 = (rect.x + rect.w) * scale;
-    var y0 = rect.y * scale, y1 = (rect.y + rect.h) * scale;
+    ox = ox || 0; oy = oy || 0;
+    var x0 = rect.x * scale + ox, x1 = (rect.x + rect.w) * scale + ox;
+    var y0 = rect.y * scale + oy, y1 = (rect.y + rect.h) * scale + oy;
     var pad = 8 * scale;
     var pts = layer.coords;
     for (var i = 0; i < pts.length; i++) {
-      var x = p.tx(wrapLonNear(pts[i][0], p.lonCenter)) * scale;
-      var y = p.ty(mercY(pts[i][1])) * scale;
+      var x = p.tx(wrapLonNear(pts[i][0], p.lonCenter)) * scale + ox;
+      var y = p.ty(mercY(pts[i][1])) * scale + oy;
       if (!isFinite(x) || !isFinite(y)) continue;
       if (x < x0 - pad || x > x1 + pad || y < y0 - pad || y > y1 + pad) continue;
       out.push(x, y);
@@ -4594,10 +4728,10 @@
   }
   // Dos pasadas (aro blanco y núcleo de color) troceadas en lotes: la interfaz
   // sigue respondiendo aunque el mapa tenga decenas de miles de puntos.
-  async function drawPointLayers(g, layers, p, rect, scale, cancelled) {
+  async function drawPointLayers(g, layers, p, rect, scale, cancelled, ox, oy) {
     var BATCH = 4000;
     var prepared = layers.map(function (layer) {
-      return { xys: pointCoords(layer, p, rect, scale), color: layer.color, opacity: layer.opacity };
+      return { xys: pointCoords(layer, p, rect, scale, ox, oy), color: layer.color, opacity: layer.opacity };
     });
     var pass = function (radius, color, opacity) {
       return prepared.reduce(function (chain, layer) {
@@ -4631,6 +4765,12 @@
     var points = plainPointLayers(ctx.geo);
     var densePoints = points.count >= CANVAS_POINTS_MIN;
     var mode = qualityMode((opts && opts.quality) || state.quality);
+    // Preparación de imprenta: sin extras las plantillas se componen tal cual;
+    // con sangrado se amplía el arte 3 mm por lado y con marcas de corte se
+    // añade un margen blanco exterior con las guías vectoriales.
+    var print = printLayoutFor(tpl, opts || {});
+    var flexTpl = print.artTpl;
+    var pageTpl = print.outerTpl;
     var layout = null;
     var renderOpts = {};
     Object.keys(opts || {}).forEach(function (k) { renderOpts[k] = opts[k]; });
@@ -4640,9 +4780,13 @@
     }
     if (onStatus) onStatus(tr('Preparando la página…', 'Preparing page…'));
     var buildStart = debugTime();
-    var svgs = buildSvgPages(ctx, tpl, renderOpts);
+    var svgs = buildSvgPages(ctx, flexTpl, renderOpts);
+    if (print.bleed || print.cropMarks) {
+      svgs = svgs.map(function (one) { return wrapPrintSvg(one, print); });
+    }
     var buildBytes = svgs.reduce(function (sum, one) { return sum + one.length; }, 0);
-    debugPatch({ buildMs: Math.round((debugTime() - buildStart) * 10) / 10, buildBytes: buildBytes, pages: svgs.length, geometry: lastGeometryStats });
+    debugPatch({ buildMs: Math.round((debugTime() - buildStart) * 10) / 10, buildBytes: buildBytes, pages: svgs.length, geometry: lastGeometryStats,
+      bleed: print.bleed, cropMarks: print.cropMarks });
 
     // Ruta preferente: PDF vectorial. Se descarta en mapas densos (miles de
     // marcas harían un contenido enorme; su optimización es una tarea aparte),
@@ -4651,7 +4795,7 @@
     if (!densePoints && mode.preferVector && canBuildVectorPdf()) {
       try {
         var vectorStart = debugTime();
-        var vector = await buildVectorPdf(svgs, tpl, ctx, cancelled, mode);
+        var vector = await buildVectorPdf(svgs, pageTpl, ctx, cancelled, mode, print.boxes);
         debugPatch({ vector: true, vectorMs: Math.round((debugTime() - vectorStart) * 10) / 10,
           quality: mode.id, rasterFormat: null, rasterDpi: null });
         return vector;
@@ -4662,17 +4806,24 @@
     }
 
     if (onStatus) onStatus(tr('Preparando la página…', 'Preparing page…'));
-    var factor = rasterFactor(tpl, mode, scaleFactor);
-    var pixelW = Math.max(320, Math.round(tpl.w * tpl.scale * factor));
-    var pixelH = Math.max(320, Math.round(tpl.h * tpl.scale * factor));
-    var scale = pixelW / tpl.w;
+    var factor = rasterFactor(pageTpl, mode, scaleFactor);
+    var pixelW = Math.max(320, Math.round(pageTpl.w * pageTpl.scale * factor));
+    var pixelH = Math.max(320, Math.round(pageTpl.h * pageTpl.scale * factor));
+    var hasPrintWrap = print.bleed || print.cropMarks;
+    // Los puntos densos se pintan sobre el lienzo final: con sangrado/marcas
+    // hay que sumar la escala de diseño y el desplazamiento del margen.
+    var scale = hasPrintWrap
+      ? (tpl.pageScale || 1) * pixelW / pageTpl.w
+      : pixelW / pageTpl.w;
+    var offsetX = hasPrintWrap ? print.markCss * pixelW / pageTpl.w : 0;
+    var offsetY = offsetX;
     var overlay = null, payload = null;
     if (densePoints && layout) {
       // El worker recibe las coordenadas ya proyectadas: no repite la
       // proyección y el hilo principal solo transfiere búferes.
-      overlay = function (g) { return drawPointLayers(g, points.layers, layout.p, layout.rect, scale, cancelled); };
+      overlay = function (g) { return drawPointLayers(g, points.layers, layout.p, layout.rect, scale, cancelled, offsetX, offsetY); };
       payload = { scale: scale, layers: points.layers.map(function (l) {
-        return { color: l.color, opacity: l.opacity, xy: new Float32Array(pointCoords(l, layout.p, layout.rect, scale)) };
+        return { color: l.color, opacity: l.opacity, xy: new Float32Array(pointCoords(l, layout.p, layout.rect, scale, offsetX, offsetY)) };
       }) };
     }
     var rasterStart = debugTime();
@@ -4682,7 +4833,7 @@
       var isLast = pi === svgs.length - 1;
       page = await svgToRaster(svgs[pi], pixelW, pixelH, cancelled, isLast ? overlay : null, isLast ? payload : null, mode);
       rasterPages.push({
-        pw: tpl.pw, ph: tpl.ph,
+        pw: pageTpl.pw, ph: pageTpl.ph,
         width: page.width, height: page.height,
         bytes: page.bytes,
         filter: page.filter
@@ -4694,7 +4845,7 @@
       scaleFactor: factor,
       quality: mode.id,
       rasterFormat: page && page.filter === 'FlateDecode' ? 'flate' : 'jpeg',
-      rasterDpi: Math.round(pixelW / tpl.pw * 72),
+      rasterDpi: Math.round(pixelW / pageTpl.pw * 72),
       rasterWidth: pixelW,
       rasterHeight: pixelH,
       losslessFallback: !!(page && page.losslessFallback)
@@ -4703,7 +4854,7 @@
     if (onStatus) onStatus(tr('Construyendo el PDF…', 'Building PDF…'));
     var blob;
     try {
-      blob = buildPdf(rasterPages, pdfMetadata(ctx, tpl));
+      blob = buildPdf(rasterPages, pdfMetadata(ctx, tpl), print.boxes);
     } catch (e) {
       throw generationError('pdf', tr('No se pudo ensamblar el PDF.', 'Could not assemble the PDF.'), e);
     }
@@ -4902,16 +5053,20 @@
                   '<div class="mana-seg pdfx-seg pdfx-quality-seg" role="group" aria-labelledby="pdfx-quality-label">' +
                     QUALITY_MODES.map(function (mode, i) {
                       return '<button type="button" class="mana-seg-btn pdfx-seg-btn' + (i === 0 ? ' on' : '') +
-                        '" data-quality="' + mode.id + '" aria-pressed="' + (i === 0) + '">' +
+                        '" data-quality="' + mode.id + '"' + (mode.dpi ? ' data-dpi="' + mode.dpi + '"' : '') +
+                        ' aria-pressed="' + (i === 0) + '">' +
                         icon(mode.id) + esc(qualityName(mode)) + '</button>';
                     }).join('') +
                   '</div>' +
                   '<p class="pdfx-hint" id="pdfx-quality-hint" role="status" aria-live="polite" aria-atomic="true">' +
                     esc(qualityHint(qualityMode('vector'))) + '</p>' +
                 '</div>' +
+                '<div class="pdfx-print-options" role="group" aria-label="' + esc(tr('Preparación de imprenta', 'Print preparation')) + '">' +
+                  '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-bleed"> <span class="pdfx-check-label">' + icon('crop') + esc(tr('Sangrado (3 mm)', 'Bleed (3 mm)')) + '</span></label>' +
+                  '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-cropmarks"> <span class="pdfx-check-label">' + icon('target') + esc(tr('Marcas de corte', 'Crop marks')) + '</span></label>' +
+                '</div>' +
                 '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
-                  esc(tr('Para imprenta, imprime al 100 % (sin «ajustar a la página»): lleva metadatos y no tiene sangrado ni marcas de corte.',
-                    'For print, print at 100% (no “fit to page”): the file carries metadata and has no bleed or crop marks.')) + '</p>' +
+                  esc(printHintText(state.bleed, state.cropMarks)) + '</p>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -5189,7 +5344,9 @@
       ['#pdfx-opt-notes', 'includeNotes'],
       ['#pdfx-opt-credit', 'includeCredit'],
       ['#pdfx-opt-qr', 'includeQr'],
-      ['#pdfx-opt-scale', 'includeScale']
+      ['#pdfx-opt-scale', 'includeScale'],
+      ['#pdfx-opt-bleed', 'bleed'],
+      ['#pdfx-opt-cropmarks', 'cropMarks']
     ].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
@@ -5197,6 +5354,7 @@
         if (state.busy) return;
         state[pair[1]] = !!e.target.checked;
         updateContentUI();
+        updatePrintHintUI();
         state.cache = {};
         clearShareArtifact();
         persistPdfConfig();
@@ -5366,6 +5524,8 @@
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
       includeCallouts: state.includeCallouts === true,
+      bleed: !!state.bleed,
+      cropMarks: !!state.cropMarks,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
@@ -5380,7 +5540,8 @@
     var lay = state.paper + ':' + state.orientation;
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
       (state.includeCallouts === true ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
-      (state.includeCredit !== false ? 1 : 0) + (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
+      (state.includeCredit !== false ? 1 : 0) + (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) +
+      (state.bleed ? 1 : 0) + (state.cropMarks ? 1 : 0) + ':' + state.labelDensity +
       ':' + metaKey();
   }
   function optionsKey(tpl) {
@@ -5664,8 +5825,13 @@
   }
   function qualityShortName(mode) {
     if (mode.id === 'high') return '300 DPI';
+    if (mode.id === 'print') return '150 DPI';
     if (mode.id === 'draft') return tr('Borrador', 'Draft');
     return tr('Vectorial', 'Vector');
+  }
+  function updatePrintHintUI() {
+    var hint = document.getElementById('pdfx-print-hint');
+    if (hint) hint.textContent = printHintText(!!state.bleed, !!state.cropMarks);
   }
   function updateQualityUI() {
     var wrap = document.getElementById('pdfx-modal');
@@ -5700,12 +5866,14 @@
      ['#pdfx-opt-callouts', state.includeCallouts === true],
      ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
      ['#pdfx-opt-credit', state.includeCredit !== false],
-     ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false]].forEach(function (pair) {
+     ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false],
+     ['#pdfx-opt-bleed', !!state.bleed], ['#pdfx-opt-cropmarks', !!state.cropMarks]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
       var label = input.closest('.pdfx-check');
       if (label) label.classList.toggle('on', !!pair[1]);
     });
+    updatePrintHintUI();
     updateCalloutsConfigUI();
   }
   function hasNumericCalloutLegend() {
@@ -7742,6 +7910,8 @@
       includeCredit: state.includeCredit,
       includeQr: state.includeQr,
       includeScale: state.includeScale,
+      bleed: !!state.bleed,
+      cropMarks: !!state.cropMarks,
       meta: Object.assign ? Object.assign({}, state.meta) : (function () {
         var copy = {};
         META_FIELDS.forEach(function (key) { copy[key] = state.meta ? state.meta[key] : null; });
@@ -7801,6 +7971,10 @@
     if (qr) qr.checked = !!state.includeQr;
     var scl = wrap.querySelector('#pdfx-opt-scale');
     if (scl) scl.checked = state.includeScale !== false;
+    var bld = wrap.querySelector('#pdfx-opt-bleed');
+    if (bld) bld.checked = !!state.bleed;
+    var crm = wrap.querySelector('#pdfx-opt-cropmarks');
+    if (crm) crm.checked = !!state.cropMarks;
     syncFormatUI(wrap);
     syncMetaUI(wrap);
     updateQualityUI();
@@ -7869,6 +8043,8 @@
     if (typeof snap.includeCredit === 'boolean') state.includeCredit = snap.includeCredit;
     if (typeof snap.includeQr === 'boolean') state.includeQr = snap.includeQr;
     if (typeof snap.includeScale === 'boolean') state.includeScale = snap.includeScale;
+    if (typeof snap.bleed === 'boolean') state.bleed = snap.bleed;
+    if (typeof snap.cropMarks === 'boolean') state.cropMarks = snap.cropMarks;
     if (snap.meta && typeof snap.meta === 'object') {
       state.meta = defaultMeta();
       META_FIELDS.forEach(function (key) {
@@ -8624,6 +8800,8 @@
     state.includeCredit = true;
     state.includeQr = false;
     state.includeScale = true;
+    state.bleed = false;
+    state.cropMarks = false;
     state.meta = defaultMeta();
     state.labelDensity = 'auto';
     // Recupera la configuración de exportación y los callouts guardados para

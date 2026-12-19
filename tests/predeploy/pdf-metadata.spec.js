@@ -135,3 +135,42 @@ test('the studio explains how to print at 100 % without bleed or crop marks', as
   await expect(hint).toContainText('imprime al 100 %');
   await expect(hint).toContainText('no tiene sangrado ni marcas de corte');
 });
+
+test('optional bleed and crop marks expand the page and keep the exact trim box', async ({ page }) => {
+  await bootStudio(page);
+  await page.locator('#pdfx-more').click();
+  await expect(page.locator('#pdfx-opt-bleed')).not.toBeChecked();
+  await expect(page.locator('#pdfx-opt-cropmarks')).not.toBeChecked();
+
+  await page.locator('#pdfx-opt-bleed').check();
+  await page.locator('#pdfx-opt-cropmarks').check();
+  await expect(page.locator('#pdfx-print-hint')).toContainText('sangrado de 3 mm');
+  await expect(page.locator('#pdfx-print-hint')).toContainText('marcas de corte');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pdfx-download').click();
+  const { text } = readPdf(await (await downloadPromise).path());
+
+  const media = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(text);
+  const trim = /\/TrimBox \[([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\]/.exec(text);
+  const bleed = /\/BleedBox \[([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\]/.exec(text);
+  expect(media).toBeTruthy();
+  expect(trim).toBeTruthy();
+  expect(bleed).toBeTruthy();
+
+  const mediaW = Number(media[1]), mediaH = Number(media[2]);
+  const trimBox = trim.slice(1).map(Number);
+  const bleedBox = bleed.slice(1).map(Number);
+  const mm = (v) => v * 25.4 / 72;
+  // El área de recorte conserva el A4 exacto (210 × 297 mm).
+  expect(mm(trimBox[2] - trimBox[0])).toBeCloseTo(210, 1);
+  expect(mm(trimBox[3] - trimBox[1])).toBeCloseTo(297, 1);
+  // Sangrado de 3 mm alrededor del trim y margen exterior de 4 mm para marcas.
+  expect(mm(trimBox[0] - bleedBox[0])).toBeCloseTo(3, 1);
+  expect(mm(bleedBox[0])).toBeCloseTo(4, 1);
+  expect(mm(mediaW - trimBox[2])).toBeCloseTo(7, 1);
+  expect(mm(mediaH - trimBox[3])).toBeCloseTo(7, 1);
+  // Las guías de corte viajan vectoriales (no son una imagen).
+  expect(text).not.toMatch(/\/Subtype \/Image/);
+  expectValidXref(text);
+});

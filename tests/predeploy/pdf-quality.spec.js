@@ -67,18 +67,48 @@ function readPdf(file) {
   return { bytes, text: bytes.toString('latin1') };
 }
 
-test('the studio offers vector, 300 DPI and draft quality modes', async ({ page }) => {
+test('the studio offers vector, 300/150 DPI and draft quality modes', async ({ page }) => {
   await bootStudio(page);
   await page.locator('#pdfx-more').click();
 
   const seg = page.locator('.pdfx-quality-seg');
-  await expect(seg.getByRole('button')).toHaveCount(3);
+  await expect(seg.getByRole('button')).toHaveCount(4);
   await expect(seg).toContainText('Vectorial');
   await expect(seg).toContainText('Alta calidad (300 DPI)');
+  await expect(seg).toContainText('150 DPI');
   await expect(seg).toContainText('Borrador');
   await expect(page.locator('[data-quality="vector"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#pdfx-quality-hint')).toContainText('vectoriales');
-  await expect(page.locator('.pdfx-quality .pdfx-ico')).toHaveCount(3);
+  await expect(page.locator('.pdfx-quality .pdfx-ico')).toHaveCount(4);
+});
+
+test('print quality rasterizes at 150 DPI with a lighter JPEG', async ({ page }) => {
+  await bootStudio(page, { raster: true });
+  await page.locator('#pdfx-more').click();
+
+  await page.locator('[data-quality="print"]').click();
+  await expect(page.locator('[data-quality="print"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#pdfx-quality-hint')).toContainText('150 DPI');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#pdfx-download').click();
+  const download = await downloadPromise;
+  const { text } = readPdf(await download.path());
+
+  expect(text).toMatch(/DCTDecode/);
+  // A4 a 150 DPI: 595,28 pt / 72 × 150 = 1240 px de ancho.
+  expect(text).toMatch(/\/Width 1240 /);
+  expect(text).toMatch(/\/Height 1754 /);
+
+  const debug = await page.evaluate(() => JSON.parse(JSON.stringify(window.ManaPdfExport._debug.last)));
+  expect(debug.quality).toBe('print');
+  expect(debug.vector).not.toBe(true);
+  expect(debug.rasterFormat).toBe('jpeg');
+  expect(debug.rasterDpi).toBe(150);
+
+  const events = await page.evaluate(() => window.__events);
+  expect(events.some((e) => e.name === 'pdf_quality' && e.params.quality === 'print')).toBe(true);
+  expect(events.some((e) => e.name === 'export' && e.params.quality === 'print')).toBe(true);
 });
 
 test('high quality raster is lossless at 300 DPI, without JPEG artifacts', async ({ page }) => {

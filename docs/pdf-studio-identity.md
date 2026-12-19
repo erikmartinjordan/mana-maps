@@ -184,13 +184,15 @@ se ve igual en macOS, Windows, Linux e iOS. El raster a 2x (2.2x el cartel)
 queda como respaldo cuando los recursos no están disponibles o el mapa es muy
 denso.
 
-El estudio ofrece tres modos de calidad:
+El estudio ofrece cuatro modos de calidad:
 
 - **Vectorial** (por defecto): jsPDF + svg2pdf; si el mapa es denso o faltan las
   librerías, cae al JPEG histórico a 2x.
 - **Alta calidad (300 DPI)**: conserva el vector cuando puede y, en las zonas
   que hay que rasterizar (mapas densos), usa 300 DPI sin pérdida
   (`FlateDecode`, equivalente a PNG) en lugar de JPEG.
+- **Impresión (150 DPI)**: 150 DPI JPEG para impresión general cuando prima el
+  peso del archivo; conserva el vector si puede.
 - **Borrador**: evita el vector y rasteriza a 96 DPI JPEG para obtener el
   archivo más ligero.
 
@@ -523,10 +525,11 @@ El PDF se entrega listo para imprimir al 100 %, sin reescalar:
 - **Tamaño exacto**: A4 vertical/horizontal a 595,28 × 841,89 pt y el cartel a
   1417,32 × 1984,25 pt (50 × 70 cm exactos). `pdfMetadata()` y `TEMPLATES` son
   la fuente de verdad.
-- **Sin sangrado ni marcas de corte**: `MediaBox`, `TrimBox` y `BleedBox`
-  coinciden con la página completa. El arte no se recorta al imprimir; si en el
-  futuro se añade sangrado, deberá ampliarse el `MediaBox` y mantener el
-  `TrimBox` en el tamaño nominal.
+- **Sangrado y marcas de corte opcionales**: por defecto `MediaBox`, `TrimBox`
+  y `BleedBox` coinciden con la página completa y el arte no se recorta al
+  imprimir. «Sangrado (3 mm)» amplía el arte y el `MediaBox` 3 mm por lado y
+  mantiene el `TrimBox` en el tamaño nominal; «Marcas de corte» añade un margen
+  blanco exterior de 4 mm con guías vectoriales fuera del `BleedBox`.
 - **Diccionario `/Info`**: título, autor (`Maña Maps`), asunto (subtítulo +
   plantilla y tamaño), palabras clave (título, leyenda, fuente, año, tamaño),
   creador, productor y `CreationDate`/`ModDate`. La ruta vectorial usa

@@ -388,6 +388,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-check-chip input{width:13px;height:13px;margin:0;accent-color:var(--pdfx-gold);cursor:pointer}
 .pdfx-check-label{display:inline-flex;align-items:center;gap:5px}
 .pdfx-print-hint{margin-top:2px}
+.pdfx-print-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pdfx-check-label .pdfx-ico{width:13px;height:13px;color:var(--pdfx-faint);opacity:1}
 .pdfx-check-chip.on .pdfx-check-label .pdfx-ico{color:var(--pdfx-gold)}
 .mana-check:hover .pdfx-check-label .pdfx-ico{color:var(--pdfx-muted)}
@@ -1056,6 +1057,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-quality>.pdfx-label{font-size:11px;letter-spacing:.045em;text-transform:uppercase;color:var(--pdfx-faint)}
 .pdfx-quality-seg .mana-seg-btn{padding:7px 8px;font-size:11.5px}
 .pdfx-print-hint{margin-top:0;font-size:11px;line-height:1.45}
+.pdfx-advanced .pdfx-print-options{gap:8px}
 
 /* Pie más ligero y botones con proporción macOS */
 .pdfx-foot{padding:12px 24px 14px;background:transparent;border-top:1px solid var(--pdfx-line-soft)}
