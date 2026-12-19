@@ -108,6 +108,7 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: transform .15s, opacity .15s, background .15s, border-color .15s;
 }
 
@@ -168,9 +169,13 @@ body .site-navbar__menu::after {
 body .site-navbar__menu::before { top: 16px; }
 body .site-navbar__menu::after { top: 20.5px; }
 
-body .site-navbar__menu:hover {
-  background-color: rgba(0, 0, 0, .06);
-  transform: none;
+/* Hover sólo con puntero real: en táctil el :hover se queda «pegado» tras
+   el toque y deja un recuadro visible sobre el botón del menú. */
+@media (hover: hover) and (pointer: fine) {
+  body .site-navbar__menu:hover {
+    background-color: rgba(0, 0, 0, .06);
+    transform: none;
+  }
 }
 
 body .site-navbar__more[open] > .site-navbar__menu::before,
@@ -334,6 +339,7 @@ body .site-navbar__menu::-webkit-details-marker { display: none; }
 .site-navbar--overlay .site-navbar__more > .site-navbar__menu {
   height: 38px;
   padding: 0;
+  border-radius: 999px;
 }
 
 .site-navbar--overlay a.site-navbar__link--desktop::after {
@@ -390,7 +396,9 @@ body .site-navbar__menu::-webkit-details-marker { display: none; }
 
 .site-navbar--overlay .site-navbar__panel a:hover { background: rgba(255, 255, 255, .06); }
 
-body .site-navbar--overlay .site-navbar__menu:hover { background-color: rgba(255, 255, 255, .06); }
+@media (hover: hover) and (pointer: fine) {
+  body .site-navbar--overlay .site-navbar__menu:hover { background-color: rgba(255, 255, 255, .06); }
+}
 
 .site-navbar__link:focus-visible,
 .site-navbar__menu:focus-visible,
