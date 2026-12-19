@@ -1,5 +1,34 @@
 [
   {
+    "date": "2026-12-19",
+    "event": "La Comisión de Servicios Públicos de Texas (PUCT) aprobó (reunión 11-12-2026, publicado 18-12-2026 por ANS) el acuerdo de net metering entre Comanche Peak (Vistra) y Amazon para suministrar hasta 1,2 GW de electricidad nuclear al campus de centros de datos adyacente en Glen Rose (Texas), detrás del contador, con PPA de 20 años firmado en septiembre de 2025 y rampa de ~100 MW a 1,2 GW en cuatro años desde el 4T 2027, con seis condiciones de ERCOT (corte total en 30 minutos ante emergencia). Comanche Peak: 2 reactores PWR de algo más de 1.200 MWe cada uno. Contexto: Tract-X-energy (18-12-2026) estudian hasta dos plantas de 12 Xe-100 (hasta 960 MWe cada una, 1.920 MWe); Kairos Power-Omterra (17-12-2026) reservan capacidad de turbina para Hermes 2 (50 MW, Google, 2030). Cálculo propio sobre el GeoJSON de nuclear-energy-world (OWID/Ember/Energy Institute 2025; 30 países; descargado 19-12-2026): EE UU 784,8 TWh, 17,4% de 4.519,8 TWh, 2.259,8 kWh/hab; China 487,6 TWh (4,6%); Francia 392,1 TWh (68,8%); España 54,1 TWh (18,8%); suma 30 países 2.718 TWh. Carga 1,2 GW × 8.760 h = 10,51 TWh/año al 100% = 1,34% de los 784,8 TWh de EE UU (1,21% al 90%).",
+    "type": "news",
+    "format": "noticia",
+    "topic": "ia",
+    "mapSlug": "nuclear-energy-world",
+    "sourceUrls": [
+      "https://www.ans.org/news/article-8675/texas-commission-approves-comanche-peak-amazon-agreement-to-power-data-center/",
+      "https://world-nuclear-news.org/articles/us-data-centre-developer-to-evaluate-xe-100-deployment",
+      "https://www.kairospower.com/updates/kairos-power-and-omterra-sign-binding-agreement-for-hermes-2-steam-turbine-generator-package",
+      "https://energyfocus.the-eic.com/nuclear/something-old-something-new-ai-and-nuclear-revival",
+      "https://ourworldindata.org/energy"
+    ],
+    "translations": {
+      "es": {
+        "slug": "texas-aprueba-nuclear-amazon-centro-datos",
+        "url": "/news/texas-aprueba-nuclear-amazon-centro-datos/",
+        "title": "Texas aprueba 1,2 GW de nuclear para el centro de datos de Amazon",
+        "description": "La comisión de Texas autoriza a Comanche Peak a dar 1,2 GW nucleares al campus de datos de Amazon. El mapa de energía nuclear por país sitúa la base de EE UU."
+      },
+      "en": {
+        "slug": "texas-approves-nuclear-amazon-data-centre",
+        "url": "/en/news/texas-approves-nuclear-amazon-data-centre/",
+        "title": "Texas approves 1.2GW of nuclear power for Amazon's data centre",
+        "description": "Texas regulators clear Comanche Peak to supply 1.2GW of nuclear power to Amazon's data centre campus. A map of nuclear generation by country shows the US base."
+      }
+    }
+  },
+  {
     "date": "2026-12-18",
     "event": "Análisis propio sin noticia de referencia, actualizado el 18-12-2026 con los últimos datos públicos disponibles: METR Q4 2026 (publicado 20-11-2026; mediciones hasta 22-09-2026) y Epoch AI «The plunging price of thought» (22-09-2026; costes hasta 09-07-2026). 1) METR, Figura 10, suite combinada TH1.1+TH2 (15 modelos): GPT-4o 2024-05-13 p50 7,11244 min; GPT-6 Astra 2026-09-03 p50 2.416,33 min = 40,3 h (ratio 339,7×); Claude Fable 5.1 1.812,89 min; Claude Opus 5.5 2.337,38 min (2026-09-22). Tendencia publicada por METR: duplicación cada 3,61275 meses (110 días; R²=0,9857; 12 modelos de frontera, 2024-05-13 a 2026-09-03). 2) Escenarios propios ilustrativos desde el ancla de 40,272 h (2026-09-03) hasta 2030-01-01 con H(t)=40,27 h×2^(Δt/meses): duplicación 24 meses → 127,7 h (5,3 días); 7 meses → 2.103,4 h (87,6 días); 3,61275 meses → 85.822 h (9,8 años). 3) Epoch AI, Figura 2 (GPQA Diamond, nivel 75 %, 8 modelos; coste por pregunta): o3 high 2025-01-31 0,298906 US$ → GPT-5.6 Luna low 2026-07-09 0,000412 US$ = 725,5× en 524 días (17,2 meses). Informe Epoch: −47 % por trimestre (~13×/año), 4× ADN, 6× cómputo, 18× baterías, 54× electricidad. 4) Cultura de Iain M. Banks (diez libros, 1987-2012): sociedad postescasez sin dinero; «el dinero es un signo de pobreza» (A Gift from the Culture, 1991); en Look to Windward las entradas reales generan intercambios monetarios. No hay mediciones públicas de modelos de diciembre de 2026 en estas series; el gráfico marca hoy, 18-12-2026. Escenarios 2030: aritmética ilustrativa, no previsiones.",
     "type": "news",
