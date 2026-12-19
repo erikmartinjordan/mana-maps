@@ -137,6 +137,7 @@
     logo: '<circle cx="12" cy="12" r="9"/><path d="M8 16V8l4 5 4-5v8"/>',
     notes: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
     qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/>',
+    credit: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/>',
     scale: '<line x1="3" y1="17" x2="21" y2="17"/><line x1="3" y1="12" x2="3" y2="17"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/><line x1="21" y1="12" x2="21" y2="17"/>'
   };
   function icon(name) {
@@ -160,6 +161,9 @@
     // Interruptores de contenido del PDF: logo, notas de método, QR y escala.
     includeLogo: true,
     includeNotes: true,
+    // Línea de crédito/fuente al pie de cada plantilla: se puede ocultar sin
+    // borrar los metadatos del mapa.
+    includeCredit: true,
     includeQr: false,
     includeScale: true,
     // Metadatos editables del PDF. Cada campo es `null` mientras no se haya
@@ -1720,6 +1724,7 @@
     if (typeof saved.includeCallouts === 'boolean') state.includeCallouts = saved.includeCallouts;
     if (typeof saved.includeLogo === 'boolean') state.includeLogo = saved.includeLogo;
     if (typeof saved.includeNotes === 'boolean') state.includeNotes = saved.includeNotes;
+    if (typeof saved.includeCredit === 'boolean') state.includeCredit = saved.includeCredit;
     if (typeof saved.includeQr === 'boolean') state.includeQr = saved.includeQr;
     if (typeof saved.includeScale === 'boolean') state.includeScale = saved.includeScale;
     if (saved.meta && typeof saved.meta === 'object' && !Array.isArray(saved.meta)) {
@@ -1759,6 +1764,7 @@
       includeCallouts: state.includeCallouts === true,
       includeLogo: !!state.includeLogo,
       includeNotes: !!state.includeNotes,
+      includeCredit: state.includeCredit !== false,
       includeQr: !!state.includeQr,
       includeScale: !!state.includeScale,
       meta: meta,
@@ -2983,6 +2989,11 @@
     var text = (src && auth) ? (src + ' · ' + auth) : (src || auth || 'maña.com');
     return truncate(text, max);
   }
+  // La atribución (fuente/crédito + dominio de marca) es opcional: las
+  // plantillas la omiten por completo cuando el usuario desactiva «Atribución».
+  function creditShown(o) {
+    return !o || o.includeCredit !== false;
+  }
   function descriptionLines(ctx, maxWidth, maxLines, size) {
     var text = ctx && ctx.description ? String(ctx.description).trim() : '';
     if (!text) return [];
@@ -3203,6 +3214,7 @@
       }
     }
     return '<g class="pdfx-qr">' +
+      '<title>' + esc('Escanea para abrir el mapa en vivo: ' + text) + '</title>' +
       '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + size.toFixed(2) + '" height="' + size.toFixed(2) +
       '" rx="2" fill="#ffffff" stroke="' + LINE + '" stroke-width="0.8"/>' +
       '<path d="' + d + '" fill="' + INK + '"/></g>';
@@ -3365,8 +3377,9 @@
     ];
   }
 
-  function footer(ctx, W, H, P, pageLabel, showNotes) {
-    var s = txt(P, H - 34, creditText(ctx, 78), 8.5, 500, FAINT);
+  function footer(ctx, W, H, P, pageLabel, showNotes, showCredit) {
+    var s = '';
+    if (showCredit !== false) s += txt(P, H - 34, creditText(ctx, 78), 8.5, 500, FAINT);
     s += txt(W - P, H - 34, pageLabel || '01', 8.5, 500, FAINT, 'end', null, MONO);
     // Método de los totales: solo aparece cuando el marco deja elementos a
     // medias y las notas están activas, para que las cifras sean explicables.
@@ -3381,7 +3394,7 @@
   function tplDossier(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
     var hasQr = !!o.includeQr;
-    var qrSize = 42;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
@@ -3412,7 +3425,7 @@
       var tw = W - P - tx;
       s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
     }
-    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes);
+    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes, o.includeCredit);
     return pageWrap(pg, s);
   }
 
@@ -3464,7 +3477,7 @@
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-atlas-veil)"/>';
     s += scaleSvg;
     var hasQr = !!o.includeQr;
-    var qrSize = 44;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(60, 48, 38);
     s += txt(W - 60 - (hasQr ? qrSize + 10 : 0), 66, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 60 - qrSize, 44, qrSize);
@@ -3496,7 +3509,7 @@
       : tr('Un mapa de ' + ctx.stats.count + ' elementos repartidos en ' + (ctx.stats.groups || 1) + ' capas.',
            'A map of ' + ctx.stats.count + ' items across ' + (ctx.stats.groups || 1) + ' layers.');
     s += txt(60, H - 58, truncate(quote, 86), 12.5, 500, '#3f444b');
-    s += txt(W - 60, H - 58, creditText(ctx, 52), 8.5, 500, FAINT, 'end');
+    if (creditShown(o)) s += txt(W - 60, H - 58, creditText(ctx, 52), 8.5, 500, FAINT, 'end');
     if (o.includeNotes !== false && ctx.criterionNote) s += txt(60, H - 38, truncate(ctx.criterionNote, 92), 8, 500, FAINT);
     return pageWrap(pg, s);
   }
@@ -3509,7 +3522,7 @@
   function tplFicha(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
     var hasQr = !!o.includeQr;
-    var qrSize = 42;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
@@ -3556,10 +3569,12 @@
         'Current map data. The scale is sequential and sorted by value.');
       var nl = wrapLines(note, colNote - 28, 9.5, 5, 500);
       nl.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 38 + i * 15, ln, 9.5, 500, '#5b5145'); });
-      var srcLines = wrapLines(creditText(ctx, 78), colNote - 28, 8, 3, 500);
-      srcLines.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 78 + i * 13, ln, 8, 500, FAINT); });
+      if (creditShown(o)) {
+        var srcLines = wrapLines(creditText(ctx, 78), colNote - 28, 8, 3, 500);
+        srcLines.forEach(function (ln, i) { s += txt(cx + 14, lowerY + 78 + i * 13, ln, 8, 500, FAINT); });
+      }
     }
-    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes);
+    s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes, o.includeCredit);
     return pageWrap(pg, s);
   }
 
@@ -3577,7 +3592,7 @@
     s += '<rect x="0" y="0" width="' + W + '" height="' + bandH + '" fill="' + ACC + '"/>';
     s += '<circle cx="' + Math.max(120, W - 130) + '" cy="40" r="190" fill="#ffffff" fill-opacity="0.20"/>';
     var hasQr = !!o.includeQr;
-    var qrSize = 42;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(54, 34, 38);
     s += txt(W - 54 - (hasQr ? qrSize + 10 : 0), 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, '#5b431a', 'end', ' letter-spacing="2"');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 54 - qrSize, 34, qrSize);
@@ -3601,8 +3616,10 @@
       s += drawTable(54, by + 8, W - 108, ctx.rows.slice(0, 5), { nameLabel: tr('Destacados', 'Highlights'), valueLabel: tr('Valor', 'Value'), maxChars: 34, rowH: 24, fs: 10.5 }).svg;
     }
     s += '<line x1="54" y1="' + (H - 66) + '" x2="' + (W - 54) + '" y2="' + (H - 66) + '" stroke="#e3dccd"/>';
-    s += txt(54, H - 42, creditText(ctx, 64), 10, 500, FAINT);
-    s += txt(W - 54, H - 42, 'maña.com', 10, 600, FAINT, 'end');
+    if (creditShown(o)) {
+      s += txt(54, H - 42, creditText(ctx, 64), 10, 500, FAINT);
+      s += txt(W - 54, H - 42, 'maña.com', 10, 600, FAINT, 'end');
+    }
     if (o.includeNotes !== false && ctx.criterionNote) s += txt(54, H - 24, truncate(ctx.criterionNote, 96), 8.5, 500, FAINT);
     return pageWrap(pg, s, '#fbf7ee');
   }
@@ -3633,9 +3650,9 @@
         s += drawLegend(P + 16, cardY + 14, cardW - 32, lg, { id: 'minimal', max: 5 }).svg;
       }
     }
-    if (o.includeQr) s += qrCodeSvg(qrTargetUrl(), W - P - 44, H - 124, 44);
-    s += txt(W - P, H - 52, creditText(ctx, 64), 8.5, 500, FAINT, 'end');
-    s += txt(W - P, H - 36, ctx.date + ' · maña.com', 8.5, 500, FAINT, 'end');
+    if (o.includeQr) s += qrCodeSvg(qrTargetUrl(), W - P - 52, H - 124, 52);
+    if (creditShown(o)) s += txt(W - P, H - 52, creditText(ctx, 64), 8.5, 500, FAINT, 'end');
+    s += txt(W - P, H - 36, ctx.date + (creditShown(o) ? ' · maña.com' : ''), 8.5, 500, FAINT, 'end');
     return pageWrap(pg, s);
   }
 
@@ -3645,7 +3662,7 @@
     s += '<rect x="0" y="0" width="' + W + '" height="16" fill="' + ACC + '"/>';
     s += '<rect x="0" y="16" width="' + W + '" height="3" fill="' + INK + '"/>';
     var hasQr = !!o.includeQr;
-    var qrSize = 44;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P + 10, 40);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 34, ctx.date, 10, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P + 2, qrSize);
@@ -3685,15 +3702,15 @@
     }
 
     s += '<line x1="' + P + '" y1="' + (H - 78) + '" x2="' + (W - P) + '" y2="' + (H - 78) + '" stroke="' + LINE + '"/>';
-    s += txt(P, H - 54, creditText(ctx, 72), 9, 500, FAINT);
+    if (creditShown(o)) s += txt(P, H - 54, creditText(ctx, 72), 9, 500, FAINT);
     s += txt(W - P, H - 54, '01 / 02', 9, 500, FAINT, 'end', null, MONO);
-    s += txt(W - P, H - 36, 'maña.com', 8.5, 600, FAINT, 'end');
+    if (creditShown(o)) s += txt(W - P, H - 36, 'maña.com', 8.5, 600, FAINT, 'end');
     return pageWrap(pg, s);
   }
   function tplInformePage(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, P = 44, s = '';
     var hasQr = !!o.includeQr;
-    var qrSize = 42;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
@@ -3728,7 +3745,7 @@
       var tw = W - P - tx;
       s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
     }
-    s += footer(ctx, W, H, P, '02', o.includeNotes);
+    s += footer(ctx, W, H, P, '02', o.includeNotes, o.includeCredit);
     return pageWrap(pg, s);
   }
 
@@ -3782,7 +3799,7 @@
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#pdfx-mapa-veil)"/>';
     s += scaleSvg;
     var hasQr = !!o.includeQr;
-    var qrSize = 42;
+    var qrSize = 52;
     if (o.includeLogo !== false) s += brand(pad, pad, 34);
     s += txt(W - pad - (hasQr ? qrSize + 10 : 0), pad + 20, ctx.date, 9, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - pad - qrSize, pad - 2, qrSize);
@@ -3790,7 +3807,7 @@
     if (title.lines[1]) s += txt(pad, titleY + titleLineH, title.lines[1], title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
     subLines.forEach(function (ln, i) { s += txt(pad, titleY + titleH + 6 + i * 17, ln, 12, 500, MUTED); });
     descLines.forEach(function (ln, i) { s += txt(pad, titleY + titleH + 6 + subH + 2 + i * 14, ln, 10.5, 500, MUTED); });
-    s += txt(pad, H - pad, creditText(ctx, 60), 8.5, 500, FAINT);
+    if (creditShown(o)) s += txt(pad, H - pad, creditText(ctx, 60), 8.5, 500, FAINT);
     if (legendSvg) {
       s += cardFrame(cardX, cardY, cardW, legendH, 10);
       s += legendSvg;
@@ -4808,6 +4825,7 @@
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-callouts"> <span class="pdfx-check-label">' + icon('target') + esc(tr('Callouts', 'Callouts')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-credit" checked> <span class="pdfx-check-label">' + icon('credit') + esc(tr('Atribución', 'Attribution')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
                   '</div>' +
                   '<div class="pdfx-density" id="pdfx-density" hidden>' +
@@ -5113,6 +5131,7 @@
     [
       ['#pdfx-opt-logo', 'includeLogo'],
       ['#pdfx-opt-notes', 'includeNotes'],
+      ['#pdfx-opt-credit', 'includeCredit'],
       ['#pdfx-opt-qr', 'includeQr'],
       ['#pdfx-opt-scale', 'includeScale']
     ].forEach(function (pair) {
@@ -5287,6 +5306,7 @@
       includeTable: state.includeTable,
       includeLogo: state.includeLogo !== false,
       includeNotes: state.includeNotes !== false,
+      includeCredit: state.includeCredit !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
       includeCallouts: state.includeCallouts === true,
@@ -5304,7 +5324,7 @@
     var lay = state.paper + ':' + state.orientation;
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
       (state.includeCallouts === true ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
-      (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
+      (state.includeCredit !== false ? 1 : 0) + (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
       ':' + metaKey();
   }
   function optionsKey(tpl) {
@@ -5623,6 +5643,7 @@
     [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable],
      ['#pdfx-opt-callouts', state.includeCallouts === true],
      ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
+     ['#pdfx-opt-credit', state.includeCredit !== false],
      ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
@@ -7627,6 +7648,7 @@
       includeTable: state.includeTable,
       includeLogo: state.includeLogo,
       includeNotes: state.includeNotes,
+      includeCredit: state.includeCredit,
       includeQr: state.includeQr,
       includeScale: state.includeScale,
       meta: Object.assign ? Object.assign({}, state.meta) : (function () {
@@ -7682,6 +7704,8 @@
     if (lgo) lgo.checked = state.includeLogo !== false;
     var nts = wrap.querySelector('#pdfx-opt-notes');
     if (nts) nts.checked = state.includeNotes !== false;
+    var crd = wrap.querySelector('#pdfx-opt-credit');
+    if (crd) crd.checked = state.includeCredit !== false;
     var qr = wrap.querySelector('#pdfx-opt-qr');
     if (qr) qr.checked = !!state.includeQr;
     var scl = wrap.querySelector('#pdfx-opt-scale');
@@ -7746,6 +7770,7 @@
     state.includeTable = snap.includeTable;
     if (typeof snap.includeLogo === 'boolean') state.includeLogo = snap.includeLogo;
     if (typeof snap.includeNotes === 'boolean') state.includeNotes = snap.includeNotes;
+    if (typeof snap.includeCredit === 'boolean') state.includeCredit = snap.includeCredit;
     if (typeof snap.includeQr === 'boolean') state.includeQr = snap.includeQr;
     if (typeof snap.includeScale === 'boolean') state.includeScale = snap.includeScale;
     if (snap.meta && typeof snap.meta === 'object') {
@@ -7919,6 +7944,7 @@
       includeTable: state.includeTable,
       includeLogo: state.includeLogo !== false,
       includeNotes: state.includeNotes !== false,
+      includeCredit: state.includeCredit !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
       includeCallouts: state.includeCallouts === true,
@@ -7969,6 +7995,7 @@
       includeTable: opts.includeTable,
       includeLogo: opts.includeLogo,
       includeNotes: opts.includeNotes,
+      includeCredit: opts.includeCredit,
       includeQr: opts.includeQr,
       includeScale: opts.includeScale,
       includeCallouts: opts.includeCallouts,
@@ -8498,6 +8525,7 @@
     state.includeCallouts = false;
     state.includeLogo = true;
     state.includeNotes = true;
+    state.includeCredit = true;
     state.includeQr = false;
     state.includeScale = true;
     state.meta = defaultMeta();
