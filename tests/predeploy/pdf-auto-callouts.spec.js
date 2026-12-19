@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { autoGeo, boot, previewSvg, previewGeometry, overlaps } = require('./helpers/pdf-auto-callouts');
 
 // Regresión de «Callouts automáticos para los valores destacados»:
-// - sin botón ni propuestas: al abrir el estudio ya están los 3 valores más
+// - sin botón ni propuestas: al marcar «Callouts» aparecen los 3 valores más
 //   altos de la clave de leyenda con guías en L;
 // - caben dentro del mapa y no pisan etiquetas ni se solapan entre sí;
 // - un mapa sin variable numérica no inventa callouts.
@@ -10,6 +10,8 @@ const { autoGeo, boot, previewSvg, previewGeometry, overlaps } = require('./help
 test('automatic callouts pick the top three values with L-shaped guides and no overlaps', async ({ page }) => {
   await boot(page);
 
+  await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
+  await page.locator('#pdfx-opt-callouts').check();
   await expect.poll(async () => (await previewGeometry(page)).callouts.length).toBe(3);
   const svg = await previewSvg(page);
   expect(svg).toContain('class="pdfx-callout pdfx-callout--auto"');
@@ -39,5 +41,6 @@ test('maps without a numeric legend key render no callouts', async ({ page }) =>
   const geo = autoGeo();
   geo.features.forEach((f) => { delete f.properties.Población; });
   await boot(page, { geo });
+  await page.locator('#pdfx-opt-callouts').check();
   await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
 });

@@ -203,7 +203,7 @@ test('the inspector keeps callouts automatic and hides secondary controls', asyn
   await expect(page.locator('#pdfx-callout-feature')).toHaveCount(0);
   await expect(page.locator('#pdfx-auto-callout-generate')).toHaveCount(0);
   await expect(page.locator('#pdfx-opt-callouts')).toBeVisible();
-  await expect(page.locator('#pdfx-opt-callouts')).toBeChecked();
+  await expect(page.locator('#pdfx-opt-callouts')).not.toBeChecked();
 
   await expect(page.locator('#pdfx-meta-title')).toBeHidden();
   await page.locator('#pdfx-meta-wrap summary').click();

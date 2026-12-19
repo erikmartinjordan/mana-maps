@@ -156,7 +156,7 @@
     includeLegend: true,
     includeLabels: false,
     includeTable: true,
-    includeCallouts: true,
+    includeCallouts: false,
     // Interruptores de contenido del PDF: logo, notas de método, QR y escala.
     includeLogo: true,
     includeNotes: true,
@@ -1756,7 +1756,7 @@
       includeLegend: !!state.includeLegend,
       includeLabels: !!state.includeLabels,
       includeTable: !!state.includeTable,
-      includeCallouts: state.includeCallouts !== false,
+      includeCallouts: state.includeCallouts === true,
       includeLogo: !!state.includeLogo,
       includeNotes: !!state.includeNotes,
       includeQr: !!state.includeQr,
@@ -4807,7 +4807,7 @@
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-notes" checked> <span class="pdfx-check-label">' + icon('notes') + esc(tr('Notas', 'Notes')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-table" checked> <span class="pdfx-check-label">' + icon('table') + esc(tr('Tabla de datos', 'Data table')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-scale" checked> <span class="pdfx-check-label">' + icon('scale') + esc(tr('Escala', 'Scale')) + '</span></label>' +
-                    '<label class="mana-check pdfx-check pdfx-check-chip on"><input type="checkbox" id="pdfx-opt-callouts" checked> <span class="pdfx-check-label">' + icon('target') + esc(tr('Callouts', 'Callouts')) + '</span></label>' +
+                    '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-callouts"> <span class="pdfx-check-label">' + icon('target') + esc(tr('Callouts', 'Callouts')) + '</span></label>' +
                     '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-qr"> <span class="pdfx-check-label">' + icon('qr') + esc(tr('QR', 'QR')) + '</span></label>' +
                   '</div>' +
                   '<div class="pdfx-density" id="pdfx-density" hidden>' +
@@ -5289,7 +5289,7 @@
       includeNotes: state.includeNotes !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
-      includeCallouts: state.includeCallouts !== false,
+      includeCallouts: state.includeCallouts === true,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
@@ -5303,7 +5303,7 @@
   function flagsKey(tpl) {
     var lay = state.paper + ':' + state.orientation;
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
-      (state.includeCallouts !== false ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
+      (state.includeCallouts === true ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
       (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) + ':' + state.labelDensity +
       ':' + metaKey();
   }
@@ -5621,7 +5621,7 @@
     var wrap = document.getElementById('pdfx-modal');
     if (!wrap) return;
     [['#pdfx-opt-legend', state.includeLegend], ['#pdfx-opt-labels', state.includeLabels], ['#pdfx-opt-table', state.includeTable],
-     ['#pdfx-opt-callouts', state.includeCallouts !== false],
+     ['#pdfx-opt-callouts', state.includeCallouts === true],
      ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
      ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
@@ -7677,7 +7677,7 @@
     var tb = wrap.querySelector('#pdfx-opt-table');
     if (tb) tb.checked = !!state.includeTable;
     var co = wrap.querySelector('#pdfx-opt-callouts');
-    if (co) co.checked = state.includeCallouts !== false;
+    if (co) co.checked = state.includeCallouts === true;
     var lgo = wrap.querySelector('#pdfx-opt-logo');
     if (lgo) lgo.checked = state.includeLogo !== false;
     var nts = wrap.querySelector('#pdfx-opt-notes');
@@ -7921,7 +7921,7 @@
       includeNotes: state.includeNotes !== false,
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
-      includeCallouts: state.includeCallouts !== false,
+      includeCallouts: state.includeCallouts === true,
       proposals: state.autoProposals,
       viewBounds: crop || frameBounds(),
       maxLabels: labelMax(),
@@ -8495,7 +8495,7 @@
     state.includeLegend = true;
     state.includeLabels = !!state.ctx.labelsEnabled && state.ctx.feats.length <= 120;
     state.includeTable = true;
-    state.includeCallouts = true;
+    state.includeCallouts = false;
     state.includeLogo = true;
     state.includeNotes = true;
     state.includeQr = false;

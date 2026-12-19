@@ -53,6 +53,8 @@ test('automatic callouts avoid labels, markers and each other', async ({ page })
   await page.evaluate(() => window.openPdfExport());
   await expect(page.locator('#pdfx-modal')).toBeVisible();
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
+  await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
+  await page.locator('#pdfx-opt-callouts').check();
   await expect.poll(async () => (await previewGeometry(page)).callouts.length).toBe(3);
 
   const geom = await previewGeometry(page);

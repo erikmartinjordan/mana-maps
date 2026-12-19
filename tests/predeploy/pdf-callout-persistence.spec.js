@@ -11,8 +11,12 @@ async function openModal(page) {
   await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
 }
 
-test('automatic callouts come back after closing, reopening and reloading', async ({ page }) => {
+test('callouts start off and the enabled choice is remembered per map', async ({ page }) => {
   await boot(page);
+  await expect(page.locator('#pdfx-opt-callouts')).not.toBeChecked();
+  await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
+
+  await page.locator('#pdfx-opt-callouts').check();
   await expect.poll(async () => (await previewSvg(page)).includes('Europa · 120')).toBe(true);
 
   await page.locator('.pdfx-close').click();
@@ -24,12 +28,13 @@ test('automatic callouts come back after closing, reopening and reloading', asyn
 
 test('turning callouts off is remembered per map and they stay off after reopening', async ({ page }) => {
   await boot(page);
+  await page.locator('#pdfx-opt-callouts').check();
+  await expect.poll(async () => (await previewSvg(page)).includes('Europa · 120')).toBe(true);
   await page.locator('#pdfx-opt-callouts').uncheck();
   await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
 
   await page.locator('.pdfx-close').click();
   await expect(page.locator('#pdfx-modal')).toBeHidden();
-  await page.evaluate(() => localStorage.setItem('mana-pdf-studio:v1:Mapa de prueba', JSON.stringify({ version: 3, includeCallouts: false, callouts: [{ text: 'viejo', featureIndex: 0 }] })));
   await openModal(page);
   await expect(page.locator('#pdfx-opt-callouts')).not.toBeChecked();
   await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);

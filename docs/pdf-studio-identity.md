@@ -563,8 +563,9 @@ se derivan automáticamente de las etiquetas y de la variable de la leyenda.
 - **Sin configuración**: desaparecen el formulario manual, el botón «Proponer
   callouts», la aceptación/descarte, el límite/criterio y las plantillas de
   callouts. En «Contenido» solo queda la casilla `#pdfx-opt-callouts`
-  («Callouts»), activada por defecto y guardada en la configuración del mapa.
-  Si el mapa no tiene variable numérica no se dibuja ningún callout.
+  («Callouts»), desactivada por defecto: el PDF sale sin callouts y aparecen al
+  marcarla. La preferencia se guarda en la configuración del mapa. Si el mapa
+  no tiene variable numérica no se dibuja ningún callout.
 - **Colocación**: las etiquetas del mapa se dibujan primero y los callouts
   automáticos evitan etiquetas, marcadores, zonas reservadas de la plantilla y
   otras anotaciones; si no caben cerca del punto buscan la caja libre más

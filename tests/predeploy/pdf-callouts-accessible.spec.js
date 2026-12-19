@@ -12,6 +12,9 @@ const { autoGeo, boot, previewSvg } = require('./helpers/pdf-auto-callouts');
 
 test('automatic callouts travel as vector lines, point and selectable text with accessible names', async ({ page }) => {
   await boot(page);
+  await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(false);
+  await page.locator('#pdfx-opt-callouts').check();
+  await expect.poll(async () => (await previewSvg(page)).includes('pdfx-callout')).toBe(true);
 
   const svg = await previewSvg(page);
   expect(svg).toContain('class="pdfx-callout pdfx-callout--auto"');
