@@ -566,7 +566,7 @@
   vectorial en lugar de página rasterizada. Criterio: texto nítido a tamaño
   real y peso razonable (<10 MB por página).
 
-- [ ] **Modo B/N y alto contraste**: plantilla imprimible en blanco y negro y
+- [x] **Modo B/N y alto contraste**: plantilla imprimible en blanco y negro y (20-12)
   revisión de contraste WCAG de leyendas/tablas. Criterio: legible en
   impresora láser y para baja visión.
 
