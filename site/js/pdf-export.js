@@ -244,6 +244,11 @@
     cache: {},
     previewUrl: null,
     thumbUrls: {},
+    // Generación de miniaturas: cada `renderThumbs` invalida las cargas en
+    // vuelo (y el observer de pereza) para no mezclar imágenes de opciones
+    // anteriores ni dejar blob URLs huérfanas.
+    thumbGeneration: 0,
+    thumbObserver: null,
     busy: false,
     shareArtifact: null,
     shareKey: null,
@@ -5009,7 +5014,7 @@
         '</div>' +
         '<div class="pdfx-main">' +
           '<div class="pdfx-preview-wrap">' +
-            '<div class="pdfx-preview" id="pdfx-preview"><div class="pdfx-spinner"></div></div>' +
+            '<div class="pdfx-preview" id="pdfx-preview">' + previewSkeletonHtml() + '</div>' +
             '<div class="pdfx-caption" id="pdfx-caption"></div>' +
             '<div class="pdfx-picker" id="pdfx-picker" hidden>' +
               '<div class="pdfx-picker-head">' +
@@ -5204,6 +5209,7 @@
         '</div>' +
         '<div class="pdfx-foot">' +
           '<div class="pdfx-status-wrap">' +
+            '<span class="pdfx-estimate" id="pdfx-estimate" role="status" aria-live="polite"></span>' +
             '<span class="pdfx-status" id="pdfx-status" role="status" aria-live="polite"></span>' +
             '<div class="pdfx-fallback" id="pdfx-fallback" hidden></div>' +
           '</div>' +
@@ -5230,7 +5236,7 @@
     list.innerHTML = TEMPLATES.map(function (t, i) {
       var kind = (t.w > t.h) ? 'land' : 'port';
       return '<button type="button" class="mana-choice-card pdfx-card' + (i === 0 ? ' on' : '') + '" data-id="' + t.id + '" role="radio" aria-checked="' + (i === 0) + '" aria-label="' + esc(templateName(t)) + '" title="' + esc(templateName(t)) + '">' +
-        '<span class="pdfx-thumb ' + kind + '"><span class="pdfx-thumb-title"></span><span class="pdfx-thumb-map"></span><span class="pdfx-thumb-legend"></span></span>' +
+        '<span class="pdfx-thumb ' + kind + ' is-loading" data-thumb-state="loading"><span class="pdfx-thumb-skeleton" aria-hidden="true"></span><span class="pdfx-thumb-title"></span><span class="pdfx-thumb-map"></span><span class="pdfx-thumb-legend"></span></span>' +
         '<b>' + esc(templateShortName(t)) + '</b></button>';
     }).join('');
 
@@ -5247,6 +5253,7 @@
       if (advanced) advanced.hidden = true;
       updateMoreUI();
       clearSessionTimers();
+      clearThumbWork();
       hidePickerUI();
       resetCalloutState();
       releaseUrls();
@@ -5267,6 +5274,13 @@
       if (previewEl) previewEl.innerHTML = '';
       var captionEl = document.getElementById('pdfx-caption');
       if (captionEl) captionEl.textContent = '';
+      var estimateEl = document.getElementById('pdfx-estimate');
+      if (estimateEl) {
+        estimateEl.textContent = '';
+        estimateEl.removeAttribute('data-pages');
+        estimateEl.removeAttribute('data-bytes');
+        estimateEl.removeAttribute('data-seconds');
+      }
       setStatus('');
       var dlBtn = document.getElementById('pdfx-download');
       if (dlBtn) { dlBtn.disabled = false; dlBtn.classList.remove('is-busy'); }
@@ -5550,6 +5564,7 @@
         // vigente: al cambiarla hay que descartarlo y volver a generarlo.
         clearShareArtifact();
         persistPdfConfig();
+        updateEstimate();
         scheduleShareArtifact();
         track('pdf_quality', { quality: state.quality });
       });
@@ -8297,6 +8312,97 @@
     updatePickerNote();
     renderPreview();
   }
+  // Esqueleto de carga de la vista previa: mantiene la proporción de la hoja y
+  // evita que el hueco quede en blanco mientras se compone el SVG.
+  function previewSkeletonHtml(tpl) {
+    tpl = tpl || activeTemplate();
+    var kind = (tpl && tpl.w > tpl.h) ? ' land' : ' port';
+    return '<div class="pdfx-skeleton pdfx-sheet-skeleton' + kind + '" role="status" aria-label="' +
+      esc(tr('Preparando vista previa…', 'Preparing preview…')) + '">' +
+      '<span class="pdfx-skeleton-line pdfx-skeleton-line--short"></span>' +
+      '<span class="pdfx-skeleton-map"></span>' +
+      '<span class="pdfx-skeleton-line"></span>' +
+      '<span class="pdfx-skeleton-line pdfx-skeleton-line--mid"></span>' +
+    '</div>';
+  }
+  // Las miniaturas se generan de forma perezosa: al cambiar de opciones o
+  // cerrar el modal se incrementa la generación para descartar cargas en vuelo
+  // y se desconecta el observer de visibilidad.
+  function clearThumbWork() {
+    state.thumbGeneration = (state.thumbGeneration || 0) + 1;
+    if (state.thumbObserver) {
+      try { state.thumbObserver.disconnect(); } catch (e) { /* ya desconectado */ }
+      state.thumbObserver = null;
+    }
+  }
+  function formatEstimateDecimal(value, digits) {
+    var s = Number(value || 0).toFixed(digits == null ? 1 : digits);
+    return lang() === 'es' ? s.replace('.', ',') : s;
+  }
+  function estimateSizeText(bytes) {
+    if (bytes >= 1048576) return formatEstimateDecimal(bytes / 1048576, 1) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+  // Estimación del documento antes de descargar: número de páginas, peso y
+  // tiempo aproximado. Se apoya en el SVG ya compuesto cuando existe (bytes
+  // reales de la hoja) y, mientras carga, en el coste de la geometría; nunca
+  // recorre el mapa más de lo necesario ni bloquea la interfaz.
+  function estimateFor(tpl, opts) {
+    var ctx = state.ctx;
+    if (!ctx) return null;
+    var pages = Math.max(1, tpl.pages || 1);
+    var cost = measureGeometry(ctx.geo);
+    var svgKey = optionsKey(tpl);
+    var cached = state.cache && state.cache[svgKey];
+    var svgBytes = cached ? cached.length : 0;
+    if (svgBytes) {
+      if (pages > 1) svgBytes = svgBytes * pages;
+    } else {
+      var perPage = 42000 + Math.min(ctx.feats.length, 4000) * 160 + Math.min(cost.total, 60000) * 34;
+      svgBytes = perPage * pages;
+    }
+    var dense = false;
+    try { dense = plainPointLayers(ctx.geo).count >= CANVAS_POINTS_MIN; } catch (e) { dense = false; }
+    var mode = qualityMode((opts && opts.quality) || state.quality || 'vector');
+    var vectorLikely = !dense && mode.preferVector && canBuildVectorPdf();
+    var bytes, seconds;
+    if (vectorLikely) {
+      bytes = Math.max(24000, svgBytes * 0.95 + 52000 * (1 + (pages - 1) * 0.5));
+      seconds = 0.45 + cost.total / 55000 + svgBytes / 2500000;
+      if (pages > 1) seconds += 0.25;
+    } else {
+      var factor = rasterFactor(tpl, mode, 1);
+      var pixelW = Math.max(320, Math.round(tpl.w * tpl.scale * factor));
+      var pixelH = Math.max(320, Math.round(tpl.h * tpl.scale * factor));
+      var pixels = pixelW * pixelH * pages;
+      var density = (mode && mode.format === 'flate') ? 0.24 : 0.052;
+      if (mode.id === 'draft') density *= 0.75;
+      bytes = Math.max(18000, pixels * density + svgBytes * 0.08);
+      seconds = 0.75 + cost.total / 18000 + pixels / 9000000;
+      if (mode && mode.format === 'flate') seconds += 0.35;
+    }
+    bytes = Math.round(bytes / 1024) * 1024;
+    seconds = Math.max(0.4, Math.min(30, Math.round(seconds * 10) / 10));
+    return { pages: pages, bytes: bytes, seconds: seconds };
+  }
+  function updateEstimate() {
+    var el = document.getElementById('pdfx-estimate');
+    if (!el) return;
+    var est = (isOpen() && state.ctx) ? estimateFor(activeTemplate(), currentOptions()) : null;
+    if (!est) {
+      el.textContent = '';
+      el.removeAttribute('data-pages');
+      el.removeAttribute('data-bytes');
+      el.removeAttribute('data-seconds');
+      return;
+    }
+    var pagesText = est.pages === 1 ? tr('1 página', '1 page') : est.pages + ' ' + tr('páginas', 'pages');
+    el.textContent = pagesText + ' · ' + tr('Peso estimado: ', 'Estimated size: ') +
+      '~' + estimateSizeText(est.bytes) + ' · ~' + formatEstimateDecimal(est.seconds, 1) + ' s';
+    el.setAttribute('data-pages', String(est.pages));
+    el.setAttribute('data-bytes', String(est.bytes));
+    el.setAttribute('data-seconds', String(est.seconds));
+  }
   function paintPreview(svg, tpl, crop) {
     var box = document.getElementById('pdfx-preview');
     if (!box || !isOpen()) return;
@@ -8340,6 +8446,7 @@
     // El contexto se libera al cerrar: sin mapa no hay nada que componer.
     if (!crop && !state.ctx) return;
     var tpl = activeTemplate();
+    updateEstimate();
     var key = crop ? ('crop:' + flagsKey(tpl) + ':' + boundsKey(crop)) : optionsKey(tpl);
     if (crop) {
       // Solo se conserva el último recorte: evita acumular SVG en memoria
@@ -8370,6 +8477,7 @@
     if (svg) {
       state.previewKey = key;
       paintPreview(svg, tpl, crop);
+      updateEstimate();
       if (!crop) scheduleShareArtifact();
       return;
     }
@@ -8382,6 +8490,7 @@
       state.cache[key] = svg;
       state.previewKey = key;
       paintPreview(svg, tpl, crop);
+      updateEstimate();
       scheduleShareArtifact();
       return;
     }
@@ -8392,6 +8501,7 @@
       svg = buildSvg(state.ctx, tpl, opts);
       state.cache[key] = svg;
       paintPreview(svg, tpl, null);
+      updateEstimate();
       debugPatch({ mode: 'direct', cost: cost, previewCost: cost });
       scheduleShareArtifact();
       return;
@@ -8416,6 +8526,7 @@
       onLayout: captureMapFrame
     });
     paintPreview(fastSvg, tpl, null);
+    updateEstimate();
     debugPatch({ mode: 'progressive', cost: cost, previewCost: fast.cost, fastBytes: fastSvg.length });
     sessionTimer(function () {
       if (state.previewKey !== key || state.cache[key] || !state.ctx) return;
@@ -8424,47 +8535,148 @@
       state.cache[key] = detailSvg;
       if (state.previewKey !== key || !isOpen()) return;
       paintPreview(detailSvg, tpl, null);
+      updateEstimate();
       debugPatch({ detailCost: detail.cost, detailBytes: detailSvg.length, detailRendered: true });
       scheduleShareArtifact();
     }, 220);
   }
 
   function renderThumbs() {
-    var cards = document.querySelectorAll('.pdfx-card');
-    cards.forEach(function (btn, i) {
+    var wrap = document.getElementById('pdfx-modal');
+    if (!wrap || wrap.hidden || !state.ctx) return;
+    clearThumbWork();
+    var generation = state.thumbGeneration;
+    var session = state.session;
+    var cards = Array.prototype.slice.call(wrap.querySelectorAll('.pdfx-card'));
+    if (!cards.length) return;
+    var list = wrap.querySelector('.pdfx-templates');
+
+    function current() {
+      return generation === state.thumbGeneration && session === state.session && state.ctx && isOpen();
+    }
+    function ensureSkeleton(thumb) {
+      var sk = thumb.querySelector('.pdfx-thumb-skeleton');
+      if (!sk) {
+        sk = document.createElement('span');
+        sk.className = 'pdfx-thumb-skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        thumb.appendChild(sk);
+      }
+      return sk;
+    }
+    function cardVisible(btn) {
+      if (!list) return true;
+      var r = btn.getBoundingClientRect();
+      var lr = list.getBoundingClientRect();
+      if (!r.width || !r.height) return true;
+      return r.right > lr.left - 24 && r.left < lr.right + 24;
+    }
+    function queueCard(btn, delay) {
+      if (!btn || btn.__thumbPending || btn.__thumbDone) return;
+      btn.__thumbPending = true;
       sessionTimer(function () {
-        var wrap = document.getElementById('pdfx-modal');
-        if (!wrap || wrap.hidden || !state.ctx) return;
-        try {
-          var tpl = templateById(btn.getAttribute('data-id'));
-          // Las miniaturas viven en su propio espacio de caché: usan geometría
-          // muestreada y sin etiquetas, así que nunca deben reutilizar (ni
-          // contaminar) el SVG a tamaño completo de la vista previa.
-          var key = 'thumb:' + optionsKey(tpl);
-          var svg = state.cache[key];
-          if (!svg) {
-            var sample = sampledContext(state.ctx, 'thumb');
-            var thumbOpts = currentOptions();
-            thumbOpts.includeLabels = false;
-            thumbOpts.includeCallouts = false;
-            svg = buildSvg(sample.ctx, tpl, thumbOpts);
-            state.cache[key] = svg;
-            if (debug.last) {
-              debug.last.thumbs = debug.last.thumbs || [];
-              debug.last.thumbs.push({ id: tpl.id, cost: sample.cost, bytes: svg.length });
-            }
+        if (!current() || generation !== state.thumbGeneration) return;
+        btn.__thumbPending = false;
+        btn.__thumbDone = true;
+        renderThumbCard(btn);
+      }, delay);
+    }
+    function renderThumbCard(btn) {
+      if (!current()) return;
+      try {
+        var tpl = templateById(btn.getAttribute('data-id'));
+        // Las miniaturas viven en su propio espacio de caché: usan geometría
+        // muestreada y sin etiquetas, así que nunca deben reutilizar (ni
+        // contaminar) el SVG a tamaño completo de la vista previa.
+        var key = 'thumb:' + optionsKey(tpl);
+        var svg = state.cache[key];
+        if (!svg) {
+          var sample = sampledContext(state.ctx, 'thumb');
+          var thumbOpts = currentOptions();
+          thumbOpts.includeLabels = false;
+          thumbOpts.includeCallouts = false;
+          svg = buildSvg(sample.ctx, tpl, thumbOpts);
+          state.cache[key] = svg;
+          if (debug.last) {
+            debug.last.thumbs = debug.last.thumbs || [];
+            debug.last.thumbs.push({ id: tpl.id, cost: sample.cost, bytes: svg.length });
           }
-          var thumb = btn.querySelector('.pdfx-thumb');
-          if (!thumb) return;
-          var id = btn.getAttribute('data-id');
-          if (state.thumbUrls[id]) revokeUrl(state.thumbUrls[id]);
-          var url = svgUrl(svg);
-          state.thumbUrls[id] = url;
+        }
+        var thumb = btn.querySelector('.pdfx-thumb');
+        if (!thumb) return;
+        var id = btn.getAttribute('data-id');
+        if (state.thumbUrls[id]) revokeUrl(state.thumbUrls[id]);
+        var url = svgUrl(svg);
+        state.thumbUrls[id] = url;
+        var reveal = function () {
+          if (!current() || state.thumbUrls[id] !== url) return;
           thumb.style.backgroundImage = 'url("' + url + '")';
           thumb.classList.add('has-img');
-        } catch (e) { /* mantiene el mock CSS si falla */ }
-      }, 80 + i * 110);
+          thumb.classList.remove('is-loading');
+          thumb.setAttribute('data-thumb-state', 'ready');
+          var sk = thumb.querySelector('.pdfx-thumb-skeleton');
+          if (sk) sk.remove();
+        };
+        var failed = function () {
+          if (!current() || state.thumbUrls[id] !== url) return;
+          thumb.classList.remove('is-loading');
+          thumb.setAttribute('data-thumb-state', 'error');
+          var sk = thumb.querySelector('.pdfx-thumb-skeleton');
+          if (sk) sk.remove();
+        };
+        // La imagen real se revela cuando el navegador la tiene decodificada:
+        // mientras tanto el skeleton sigue visible y la interfaz no se bloquea.
+        if (typeof Image === 'function') {
+          var img = new Image();
+          img.onload = reveal;
+          img.onerror = failed;
+          img.src = url;
+        } else {
+          reveal();
+        }
+      } catch (e) { /* mantiene el mock CSS si falla */ }
+    }
+
+    cards.forEach(function (btn) {
+      btn.__thumbPending = false;
+      btn.__thumbDone = false;
+      var thumb = btn.querySelector('.pdfx-thumb');
+      if (!thumb) return;
+      thumb.classList.remove('has-img');
+      thumb.classList.add('is-loading');
+      thumb.setAttribute('data-thumb-state', 'loading');
+      thumb.style.backgroundImage = '';
+      ensureSkeleton(thumb);
     });
+
+    var deferred = [];
+    var immediate = 0;
+    cards.forEach(function (btn) {
+      if (btn.classList.contains('on') || cardVisible(btn)) {
+        queueCard(btn, 30 + immediate * 45);
+        immediate += 1;
+      } else {
+        deferred.push(btn);
+      }
+    });
+    if (deferred.length) {
+      if (typeof IntersectionObserver === 'function' && list) {
+        try {
+          var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              try { observer.unobserve(entry.target); } catch (e) {}
+              queueCard(entry.target, 0);
+            });
+          }, { root: list, rootMargin: '80px' });
+          state.thumbObserver = observer;
+          deferred.forEach(function (btn) { observer.observe(btn); });
+        } catch (e) { state.thumbObserver = null; }
+      }
+      // Respaldo sin bloquear: aunque no haya observer o la tarjeta quede
+      // fuera de la vista, todas acaban cargando en segundo plano.
+      deferred.forEach(function (btn, i) { queueCard(btn, 700 + i * 50); });
+    }
   }
 
   function setStatus(msg, level) {
@@ -8903,6 +9115,7 @@
       Array.isArray(opts.public.geo.features)) ? opts.public : null;
     debug.last = { startedAt: debugTime(), firstPaintMs: null, mode: 'none', cost: null, thumbs: [] };
     clearSessionTimers();
+    clearThumbWork();
     releaseUrls();
     clearShareArtifact();
     hidePickerUI();
@@ -8976,12 +9189,26 @@
     });
     wrap.hidden = false;
     document.documentElement.classList.add('pdfx-open');
+    // Skeleton inmediato en las tarjetas mientras llegan las miniaturas reales.
+    Array.prototype.forEach.call(wrap.querySelectorAll('.pdfx-card .pdfx-thumb'), function (thumb) {
+      thumb.classList.remove('has-img');
+      thumb.classList.add('is-loading');
+      thumb.setAttribute('data-thumb-state', 'loading');
+      thumb.style.backgroundImage = '';
+      if (!thumb.querySelector('.pdfx-thumb-skeleton')) {
+        var sk = document.createElement('span');
+        sk.className = 'pdfx-thumb-skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        thumb.appendChild(sk);
+      }
+    });
+    updateEstimate();
     // Foco inicial dentro del diálogo (la plantilla elegida): sin esto el
     // teclado empezaba en el <body> detrás del modal.
     var firstFocus = wrap.querySelector('.pdfx-card.on') || wrap.querySelector('.pdfx-close');
     if (firstFocus) { try { firstFocus.focus({ preventScroll: true }); } catch (e) { firstFocus.focus(); } }
     var prev = document.getElementById('pdfx-preview');
-    if (prev) prev.innerHTML = '<div class="pdfx-spinner"></div>';
+    if (prev) prev.innerHTML = previewSkeletonHtml();
     // Deja que el modal se pinte antes de componer el SVG (mapas grandes).
     sessionTimer(function () {
       try { renderPreview(); } catch (e) {

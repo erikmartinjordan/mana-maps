@@ -271,6 +271,23 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-preview .pdfx-spinner,.pdfx-spinner{width:26px;height:26px;border-radius:50%;
   border:2.5px solid var(--pdfx-spinner);border-top-color:var(--pdfx-gold);animation:pdfx-spin .8s linear infinite}
 @keyframes pdfx-spin{to{transform:rotate(360deg)}}
+/* Esqueleto de carga: una hoja con brillo suave mientras se compone el SVG.
+   No reserva una altura fija en móvil; se adapta al marco de la vista previa. */
+.pdfx-skeleton{position:relative;overflow:hidden}
+.pdfx-skeleton::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,transparent 20%,var(--pdfx-inset-soft) 50%,transparent 80%);
+  transform:translateX(-100%);animation:pdfx-skeleton-wave 1.25s ease-in-out infinite}
+@keyframes pdfx-skeleton-wave{to{transform:translateX(100%)}}
+.pdfx-sheet-skeleton{display:flex;flex-direction:column;gap:10px;padding:18px;
+  width:min(72%,430px);height:min(88%,620px);border-radius:3px;
+  background:var(--pdfx-page);border:1px solid var(--pdfx-line-soft);
+  box-shadow:0 1px 1px var(--pdfx-preview-line),0 18px 38px -20px var(--pdfx-shadow-soft)}
+.pdfx-sheet-skeleton.land{width:min(88%,620px);height:min(68%,430px)}
+.pdfx-skeleton-line{display:block;height:9px;border-radius:4px;background:var(--pdfx-line-soft);flex:0 0 auto}
+.pdfx-skeleton-line--short{width:42%;height:12px;background:var(--pdfx-line)}
+.pdfx-skeleton-line--mid{width:64%}
+.pdfx-skeleton-map{display:block;flex:1 1 auto;min-height:50px;border-radius:4px;
+  background:linear-gradient(135deg,var(--pdfx-line-soft),var(--pdfx-control),var(--pdfx-line-soft))}
 
 /* ── Columna lateral ── */
 .pdfx-side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:2px;scrollbar-width:thin}
@@ -308,6 +325,12 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-thumb.land .pdfx-thumb-legend{left:auto;right:10%;width:26%}
 .pdfx-thumb.has-img{background-color:var(--pdfx-page);background-size:100% 100%;background-position:center;background-repeat:no-repeat}
 .pdfx-thumb.has-img > *{display:none}
+/* Skeleton de la miniatura real: tapa el mock hasta que la imagen decodifica. */
+.pdfx-thumb-skeleton{position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(100deg,var(--pdfx-control) 20%,var(--pdfx-line) 45%,var(--pdfx-control) 70%);
+  background-size:220% 100%;animation:pdfx-skeleton-shimmer 1.2s linear infinite}
+.pdfx-thumb.is-loading > :not(.pdfx-thumb-skeleton){opacity:.18}
+@keyframes pdfx-skeleton-shimmer{from{background-position:180% 0}to{background-position:-80% 0}}
 
 /* ── Área, contenido y calidad ── */
 .pdfx-frame,.pdfx-quality,.pdfx-content{display:flex;flex-direction:column;gap:5px}
@@ -419,6 +442,9 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
   padding:12px 24px;border-top:1px solid var(--pdfx-line);background:var(--pdfx-control)}
 .pdfx-status{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--pdfx-faint);min-height:16px}
+.pdfx-estimate{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
+  color:var(--pdfx-muted);font-family:'DM Mono',ui-monospace,monospace;line-height:1.35}
+.pdfx-estimate:empty{display:none}
 .pdfx-status .pdfx-ico{width:13px;height:13px;opacity:1}
 .pdfx-status.is-error{color:var(--pdfx-error)}
 .pdfx-status.is-warning{color:var(--pdfx-warning)}
@@ -675,6 +701,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 }
 @media (prefers-reduced-motion: reduce){
   .pdfx-preview img,.pdfx-picker,.pdfx-fallback{animation:none!important}
+  .pdfx-skeleton::after,.pdfx-thumb-skeleton{animation:none!important}
   .pdfx-hint,.pdfx-status,.pdfx-ico,.pdfx-picker-handle,.pdfx-picker-frame{transition:none!important}
 }
 
