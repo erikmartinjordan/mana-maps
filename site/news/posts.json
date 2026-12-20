@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-12-21",
+    "event": "Análisis propio sin noticia de referencia (datos descargados el 20-12-2026). 1) Mapa fertility-rate-world (Banco Mundial / ONU, 2024; 171 países): 86/171 (50,3%) por debajo de 2,1 hijos/mujer; África solo 1/49 (Túnez 1,85), media 4,06; Europa 39/39, media 1,46; América 19/29, media 1,86; Asia 22/45, media 2,27; Oceanía 3/7, media 2,58; más Bermudas 1,40 y Groenlandia 1,82. Mínimos: Corea del Sur 0,78, Ucrania 0,90, Puerto Rico 0,91, China 1,03, Malta 1,08, España 1,16 (7º), Italia 1,24, Japón 1,26; máximos: Somalia 6,26, Chad 6,22, Níger 6,14; India 1,99; Venezuela 2,09 (último por debajo), Birmania 2,13 (primero por encima); Israel 2,89. 2) ONU WPP 2024, variante media (CSV descargado 20-12-2026): fecundidad mundial 4,85 (1950) → 2,25 (2024); Corea del Sur 6,06→0,73; España 2,88 (1970)→1,22; China 6,08 (1970)→1,01; Irán 6,97→1,68; India 5,73→1,96; Nigeria 6,42→4,38; Israel 2,78. Población mundial: 2.493 M (1950), 5.050 M (1987), 8.162 M (2024), 9.664 M (2050), pico 10.289 M en 2084, 10.180 M en 2100. África 1.515 M (18,6%) → 3.814 M (37,5%, +151,7%); Nigeria 233→477 M (+104,9%); India 1.451→1.505 M (+3,7%); Asia 4.807→4.613 M (-4,0%); Europa 745→592 M (-20,5%); España 47,9→33,1 M (-30,8%); China 1.419→633 M (-55,4%); mundo +24,7%. Edad mediana: mundo 30,6→42,1; España 45,4→52,2; Nigeria 17,9→34,3; China 39,6→60,7. Cinco gráficos SVG inline y mapa interactivo; sin pista editorial.",
+    "type": "news",
+    "format": "analisis",
+    "topic": "otro",
+    "mapSlug": "fertility-rate-world",
+    "sourceUrls": [
+      "https://maña.com/gallery/fertility-rate-world/",
+      "https://population.un.org/wpp/",
+      "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+      "https://data.worldbank.org/indicator/SP.DYN.TFRT.IN"
+    ],
+    "translations": {
+      "es": {
+        "slug": "mitad-mundo-no-reemplaza-poblacion",
+        "url": "/news/mitad-mundo-no-reemplaza-poblacion/",
+        "title": "La mitad del mundo ya no reemplaza su población",
+        "description": "86 de 171 países ya tienen menos de 2,1 hijos por mujer. Un mapa y cinco gráficos propios muestran el desplome de la fecundidad y el pico de población de 2084."
+      },
+      "en": {
+        "slug": "half-world-no-longer-replaces-population",
+        "url": "/en/news/half-world-no-longer-replaces-population/",
+        "title": "Half the world no longer replaces its population",
+        "description": "86 of 171 countries already have fewer than 2.1 children per woman. A map and five charts show the fertility collapse and a global population peak in 2084."
+      }
+    }
+  },
+  {
     "date": "2026-12-20",
     "event": "UGT presentó el 18-12-2026 el informe «Convenios colectivos y derecho a la vivienda» (195 supuestos por convenio y territorio): en el 85% el alquiler supera el 40% del salario neto; en limpieza de Madrid llega al 130,7%; en hostelería, comercio o limpieza de Madrid, Barcelona o Palma hasta el 100%. Una vivienda de 60 m² cuesta entre 291.000 y 357.000 EUR en Madrid, Cataluña y Baleares (precios de oferta de Idealista), entre casi 12 y más de 21 sueldos anuales íntegros. Desde 2015 compraventa +102,4% de media (+124,2% Madrid), salarios +26,2%, IPC +26,7%, cuotas hipotecarias +64%. Noviembre 2026: inflación 4%, salarios de convenio +3,08%, alquiler +5%, compra +11,9%, márgenes 13% (media 2009-2021 10,5%). Propiedad 73,3% (mínimo de la serie); emancipación media 30,2 años en 2025. UGT pide Pacto de Vivienda en 100 días, aplicación de la Ley de Vivienda y AENC 2026-2028 con +4% anual y hasta +7% en salarios bajos. Cálculo propio sobre el GeoJSON de housing-price-spain (Ministerio de Vivienda y Agenda Urbana, ETDP 2026 T2; 52 provincias; descargado 20-12-2026): Madrid 4.089,6 EUR/m² (máx.), Baleares 3.980,8, Gipuzkoa 3.514,6, Barcelona 3.204,2, Málaga 3.083,5; mínimos Ciudad Real 854,2, Jaén 912,7, Cuenca 950,3, Cáceres 950,5, Zamora 1.005,7; ratio máx/mín 4,79×; media simple 1.784,2 EUR/m², mediana 1.612,8; 60 m² a precio tasado de Madrid 245.376 EUR frente a 51.252 en Ciudad Real; 52/52 provincias suben, 39/52 >10% y 11/52 >15%; mayor alza Segovia 18,1%, Valencia 17,6%, Toledo 17,3%.",
     "type": "news",
