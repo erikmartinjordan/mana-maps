@@ -689,10 +689,8 @@
   function bwFeatureColor(value) {
     var c = parseColorParts(value);
     if (!c) return value;
-    if (c.r === c.g && c.g === c.b) return rgbHex(c);
     var v = Math.round(255 * (0.06 + relativeLuminance(c) * 0.50));
-    var hex = '#' + hexByte(v) + hexByte(v) + hexByte(v);
-    return hex;
+    return '#' + hexByte(v) + hexByte(v) + hexByte(v);
   }
   function bwMapColor(value) {
     var s = String(value == null ? '' : value).trim();
@@ -3581,7 +3579,7 @@
     var footerY = H - 34;
     var lowerH = o.includeTable ? 158 : 74;
     var mapH = Math.max(260, footerY - 24 - lowerH - 22 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'dossier', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts, bw: !!o.bw });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
@@ -3625,7 +3623,7 @@
     s += renderMap(ctx.geo, { x: 0, y: 0, w: W, h: H }, {
       id: 'atlas', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.08,
       viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: atlasLayout, includeCallouts: o.includeCallouts,
-      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; },
+      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; }, bw: !!o.bw,
       scaleBottomOffset: 92,
       reserved: [
         { x0: 40, y0: 110, w: panelW, h: panelH },
@@ -3710,7 +3708,7 @@
     var footerY = H - 34;
     var lowerH = 150;
     var mapH = Math.max(300, footerY - 30 - lowerH - 24 - mapY);
-    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
+    s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, { id: 'ficha', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts, bw: !!o.bw });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var colLegend = o.includeLegend ? available * 0.26 : 0;
@@ -3774,7 +3772,7 @@
     var lowerH = (o.includeLegend ? 96 : 0) + (o.includeTable ? 150 : 0);
     var mapY = bandH;
     var mapH = Math.max(320, Math.min(o.includeLegend ? 680 : 760, H - 90 - bandH - lowerH));
-    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
+    s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts, bw: !!o.bw });
     var by = mapY + mapH + 24;
     if (o.includeLegend) {
       var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3, { bw: !!o.bw });
@@ -3808,7 +3806,7 @@
     s += '<line x1="0" y1="' + sepY + '" x2="' + W + '" y2="' + sepY + '" stroke="' + ACC + '" stroke-width="2.4"/>';
     var mapTop = 262;
     var mapH = Math.max(320, H - mapTop - 212);
-    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, scaleBottomOffset: 24, includeCallouts: o.includeCallouts });
+    s += renderMap(ctx.geo, { x: 0, y: mapTop, w: W, h: mapH }, { id: 'minimal', labels: !!o.includeLabels, maxLabels: o.maxLabels, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, scaleBottomOffset: 24, includeCallouts: o.includeCallouts, bw: !!o.bw });
     if (o.includeLegend) {
       var lg = ctx.legend;
       if (lg && lg.kind !== 'none') {
@@ -3903,7 +3901,7 @@
     s += renderMap(ctx.geo, { x: P, y: mapY, w: W - 2 * P, h: mapH }, {
       id: 'informe', border: true, radius: 10, labels: !!o.includeLabels, maxLabels: o.maxLabels,
       viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout,
-      includeCallouts: o.includeCallouts, includeScale: o.includeScale
+      includeCallouts: o.includeCallouts, includeScale: o.includeScale, bw: !!o.bw
     });
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
@@ -3953,7 +3951,7 @@
       id: 'mapa', cover: !o.viewBounds, labels: !!o.includeLabels, maxLabels: o.maxLabels,
       labelScale: 1.1, viewBounds: o.viewBounds, skipPoints: o.skipPoints,
       proposals: o.proposals, onLayout: mapaLay, includeCallouts: o.includeCallouts,
-      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; },
+      includeScale: o.includeScale, scaleDeferred: true, onScale: function (svg) { scaleSvg = svg; }, bw: !!o.bw,
       scaleBottomOffset: 96,
       reserved: reserved
     });
