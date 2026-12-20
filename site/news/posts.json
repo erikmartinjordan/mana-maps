@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-12-20",
+    "event": "UGT presentó el 18-12-2026 el informe «Convenios colectivos y derecho a la vivienda» (195 supuestos por convenio y territorio): en el 85% el alquiler supera el 40% del salario neto; en limpieza de Madrid llega al 130,7%; en hostelería, comercio o limpieza de Madrid, Barcelona o Palma hasta el 100%. Una vivienda de 60 m² cuesta entre 291.000 y 357.000 EUR en Madrid, Cataluña y Baleares (precios de oferta de Idealista), entre casi 12 y más de 21 sueldos anuales íntegros. Desde 2015 compraventa +102,4% de media (+124,2% Madrid), salarios +26,2%, IPC +26,7%, cuotas hipotecarias +64%. Noviembre 2026: inflación 4%, salarios de convenio +3,08%, alquiler +5%, compra +11,9%, márgenes 13% (media 2009-2021 10,5%). Propiedad 73,3% (mínimo de la serie); emancipación media 30,2 años en 2025. UGT pide Pacto de Vivienda en 100 días, aplicación de la Ley de Vivienda y AENC 2026-2028 con +4% anual y hasta +7% en salarios bajos. Cálculo propio sobre el GeoJSON de housing-price-spain (Ministerio de Vivienda y Agenda Urbana, ETDP 2026 T2; 52 provincias; descargado 20-12-2026): Madrid 4.089,6 EUR/m² (máx.), Baleares 3.980,8, Gipuzkoa 3.514,6, Barcelona 3.204,2, Málaga 3.083,5; mínimos Ciudad Real 854,2, Jaén 912,7, Cuenca 950,3, Cáceres 950,5, Zamora 1.005,7; ratio máx/mín 4,79×; media simple 1.784,2 EUR/m², mediana 1.612,8; 60 m² a precio tasado de Madrid 245.376 EUR frente a 51.252 en Ciudad Real; 52/52 provincias suben, 39/52 >10% y 11/52 >15%; mayor alza Segovia 18,1%, Valencia 17,6%, Toledo 17,3%.",
+    "type": "news",
+    "format": "explicador",
+    "topic": "economia",
+    "mapSlug": "housing-price-spain",
+    "sourceUrls": [
+      "https://www.ugt.es/ugt-alerta-en-su-informe-convenios-colectivos-y-derecho-la-vivienda-de-que-el-precio-de-la-vivienda",
+      "https://www.eldiario.es/economia/ugt-pide-negociar-pacto-vivienda-nuevo-gobierno-pp-alquiler-lleva-100-sueldo-medio-capitales_1_13746045.html",
+      "https://www.pressdigital.es/articulo/economia/2026-12-18/6137585-ugt-alerta-alquiler-supera-40-salario-85-trabajadores",
+      "https://apps.fomento.gob.es/BoletinOnline2/sedal/35101000.XLS"
+    ],
+    "translations": {
+      "es": {
+        "slug": "alquiler-supera-40-sueldo-85-convenios",
+        "url": "/news/alquiler-supera-40-sueldo-85-convenios/",
+        "title": "El alquiler supera el 40% del sueldo en el 85% de los supuestos",
+        "description": "UGT calcula que el alquiler supera el 40% del salario neto en el 85% de 195 supuestos de convenio. El mapa de precio tasado por provincia muestra la brecha."
+      },
+      "en": {
+        "slug": "rent-exceeds-40-pay-85-collective-agreements",
+        "url": "/en/news/rent-exceeds-40-pay-85-collective-agreements/",
+        "title": "Rent exceeds 40% of pay in 85% of collective agreement scenarios",
+        "description": "UGT finds rent exceeds 40% of net pay in 85% of 195 collective agreement scenarios. A map of appraised housing prices by Spanish province shows the gap."
+      }
+    }
+  },
+  {
     "date": "2026-12-19",
     "event": "La Comisión de Servicios Públicos de Texas (PUCT) aprobó (reunión 11-12-2026, publicado 18-12-2026 por ANS) el acuerdo de net metering entre Comanche Peak (Vistra) y Amazon para suministrar hasta 1,2 GW de electricidad nuclear al campus de centros de datos adyacente en Glen Rose (Texas), detrás del contador, con PPA de 20 años firmado en septiembre de 2025 y rampa de ~100 MW a 1,2 GW en cuatro años desde el 4T 2027, con seis condiciones de ERCOT (corte total en 30 minutos ante emergencia). Comanche Peak: 2 reactores PWR de algo más de 1.200 MWe cada uno. Contexto: Tract-X-energy (18-12-2026) estudian hasta dos plantas de 12 Xe-100 (hasta 960 MWe cada una, 1.920 MWe); Kairos Power-Omterra (17-12-2026) reservan capacidad de turbina para Hermes 2 (50 MW, Google, 2030). Cálculo propio sobre el GeoJSON de nuclear-energy-world (OWID/Ember/Energy Institute 2025; 30 países; descargado 19-12-2026): EE UU 784,8 TWh, 17,4% de 4.519,8 TWh, 2.259,8 kWh/hab; China 487,6 TWh (4,6%); Francia 392,1 TWh (68,8%); España 54,1 TWh (18,8%); suma 30 países 2.718 TWh. Carga 1,2 GW × 8.760 h = 10,51 TWh/año al 100% = 1,34% de los 784,8 TWh de EE UU (1,21% al 90%).",
     "type": "news",
