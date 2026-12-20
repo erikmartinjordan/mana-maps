@@ -389,6 +389,7 @@ html.pdfx-capturing,html.pdfx-capturing body{overflow:auto}
 .pdfx-check-label{display:inline-flex;align-items:center;gap:5px}
 .pdfx-print-hint{margin-top:2px}
 .pdfx-print-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pdfx-bw-opt{grid-column:1 / -1}
 .pdfx-check-label .pdfx-ico{width:13px;height:13px;color:var(--pdfx-faint);opacity:1}
 .pdfx-check-chip.on .pdfx-check-label .pdfx-ico{color:var(--pdfx-gold)}
 .mana-check:hover .pdfx-check-label .pdfx-ico{color:var(--pdfx-muted)}

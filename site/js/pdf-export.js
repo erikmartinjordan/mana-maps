@@ -11,7 +11,7 @@
 
   var INK = '#111214';
   var MUTED = '#5f6670';
-  var FAINT = '#9aa0a8';
+  var FAINT = '#6b6660';
   var LINE = '#e7e3da';
   var PAPER = '#fcf9f2';
   var SOFT = '#f3ecdf';
@@ -165,7 +165,8 @@
     notes: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
     qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/>',
     credit: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5a4 4 0 1 0 0 5"/>',
-    scale: '<line x1="3" y1="17" x2="21" y2="17"/><line x1="3" y1="12" x2="3" y2="17"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/><line x1="21" y1="12" x2="21" y2="17"/>'
+    scale: '<line x1="3" y1="17" x2="21" y2="17"/><line x1="3" y1="12" x2="3" y2="17"/><line x1="9" y1="14" x2="9" y2="17"/><line x1="15" y1="14" x2="15" y2="17"/><line x1="21" y1="12" x2="21" y2="17"/>',
+    contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>'
   };
   function icon(name) {
     return '<svg class="pdfx-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -198,6 +199,9 @@
     // «Imprimir al 100 %» reproduzca el arte sin recortes.
     bleed: false,
     cropMarks: false,
+    // Modo B/N y alto contraste: hoja en tinta negra sobre papel blanco para
+    // impresora láser y baja visión (WCAG AAA en leyendas y tablas).
+    bw: false,
     // Metadatos editables del PDF. Cada campo es `null` mientras no se haya
     // sobrescrito y se hereda del mapa; nunca se escribe en el proyecto ni en
     // las propiedades de las features.
@@ -631,6 +635,113 @@
       color: sanitizeColor(p._manaBorderColor, null) || '#ffffff',
       width: isFinite(w) && w > 0 ? Math.max(0.2, Math.min(6, w)) : 0.8
     };
+  }
+
+  // ── Modo B/N y alto contraste ──
+  // La hoja puede imprimirse en blanco y negro para impresora láser y baja
+  // visión: los rellenos del mapa se convierten a una rampa de grises ordenada
+  // por luminancia (nunca blanco puro sobre el papel), filetes y bordes pasan a
+  // gris oscuro y todo el texto queda en negro puro sobre blanco (o blanco
+  // puro sobre la banda negra del cartel). Así cualquier leyenda/tabla supera
+  // WCAG AAA (≥ 7:1) en lugar de depender del color.
+  function parseColorParts(value) {
+    if (typeof value !== 'string') return null;
+    var s = value.trim().toLowerCase();
+    if (s === 'white') return { r: 255, g: 255, b: 255, a: 1 };
+    if (s === 'black') return { r: 0, g: 0, b: 0, a: 1 };
+    var hex = /^#(?:([0-9a-f])([0-9a-f])([0-9a-f])|([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2}))$/.exec(s);
+    if (hex) {
+      if (hex[1]) return { r: parseInt(hex[1] + hex[1], 16), g: parseInt(hex[2] + hex[2], 16), b: parseInt(hex[3] + hex[3], 16), a: 1 };
+      return { r: parseInt(hex[4], 16), g: parseInt(hex[5], 16), b: parseInt(hex[6], 16), a: 1 };
+    }
+    var rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(s);
+    if (rgb) {
+      return {
+        r: Math.max(0, Math.min(255, Math.round(Number(rgb[1])))),
+        g: Math.max(0, Math.min(255, Math.round(Number(rgb[2])))),
+        b: Math.max(0, Math.min(255, Math.round(Number(rgb[3])))),
+        a: rgb[4] == null ? 1 : Math.max(0, Math.min(1, Number(rgb[4])))
+      };
+    }
+    return null;
+  }
+  function hexByte(v) {
+    return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2);
+  }
+  function rgbHex(c) {
+    return '#' + hexByte(c.r) + hexByte(c.g) + hexByte(c.b);
+  }
+  function relativeLuminance(c) {
+    function channel(v) {
+      var x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+  }
+  function bwGrayEncoded(c) {
+    var lum = relativeLuminance(c);
+    var enc = lum <= 0.0031308 ? lum * 12.92 : 1.055 * Math.pow(lum, 1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(1, enc)) * 255);
+  }
+  // Color de feature/leyenda en B/N: gris acotado [≈6 %–56 %] para que la
+  // rampa secuencial siga ordenada y el tono más claro nunca desaparezca sobre
+  // el papel blanco ni se confunda con el fondo del mapa.
+  function bwFeatureColor(value) {
+    var c = parseColorParts(value);
+    if (!c) return value;
+    if (c.r === c.g && c.g === c.b) return rgbHex(c);
+    var v = Math.round(255 * (0.06 + relativeLuminance(c) * 0.50));
+    var hex = '#' + hexByte(v) + hexByte(v) + hexByte(v);
+    return hex;
+  }
+  function bwMapColor(value) {
+    var s = String(value == null ? '' : value).trim();
+    if (!s || s === 'none' || s === 'currentColor' || s === 'transparent') return value;
+    if (s.indexOf('url(') === 0) return value;
+    var low = s.toLowerCase();
+    if (low === '#e8b86d' || low === '#d97757') return '#000000';
+    if (low === '#fcf9f2' || low === '#f7f2e8' || low === '#fbf7ee') return '#ffffff';
+    if (low === '#f3ecdf') return '#f2f2f2';
+    if (low === '#efe9df') return '#e0e0e0';
+    if (low === '#e7e3da' || low === '#ebe4d7' || low === '#e3dccd') return '#4d4d4d';
+    if (/^rgba\(17,\s*18,\s*20,\s*0?\.045\)$/.test(low)) return '#cccccc';
+    var c = parseColorParts(low);
+    if (!c) return value;
+    if (c.r === c.g && c.g === c.b) {
+      if (c.a < 1) return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + c.a + ')';
+      return rgbHex(c);
+    }
+    var lum = relativeLuminance(c);
+    if (c.a < 1) {
+      var gA = bwGrayEncoded(c);
+      return 'rgba(' + gA + ',' + gA + ',' + gA + ',' + c.a + ')';
+    }
+    if (lum > 0.9) return '#ffffff';
+    var g = bwGrayEncoded(c);
+    return '#' + hexByte(g) + hexByte(g) + hexByte(g);
+  }
+  function bwTextContrastFill(value) {
+    if (String(value || '').indexOf('url(') === 0) return value;
+    var c = parseColorParts(value);
+    if (!c) return value;
+    // Los halos y el texto sobre la banda negra del cartel son blancos puros.
+    if (relativeLuminance(c) > 0.75 || (c.r >= 230 && c.g >= 230 && c.b >= 230)) return '#ffffff';
+    return '#000000';
+  }
+  function applyBwHighContrastSvg(svg) {
+    if (!svg) return svg;
+    var out = String(svg).replace(/\b(fill|stroke|stop-color)="([^"]*)"/g, function (all, attr, val) {
+      return attr + '="' + bwMapColor(val) + '"';
+    });
+    // El texto no depende del color de la feature: negro puro sobre papel
+    // claro o blanco puro sobre la banda negra. Los halos blancos se conservan.
+    out = out.replace(/<(text|tspan)\b([^>]*)>/g, function (all, tag, attrs) {
+      var next = attrs.replace(/\bfill="([^"]*)"/g, function (m, val) {
+        return 'fill="' + bwTextContrastFill(val) + '"';
+      });
+      return '<' + tag + next + '>';
+    });
+    return out;
   }
   function forEachRing(geom, cb) {
     if (!geom) return;
@@ -1766,6 +1877,7 @@
     if (typeof saved.includeScale === 'boolean') state.includeScale = saved.includeScale;
     if (typeof saved.bleed === 'boolean') state.bleed = saved.bleed;
     if (typeof saved.cropMarks === 'boolean') state.cropMarks = saved.cropMarks;
+    if (typeof saved.bw === 'boolean') state.bw = saved.bw;
     if (saved.meta && typeof saved.meta === 'object' && !Array.isArray(saved.meta)) {
       state.meta = defaultMeta();
       META_FIELDS.forEach(function (key) {
@@ -1792,7 +1904,7 @@
       meta[key] = (state.meta && typeof state.meta[key] === 'string') ? state.meta[key] : null;
     });
     return {
-      version: 4,
+      version: 5,
       template: state.template,
       paper: state.paper,
       orientation: state.orientation,
@@ -1808,6 +1920,7 @@
       includeScale: !!state.includeScale,
       bleed: !!state.bleed,
       cropMarks: !!state.cropMarks,
+      bw: !!state.bw,
       meta: meta,
       labelDensity: state.labelDensity,
       autoLimit: state.autoLimit,
@@ -2152,8 +2265,8 @@
         blocked.push({ x0: L.box.x0, y0: L.box.y0, w: L.box.w, h: L.box.h });
       }
       calloutLayoutCache.map[String(c.id)] = L;
-      var color = sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR);
-      var halo = c.halo !== false;
+      var color = opts.bw ? '#000000' : sanitizeColor(c.color, CALLOUT_DEFAULT_COLOR);
+      var halo = opts.bw ? true : c.halo !== false;
       var lw = 1.6;
       var dash = L.lineStyle === 'dashed' ? ' stroke-dasharray="4 3"' : '';
       var haloW = Math.max(1.2, L.size * 0.16);
@@ -2311,6 +2424,7 @@
       if (pr._manaGroupHidden) return;
       var g = f.geometry; if (!g) return;
       var col = featureColor(f);
+      if (opts.bw) col = bwFeatureColor(col);
       if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
         var rings = optimizedRings(g, p, tolerance, stats);
         stats.rings += rings.length;
@@ -2587,8 +2701,8 @@
       var weightNum = parseInt(weight, 10);
       if (!isNaN(weightNum) && weightNum < 600) weight = '600';
       else if (weight === 'normal') weight = '600';
-      var color = st.color || '#1e293b';
-      var halo = st.haloColor || '#ffffff';
+      var color = opts.bw ? '#000000' : (st.color || '#1e293b');
+      var halo = opts.bw ? '#ffffff' : (st.haloColor || '#ffffff');
       // Halo fino: con 2.4 unidades sobre letra de 7, el contorno se comía los
       // contraformas y la etiqueta se veía como una mancha difusa en papel.
       var haloW = Math.max(0.7, Math.min(2.2, (Number(st.haloWidth) || 3) * 0.5 * factor));
@@ -3011,17 +3125,18 @@
   function brand(x, y, height, opts) {
     opts = opts || {};
     var scale = height / 40;
+    var inv = !!opts.inverted;
     return '<g transform="translate(' + x + ' ' + y + ') scale(' + scale.toFixed(5) + ')">' +
       '<g transform="translate(2 2) scale(0.18)">' +
-        '<path fill="#30363B" stroke="rgba(1,1,1,0.5)" stroke-width="1" transform="translate(100 100)" d="' + ICON + '"/>' +
+        '<path fill="' + (inv ? '#ffffff' : '#30363B') + '" stroke="' + (inv ? '#ffffff' : 'rgba(1,1,1,0.5)') + '" stroke-width="1" transform="translate(100 100)" d="' + ICON + '"/>' +
       '</g>' +
       '<g transform="translate(13.302 24.5) scale(1 -1)">' +
-        '<path fill="#fff" d="' + MG1S + '"/>' +
-        '<path fill="#fff" transform="translate(11.206 -0.293)" d="' + MG2S + '"/>' +
+        '<path fill="' + (inv ? '#000000' : '#fff') + '" d="' + MG1S + '"/>' +
+        '<path fill="' + (inv ? '#000000' : '#fff') + '" transform="translate(11.206 -0.293)" d="' + MG2S + '"/>' +
       '</g>' +
       '<text x="48" y="26" font-family="\'DM Sans\',Tahoma,Verdana,sans-serif" font-weight="800" font-size="18" fill="' +
-        (opts.text || '#111214') + '">Maña<tspan font-size="11" font-weight="600" fill="' +
-        (opts.subtext || '#5f6670') + '" dx="3" dy="-7.4">Maps</tspan></text>' +
+        (inv ? '#ffffff' : (opts.text || '#111214')) + '">Maña<tspan font-size="11" font-weight="600" fill="' +
+        (inv ? '#ffffff' : (opts.subtext || '#5f6670')) + '" dx="3" dy="-7.4">Maps</tspan></text>' +
       '</g>';
   }
   // Crédito de pie: fuente + autor solo cuando el usuario fija un autor
@@ -3312,16 +3427,18 @@
   }
   function drawLegend(x, y, w, legend, opts) {
     opts = opts || {};
+    var bw = !!opts.bw;
     var s = '', cy = y;
     if (!legend || legend.kind === 'none') return { svg: '', height: 0 };
-    s += txt(x, cy + 9, String(legend.title || '').toUpperCase(), 9.5, 700, '#6b7280', null, ' letter-spacing="1.2"');
+    s += txt(x, cy + 9, String(legend.title || '').toUpperCase(), 9.5, 700, '#5f6670', null, ' letter-spacing="1.2"');
     cy += 21;
     if (legend.kind === 'ramp') {
       var gid = 'pdfx-grad-' + (opts.id || 'x');
       s += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="0">';
       legend.steps.forEach(function (st, i) {
         var off = legend.steps.length > 1 ? (i / (legend.steps.length - 1)) : 0;
-        s += '<stop offset="' + off.toFixed(3) + '" stop-color="' + st.color + '"/>';
+        var stopColor = bw ? bwFeatureColor(st.color) : st.color;
+        s += '<stop offset="' + off.toFixed(3) + '" stop-color="' + stopColor + '"/>';
       });
       s += '</linearGradient></defs>';
       s += '<rect x="' + x + '" y="' + cy + '" width="' + w + '" height="8" rx="2" fill="url(#' + gid + ')"/>';
@@ -3331,7 +3448,8 @@
       cy += 18;
     } else {
       legend.steps.slice(0, opts.max || 6).forEach(function (st) {
-        s += '<rect x="' + x + '" y="' + (cy - 8) + '" width="9" height="9" rx="2" fill="' + st.color + '"/>';
+        var fill = bw ? bwFeatureColor(st.color) : st.color;
+        s += '<rect x="' + x + '" y="' + (cy - 8) + '" width="9" height="9" rx="2" fill="' + fill + '"/>';
         s += txt(x + 15, cy, truncate(st.label, opts.maxChars || 28), 9.5, 600, MUTED);
         cy += 16;
       });
@@ -3342,16 +3460,19 @@
     }
     return { svg: s, height: cy - y };
   }
-  function drawLegendSwatches(x, y, w, legend, cols) {
+  function drawLegendSwatches(x, y, w, legend, cols, opts) {
+    opts = opts || {};
+    var bw = !!opts.bw;
     if (!legend || legend.kind === 'none') return { svg: '', height: 0 };
     var s = '', cy = y;
-    s += txt(x, cy + 9, String(legend.title || '').toUpperCase(), 10, 700, '#6b7280', null, ' letter-spacing="1.2"');
+    s += txt(x, cy + 9, String(legend.title || '').toUpperCase(), 10, 700, '#5f6670', null, ' letter-spacing="1.2"');
     cy += 24;
     if (legend.kind === 'ramp') {
       var gid = 'pdfx-sw-' + Math.random().toString(36).slice(2, 8);
       s += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="0">';
       legend.steps.forEach(function (st, i) {
-        s += '<stop offset="' + (i / Math.max(1, legend.steps.length - 1)).toFixed(3) + '" stop-color="' + st.color + '"/>';
+        var stopColor = bw ? bwFeatureColor(st.color) : st.color;
+        s += '<stop offset="' + (i / Math.max(1, legend.steps.length - 1)).toFixed(3) + '" stop-color="' + stopColor + '"/>';
       });
       s += '</linearGradient></defs>';
       s += '<rect x="' + x + '" y="' + cy + '" width="' + w + '" height="10" rx="2" fill="url(#' + gid + ')"/>';
@@ -3365,7 +3486,8 @@
     legend.steps.slice(0, cols * 2).forEach(function (st, i) {
       var cx = x + (i % cols) * cw;
       var yy = cy + Math.floor(i / cols) * 18;
-      s += '<rect x="' + cx + '" y="' + (yy - 8) + '" width="9" height="9" rx="2" fill="' + st.color + '"/>';
+      var fill = bw ? bwFeatureColor(st.color) : st.color;
+      s += '<rect x="' + cx + '" y="' + (yy - 8) + '" width="9" height="9" rx="2" fill="' + fill + '"/>';
       s += txt(cx + 15, yy, truncate(st.label, 18), 9.5, 600, MUTED);
     });
     cy += Math.ceil(Math.min(legend.steps.length, cols * 2) / cols) * 18;
@@ -3374,6 +3496,7 @@
   function drawTable(x, y, w, rows, opts) {
     opts = opts || {};
     if (!rows || !rows.length) return { svg: '', height: 0 };
+    var bw = !!opts.bw;
     var s = '', rowH = opts.rowH || 21, fs = opts.fs || 10.5;
     s += txt(x, y, (opts.nameLabel || tr('Elemento', 'Item')).toUpperCase(), 8.5, 700, FAINT, null, ' letter-spacing="0.8"');
     s += txt(x + w, y, (opts.valueLabel || tr('Valor', 'Value')).toUpperCase(), 8.5, 700, FAINT, 'end', ' letter-spacing="0.8"');
@@ -3381,7 +3504,7 @@
     rows.forEach(function (r) {
       cy += rowH;
       s += '<line x1="' + x + '" y1="' + (cy - rowH + 7) + '" x2="' + (x + w) + '" y2="' + (cy - rowH + 7) + '" stroke="' + LINE + '" stroke-width="0.7"/>';
-      if (r.color) s += '<circle cx="' + (x + 4) + '" cy="' + (cy - 3) + '" r="3.1" fill="' + r.color + '"/>';
+      if (r.color) s += '<circle cx="' + (x + 4) + '" cy="' + (cy - 3) + '" r="3.1" fill="' + (bw ? bwFeatureColor(r.color) : r.color) + '"/>';
       s += txt(x + (r.color ? 13 : 0), cy - 1, truncate(r.name, opts.maxChars || 26), fs, 600, '#26282d');
       s += txt(x + w, cy - 1, r.value, fs, 600, '#26282d', 'end', null, MONO);
     });
@@ -3441,7 +3564,7 @@
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
-    s += txt(P, 126, (ctx.legend.kind === 'ramp' ? tr('Atlas de datos', 'Data atlas') : tr('Mapa', 'Map')).toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
+    s += txt(P, 126, (ctx.legend.kind === 'ramp' ? tr('Atlas de datos', 'Data atlas') : tr('Mapa', 'Map')).toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 42, 2, 800, 0.7);
     var titleLineH = title.size * 1.1;
     var titleTracking = (-1.3 * title.size / 42).toFixed(2);
@@ -3462,11 +3585,11 @@
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
-    if (o.includeLegend) s += drawLegend(P, lowerY, legendW, ctx.legend, { id: 'dossier', max: 5 }).svg;
+    if (o.includeLegend) s += drawLegend(P, lowerY, legendW, ctx.legend, { id: 'dossier', max: 5, bw: !!o.bw }).svg;
     if (o.includeTable) {
       var tx = o.includeLegend ? P + legendW + 34 : P;
       var tw = W - P - tx;
-      s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
+      s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22, bw: !!o.bw }).svg;
     }
     s += footer(ctx, W, H, P, o.pageLabel || '01', o.includeNotes, o.includeCredit);
     return pageWrap(pg, s);
@@ -3493,7 +3616,7 @@
     var cardY = narrow ? panelBottom + 20 : 206;
     var panelW = narrow ? Math.round(W - 80) : Math.round(W * 0.56 + 40);
     var panelH = Math.round(panelBottom - 110);
-    var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4 });
+    var lg = drawLegend(cardX + 22, cardY + 24, cardW - 44, ctx.legend, { id: 'atlas', max: 4, bw: !!o.bw });
     var cardH = Math.max(158, lg.height + 116);
     var scaleSvg = '';
     var atlasLayout = function (p, rect) { if (o.onLayout) o.onLayout(p, rect); };
@@ -3525,7 +3648,7 @@
     s += txt(W - 60 - (hasQr ? qrSize + 10 : 0), 66, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 60 - qrSize, 44, qrSize);
     s += '<rect x="40" y="110" width="' + panelW + '" height="' + panelH + '" rx="18" fill="#ffffff" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.6"/>';
-    s += txt(60, 150, kicker.toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
+    s += txt(60, 150, kicker.toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
     // OJO: si el kicker y el título empiezan por «Í», el conversor coloca el
     // acento del título sobre el kicker (negro, desplazado) y recorta la
     // barra. Descomponer la «Í» inicial del título lo evita sin cambiar el texto.
@@ -3569,7 +3692,7 @@
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
-    s += txt(P, 116, tr('Informe de una hoja', 'One-page report').toUpperCase(), 10.5, 700, '#a37b32', null, ' letter-spacing="1.8"');
+    s += txt(P, 116, tr('Informe de una hoja', 'One-page report').toUpperCase(), 10.5, 700, '#8a6220', null, ' letter-spacing="1.8"');
     var title = fitTitle(ctx.title, W - 2 * P, 34, 2, 800, 0.7);
     var titleLineH = title.size * 1.12;
     var titleTracking = (-1 * title.size / 34).toFixed(2);
@@ -3598,16 +3721,16 @@
       : 0;
     var cx = P;
     if (o.includeLegend) {
-      s += drawLegend(cx, lowerY, colLegend, ctx.legend, { id: 'ficha', max: 4 }).svg;
+      s += drawLegend(cx, lowerY, colLegend, ctx.legend, { id: 'ficha', max: 4, bw: !!o.bw }).svg;
       cx += colLegend + gap;
     }
     if (o.includeTable) {
-      s += drawTable(cx, lowerY - 4, colTable, ctx.rows, { nameLabel: tr('Top', 'Top'), valueLabel: tr('Valor', 'Value'), maxChars: 18, rowH: 20 }).svg;
+      s += drawTable(cx, lowerY - 4, colTable, ctx.rows, { nameLabel: tr('Top', 'Top'), valueLabel: tr('Valor', 'Value'), maxChars: 18, rowH: 20, bw: !!o.bw }).svg;
       cx += colTable + gap;
     }
     if (colNote > 80) {
       s += '<rect x="' + cx + '" y="' + (lowerY - 4) + '" width="' + colNote + '" height="118" rx="10" fill="' + SOFT + '" stroke="#ebe4d7"/>';
-      s += txt(cx + 14, lowerY + 18, tr('Metodología', 'Methodology').toUpperCase(), 8.5, 700, '#a37b32', null, ' letter-spacing="0.9"');
+      s += txt(cx + 14, lowerY + 18, tr('Metodología', 'Methodology').toUpperCase(), 8.5, 700, '#8a6220', null, ' letter-spacing="0.9"');
       var note = tr('Datos del mapa actual. La escala es secuencial y está ordenada por el valor.',
         'Current map data. The scale is sequential and sorted by value.');
       var nl = wrapLines(note, colNote - 28, 9.5, 5, 500);
@@ -3623,6 +3746,7 @@
 
   function tplCartel(ctx, o, pg) {
     var W = pg.designW, H = pg.designH, s = '';
+    var bw = !!o.bw;
     var title = fitTitle(ctx.title, W - 108, 92, 2, 800, 0.55);
     var titleLineH = title.size;
     var titleTracking = (-3.4 * title.size / 92).toFixed(2);
@@ -3632,16 +3756,18 @@
     var descLines = descriptionLines(ctx, W - 108, 2, 11.5);
     var descTop = sy + subLines.length * 22 + 2;
     var bandH = Math.max(326, (descLines.length ? descTop + descLines.length * 15 + 10 : sy + subLines.length * 22 + 20));
-    s += '<rect x="0" y="0" width="' + W + '" height="' + bandH + '" fill="' + ACC + '"/>';
+    // En B/N la banda dorada se convierte en negro puro con texto blanco para
+    // conservar el contraste AAA sin depender del color.
+    s += '<rect x="0" y="0" width="' + W + '" height="' + bandH + '" fill="' + (bw ? '#000000' : ACC) + '"/>';
     s += '<circle cx="' + Math.max(120, W - 130) + '" cy="40" r="190" fill="#ffffff" fill-opacity="0.20"/>';
     var hasQr = !!o.includeQr;
     var qrSize = 52;
-    if (o.includeLogo !== false) s += brand(54, 34, 38);
-    s += txt(W - 54 - (hasQr ? qrSize + 10 : 0), 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, '#5b431a', 'end', ' letter-spacing="2"');
+    if (o.includeLogo !== false) s += brand(54, 34, 38, { inverted: bw });
+    s += txt(W - 54 - (hasQr ? qrSize + 10 : 0), 58, tr('Cartel', 'Poster').toUpperCase(), 11, 700, bw ? '#ffffff' : '#5b431a', 'end', ' letter-spacing="2"');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 54 - qrSize, 34, qrSize);
-    title.lines.forEach(function (ln, i) { s += txt(54, ty + i * titleLineH, ln, title.size, 800, INK, null, ' letter-spacing="' + titleTracking + '"'); });
-    subLines.forEach(function (ln, i) { s += txt(54, sy + i * 22, ln, 16, 500, '#4a3714'); });
-    descLines.forEach(function (ln, i) { s += txt(54, descTop + i * 15, ln, 11.5, 500, '#4a3714'); });
+    title.lines.forEach(function (ln, i) { s += txt(54, ty + i * titleLineH, ln, title.size, 800, bw ? '#ffffff' : INK, null, ' letter-spacing="' + titleTracking + '"'); });
+    subLines.forEach(function (ln, i) { s += txt(54, sy + i * 22, ln, 16, 500, bw ? '#ffffff' : '#4a3714'); });
+    descLines.forEach(function (ln, i) { s += txt(54, descTop + i * 15, ln, 11.5, 500, bw ? '#ffffff' : '#4a3714'); });
 
     // El mapa ocupa lo que queda entre la banda y el pie: con un título largo
     // la banda crece y el mapa se encoge en vez de solaparse con la tabla.
@@ -3651,12 +3777,12 @@
     s += renderMap(ctx.geo, { x: 0, y: mapY, w: W, h: mapH }, { id: 'cartel', labels: !!o.includeLabels, maxLabels: o.maxLabels, labelScale: 1.4, viewBounds: o.viewBounds, skipPoints: o.skipPoints, proposals: o.proposals, onLayout: o.onLayout, includeScale: o.includeScale, includeCallouts: o.includeCallouts });
     var by = mapY + mapH + 24;
     if (o.includeLegend) {
-      var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3);
+      var lg = drawLegendSwatches(54, by, W - 108, ctx.legend, 3, { bw: !!o.bw });
       s += lg.svg;
       by += lg.height + 18;
     }
     if (o.includeTable) {
-      s += drawTable(54, by + 8, W - 108, ctx.rows.slice(0, 5), { nameLabel: tr('Destacados', 'Highlights'), valueLabel: tr('Valor', 'Value'), maxChars: 34, rowH: 24, fs: 10.5 }).svg;
+      s += drawTable(54, by + 8, W - 108, ctx.rows.slice(0, 5), { nameLabel: tr('Destacados', 'Highlights'), valueLabel: tr('Valor', 'Value'), maxChars: 34, rowH: 24, fs: 10.5, bw: !!o.bw }).svg;
     }
     s += '<line x1="54" y1="' + (H - 66) + '" x2="' + (W - 54) + '" y2="' + (H - 66) + '" stroke="#e3dccd"/>';
     if (creditShown(o)) {
@@ -3690,7 +3816,7 @@
         var cardH = lg.kind === 'ramp' ? 90 : Math.min(150, 36 + lg.steps.length * 16);
         var cardY = H - 58 - cardH;
         s += cardFrame(P, cardY, cardW, cardH, 10);
-        s += drawLegend(P + 16, cardY + 14, cardW - 32, lg, { id: 'minimal', max: 5 }).svg;
+        s += drawLegend(P + 16, cardY + 14, cardW - 32, lg, { id: 'minimal', max: 5, bw: !!o.bw }).svg;
       }
     }
     if (o.includeQr) s += qrCodeSvg(qrTargetUrl(), W - P - 52, H - 124, 52);
@@ -3709,7 +3835,7 @@
     if (o.includeLogo !== false) s += brand(P, P + 10, 40);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 34, ctx.date, 10, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P + 2, qrSize);
-    s += txt(P, 158, tr('Informe', 'Report').toUpperCase(), 12, 700, '#a37b32', null, ' letter-spacing="2"');
+    s += txt(P, 158, tr('Informe', 'Report').toUpperCase(), 12, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 66, 4, 800, 0.5);
     var titleLineH = title.size * 1.08;
     var ty = 220;
@@ -3741,7 +3867,7 @@
     if (o.includeLegend && ctx.legend && ctx.legend.kind !== 'none') {
       var legendW = Math.min(360, W - 2 * P);
       var legendY = Math.min(H - 190, statY + 104);
-      s += drawLegend(P, legendY, legendW, ctx.legend, { id: 'informe-cover', max: 4 }).svg;
+      s += drawLegend(P, legendY, legendW, ctx.legend, { id: 'informe-cover', max: 4, bw: !!o.bw }).svg;
     }
 
     s += '<line x1="' + P + '" y1="' + (H - 78) + '" x2="' + (W - P) + '" y2="' + (H - 78) + '" stroke="' + LINE + '"/>';
@@ -3757,7 +3883,7 @@
     if (o.includeLogo !== false) s += brand(P, P, 38);
     s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
-    s += txt(P, 126, tr('Informe', 'Report').toUpperCase(), 11, 700, '#a37b32', null, ' letter-spacing="2"');
+    s += txt(P, 126, tr('Informe', 'Report').toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 38, 2, 800, 0.68);
     var titleLineH = title.size * 1.1;
     var titleTracking = (-1.2 * title.size / 38).toFixed(2);
@@ -3782,11 +3908,11 @@
     var lowerY = mapY + mapH + 24;
     var available = W - 2 * P;
     var legendW = o.includeTable ? available * 0.42 : available;
-    if (o.includeLegend) s += drawLegend(P, lowerY, legendW, ctx.legend, { id: 'informe', max: 5 }).svg;
+    if (o.includeLegend) s += drawLegend(P, lowerY, legendW, ctx.legend, { id: 'informe', max: 5, bw: !!o.bw }).svg;
     if (o.includeTable) {
       var tx = o.includeLegend ? P + legendW + 34 : P;
       var tw = W - P - tx;
-      s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22 }).svg;
+      s += drawTable(tx, lowerY - 4, tw, ctx.rows, { nameLabel: tr('Lugar', 'Place'), valueLabel: tr('Valor', 'Value'), maxChars: 22, bw: !!o.bw }).svg;
     }
     s += footer(ctx, W, H, P, '02', o.includeNotes, o.includeCredit);
     return pageWrap(pg, s);
@@ -3801,7 +3927,7 @@
     var cardX = W - pad - cardW;
     var legendSvg = '', legendH = 0, cardY = H - pad - 12;
     if (hasLegend) {
-      var lg = drawLegend(0, 0, cardW - 32, legend, { id: 'mapa', max: 4 });
+      var lg = drawLegend(0, 0, cardW - 32, legend, { id: 'mapa', max: 4, bw: !!o.bw });
       legendH = Math.max(76, lg.height + 28);
       cardY = H - pad - legendH;
       legendSvg = '<g transform="translate(' + (cardX + 16) + ' ' + (cardY + 14) + ')">' + lg.svg + '</g>';
@@ -3874,12 +4000,15 @@
     var lay = (opts && opts.__layout) || { paper: state.paper, orientation: state.orientation };
     return resolveTemplate(tpl || TEMPLATES[0], lay.paper, lay.orientation);
   }
+  function finalizeSheetSvg(svg, opts) {
+    return (opts && opts.bw) ? applyBwHighContrastSvg(svg) : svg;
+  }
   // Vista principal (una sola pagina). En el informe de dos paginas devuelve
   // la pagina de contenidos, que es la que lleva el mapa y los callouts.
   function buildSvg(ctx, tpl, opts) {
     opts = opts || {};
     var active = resolveFor(tpl, opts);
-    return templateSvg(ctx, active, active, opts);
+    return finalizeSheetSvg(templateSvg(ctx, active, active, opts), opts);
   }
   function buildSvgPages(ctx, tpl, opts) {
     opts = opts || {};
@@ -3888,9 +4017,9 @@
       return [
         tplInformeCover(ctx, opts, active),
         tplInformePage(ctx, opts, active)
-      ];
+      ].map(function (one) { return finalizeSheetSvg(one, opts); });
     }
-    return [templateSvg(ctx, active, active, opts)];
+    return [finalizeSheetSvg(templateSvg(ctx, active, active, opts), opts)];
   }
   function templateById(id) {
     for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i];
@@ -5064,9 +5193,13 @@
                 '<div class="pdfx-print-options" role="group" aria-label="' + esc(tr('Preparación de imprenta', 'Print preparation')) + '">' +
                   '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-bleed"> <span class="pdfx-check-label">' + icon('crop') + esc(tr('Sangrado (3 mm)', 'Bleed (3 mm)')) + '</span></label>' +
                   '<label class="mana-check pdfx-check pdfx-check-chip"><input type="checkbox" id="pdfx-opt-cropmarks"> <span class="pdfx-check-label">' + icon('target') + esc(tr('Marcas de corte', 'Crop marks')) + '</span></label>' +
+                  '<label class="mana-check pdfx-check pdfx-check-chip pdfx-bw-opt"><input type="checkbox" id="pdfx-opt-bw" aria-describedby="pdfx-bw-hint"> <span class="pdfx-check-label">' + icon('contrast') + esc(tr('B/N alto contraste', 'B&W high contrast')) + '</span></label>' +
                 '</div>' +
                 '<p class="pdfx-hint pdfx-print-hint" id="pdfx-print-hint">' +
                   esc(printHintText(state.bleed, state.cropMarks)) + '</p>' +
+                '<p class="pdfx-hint pdfx-bw-hint" id="pdfx-bw-hint">' +
+                  esc(tr('Tinta negra sobre papel blanco: mapa en grises ordenados y leyendas/tablas con contraste WCAG AAA para impresora láser y baja visión.',
+                    'Black ink on white paper: ordered grey map and WCAG AAA legends/tables for laser printers and low vision.')) + '</p>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -5346,7 +5479,8 @@
       ['#pdfx-opt-qr', 'includeQr'],
       ['#pdfx-opt-scale', 'includeScale'],
       ['#pdfx-opt-bleed', 'bleed'],
-      ['#pdfx-opt-cropmarks', 'cropMarks']
+      ['#pdfx-opt-cropmarks', 'cropMarks'],
+      ['#pdfx-opt-bw', 'bw']
     ].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
@@ -5526,6 +5660,7 @@
       includeCallouts: state.includeCallouts === true,
       bleed: !!state.bleed,
       cropMarks: !!state.cropMarks,
+      bw: !!state.bw,
       maxLabels: labelMax(),
       viewBounds: frameBounds()
     };
@@ -5541,7 +5676,7 @@
     return tpl.id + ':' + lay + ':' + (state.includeLegend ? 1 : 0) + (state.includeLabels ? 1 : 0) + (state.includeTable ? 1 : 0) +
       (state.includeCallouts === true ? 1 : 0) + ':' + (state.includeLogo !== false ? 1 : 0) + (state.includeNotes !== false ? 1 : 0) +
       (state.includeCredit !== false ? 1 : 0) + (state.includeQr ? 1 : 0) + (state.includeScale !== false ? 1 : 0) +
-      (state.bleed ? 1 : 0) + (state.cropMarks ? 1 : 0) + ':' + state.labelDensity +
+      (state.bleed ? 1 : 0) + (state.cropMarks ? 1 : 0) + (state.bw ? 1 : 0) + ':' + state.labelDensity +
       ':' + metaKey();
   }
   function optionsKey(tpl) {
@@ -5845,7 +5980,7 @@
     var hint = document.getElementById('pdfx-quality-hint');
     if (hint) hint.textContent = qualityHint(mode);
     var sum = document.getElementById('pdfx-more-sum');
-    if (sum) sum.textContent = qualityShortName(mode) + ' · 100 %';
+    if (sum) sum.textContent = qualityShortName(mode) + ' · 100 %' + (state.bw ? ' · B/N' : '');
   }
   function updateMoreUI() {
     var more = document.getElementById('pdfx-more');
@@ -5867,13 +6002,14 @@
      ['#pdfx-opt-logo', state.includeLogo !== false], ['#pdfx-opt-notes', state.includeNotes !== false],
      ['#pdfx-opt-credit', state.includeCredit !== false],
      ['#pdfx-opt-qr', !!state.includeQr], ['#pdfx-opt-scale', state.includeScale !== false],
-     ['#pdfx-opt-bleed', !!state.bleed], ['#pdfx-opt-cropmarks', !!state.cropMarks]].forEach(function (pair) {
+     ['#pdfx-opt-bleed', !!state.bleed], ['#pdfx-opt-cropmarks', !!state.cropMarks], ['#pdfx-opt-bw', !!state.bw]].forEach(function (pair) {
       var input = wrap.querySelector(pair[0]);
       if (!input) return;
       var label = input.closest('.pdfx-check');
       if (label) label.classList.toggle('on', !!pair[1]);
     });
     updatePrintHintUI();
+    updateQualityUI();
     updateCalloutsConfigUI();
   }
   function hasNumericCalloutLegend() {
@@ -7912,6 +8048,7 @@
       includeScale: state.includeScale,
       bleed: !!state.bleed,
       cropMarks: !!state.cropMarks,
+      bw: !!state.bw,
       meta: Object.assign ? Object.assign({}, state.meta) : (function () {
         var copy = {};
         META_FIELDS.forEach(function (key) { copy[key] = state.meta ? state.meta[key] : null; });
@@ -7975,6 +8112,8 @@
     if (bld) bld.checked = !!state.bleed;
     var crm = wrap.querySelector('#pdfx-opt-cropmarks');
     if (crm) crm.checked = !!state.cropMarks;
+    var bw = wrap.querySelector('#pdfx-opt-bw');
+    if (bw) bw.checked = !!state.bw;
     syncFormatUI(wrap);
     syncMetaUI(wrap);
     updateQualityUI();
@@ -8045,6 +8184,7 @@
     if (typeof snap.includeScale === 'boolean') state.includeScale = snap.includeScale;
     if (typeof snap.bleed === 'boolean') state.bleed = snap.bleed;
     if (typeof snap.cropMarks === 'boolean') state.cropMarks = snap.cropMarks;
+    if (typeof snap.bw === 'boolean') state.bw = snap.bw;
     if (snap.meta && typeof snap.meta === 'object') {
       state.meta = defaultMeta();
       META_FIELDS.forEach(function (key) {
@@ -8220,6 +8360,7 @@
       includeQr: !!state.includeQr,
       includeScale: state.includeScale !== false,
       includeCallouts: state.includeCallouts === true,
+      bw: !!state.bw,
       proposals: state.autoProposals,
       viewBounds: crop || frameBounds(),
       maxLabels: labelMax(),
@@ -8271,6 +8412,7 @@
       includeQr: opts.includeQr,
       includeScale: opts.includeScale,
       includeCallouts: opts.includeCallouts,
+      bw: opts.bw,
       proposals: state.autoProposals,
       viewBounds: opts.viewBounds,
       onLayout: captureMapFrame
@@ -8475,6 +8617,7 @@
       legend: state.includeLegend,
       labels: state.includeLabels,
       table: state.includeTable,
+      bw: !!state.bw,
       featureCount: featureBucket(state.ctx && state.ctx.feats ? state.ctx.feats.length : 0),
       durationMs: Date.now() - started
     };
@@ -8802,6 +8945,7 @@
     state.includeScale = true;
     state.bleed = false;
     state.cropMarks = false;
+    state.bw = false;
     state.meta = defaultMeta();
     state.labelDensity = 'auto';
     // Recupera la configuración de exportación y los callouts guardados para

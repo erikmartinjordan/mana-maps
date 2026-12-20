@@ -70,7 +70,7 @@ marca ni debe reutilizarse fuera de la miniatura.
 | --- | --- | --- |
 | `INK` | `#111214` | Texto principal, títulos, filetes fuertes. |
 | `MUTED` | `#5f6670` | Subtítulos, leyendas y textos de apoyo. |
-| `FAINT` | `#9aa0a8` | Pie, fuente, fechas y datos secundarios. |
+| `FAINT` | `#6b6660` | Pie, fuente, fechas y datos secundarios (WCAG AA ≥ 4,5:1 sobre papel y blanco). |
 | `LINE` | `#e7e3da` | Filetes y bordes de tarjetas. |
 | `PAPER` | `#fcf9f2` | Fondo de página. |
 | `SOFT` | `#f3ecdf` | Caja de metodología. |
@@ -79,11 +79,11 @@ marca ni debe reutilizarse fuera de la miniatura.
 | `ACC2` | `#d97757` | Reservado (declarado, sin uso en las plantillas actuales). |
 
 Colores auxiliares que aparecen en las plantillas y **no** deben cambiarse por
-separado: kicker `#a37b32` (oro oscuro legible sobre papel), texto de tabla
-`#26282d`, fondo del cartel `#fbf7ee`, texto del cartel `#5b431a` /
-`#4a3714`, tarjeta de la leyenda `#ffffff` al 95 % con borde `LINE`, nota
-metodológica `#5b5145`, panel del atlas `#4a5058` y filete de la nota
-`#ebe4d7`.
+separado: kicker `#8a6220` (oro oscuro legible sobre papel, WCAG AA),
+título de leyenda `#5f6670`, texto de tabla `#26282d`, fondo del cartel
+`#fbf7ee`, texto del cartel `#5b431a` / `#4a3714`, tarjeta de la leyenda
+`#ffffff` al 95 % con borde `LINE`, nota metodológica `#5b5145`, panel del
+atlas `#4a5058` y filete de la nota `#ebe4d7`.
 
 Reglas de color:
 
@@ -94,6 +94,10 @@ Reglas de color:
 3. El azul (`--blue`) solo aparece como foco en el chrome; la hoja no usa azul.
 4. La paleta semántica de los datos la aporta el mapa (`_manaColor`); las
    plantillas no recolorean features.
+5. **Contraste WCAG**: leyendas, tablas, cabeceras y pies usan tintas oscuras
+   sobre papel claro (FAINT `#6b6660` ≥ 4,5:1 sobre `#fcf9f2` y `#ffffff`;
+   kicker `#8a6220` ≥ 5:1; texto de tabla `#26282d` > 13:1). No hay texto gris
+   claro por debajo de AA en las plantillas.
 
 ## 3. Tipografía
 
@@ -542,6 +546,30 @@ El PDF se entrega listo para imprimir al 100 %, sin reescalar:
 - **Aviso en el modal**: `#pdfx-print-hint` recuerda imprimir al 100 % y que el
   archivo no lleva marcas. La regresión vive en
   `tests/predeploy/pdf-metadata.spec.js`.
+
+
+### 11.1 Modo B/N y alto contraste
+
+La casilla «B/N alto contraste» (`#pdfx-opt-bw`, persistida como `bw` en la
+configuración del mapa) imprime la hoja para impresora láser y baja visión:
+
+- **Mapa en grises ordenados**: `bwFeatureColor()` convierte cada color de
+  feature/leyenda por luminancia relativa a una rampa acotada (≈6 %–56 %), de
+  modo que el orden secuencial se conserva y el tono más claro nunca se pierde
+  sobre el papel blanco.
+- **Tinta negra sobre blanco**: papel, marcos y fondos pasan a blanco puro;
+  filetes y bordes a gris oscuro (`#4d4d4d`); la banda del cartel se vuelve
+  negra con logo invertido y texto blanco.
+- **Texto con contraste AAA**: `applyBwHighContrastSvg()` fija todo texto en
+  negro puro (≥ 15:1 sobre blanco y `#f2f2f2`) salvo halos y texto sobre la
+  banda negra, que quedan en blanco puro (21:1). Leyendas, tablas, KPIs, pie,
+  etiquetas y callouts mantienen así contraste WCAG AAA en gris.
+- **Archivo**: el modo se aplica al SVG antes de la conversión vectorial y
+  antes del respaldo raster, así que el PDF descargado es gris puro
+  (`r = g = b`) en todas sus rutas.
+- **Regresión**: `tests/predeploy/pdf-bw-contrast.spec.js` comprueba la
+  casilla, la persistencia, el PDF vectorial sin colores cromáticos, los
+  contrastes AA de leyendas/tablas en color y AAA en B/N, y el cartel invertido.
 
 ## 12. Fidelidad comprobable
 
