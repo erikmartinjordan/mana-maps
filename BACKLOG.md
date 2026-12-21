@@ -570,7 +570,7 @@
   revisión de contraste WCAG de leyendas/tablas. Criterio: legible en
   impresora láser y para baja visión.
 
-- [ ] **Miniaturas y peso estimado**: previews reales perezosas con skeleton,
+- [x] **Miniaturas y peso estimado**: previews reales perezosas con skeleton, (21-12)
   sin bloquear, y mostrar número de páginas y peso estimado antes de descargar.
   Criterio: el usuario sabe qué va a obtener y cuánto tarda.
 
