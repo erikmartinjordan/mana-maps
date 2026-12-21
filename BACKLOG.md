@@ -595,7 +595,7 @@
   plantillas/encuadre. Criterio: el visitante puede descargar sin pasar por el
   editor. Valorar antes si es gratis o Pro (decisión de producto).
 
-- [ ] **Compartir en móvil**: `navigator.share` para el PDF cuando el
+- [x] **Compartir en móvil**: `navigator.share` para el PDF cuando el (21-12)
   navegador lo soporte, con descarga como fallback. Criterio: en iOS/Android se
   puede enviar el PDF a Archivos/Correo/Mensajes.
 
