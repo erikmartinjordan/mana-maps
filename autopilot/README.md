@@ -91,3 +91,17 @@ La configuración real —modelo, intervalos y `telegram.botToken` /
 `telegram.ownerChatId`— está en `~/autopilot/config.json` del iMac y **no se
 versiona** (contiene datos personales). El modelo se define **solo** ahí; el
 loop lo lee y lo pasa a todos los agentes con `--model`.
+
+## Pistas editoriales y material preparado
+
+- `autopilot/pista-editorial.md` es la **pista puntual del día** que lee
+  `blogger` antes de elegir tema y formato. Solo se aplica si su encabezado
+  `fecha: AAAA-MM-DD` coincide con la fecha de ejecución; se sustituye cada vez
+  que se prepara una pieza nueva. Puede fijar tema, enfoque, formato y
+  extensión, y autorizar excepciones puntuales (por ejemplo, publicar sin mapa).
+- `autopilot/pistas/<AAAA-MM-DD>/` guarda el **material preparado** para esa
+  pieza: páginas ES/EN listas para copiar a `site/`, ilustración, snippets de
+  integración (índices, `posts.json`, `sitemap.xml`), previsualización
+  autocontenida e instrucciones de publicación en su `README.md`. El agente
+  `blogger` integra, valida y publica en `main`; el material de la carpeta no se
+  publica tal cual.
