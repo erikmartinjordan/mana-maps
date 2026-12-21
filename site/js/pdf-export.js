@@ -462,6 +462,41 @@
     return fallback;
   }
   function tr(es, en) { return lang() === 'en' ? en : es; }
+  // Fechas visibles en la hoja: los datos suelen venir en ISO (`2026-10-30`)
+  // y se muestran con el formato de la interfaz (30/10/2026 · 10/30/2026).
+  // Los años sueltos, rangos (`2024-2025`) y textos libres se dejan intactos.
+  function formatDateLabel(value) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    var locale = lang() === 'en' ? 'en-US' : 'es-ES';
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(raw);
+    if (m) {
+      var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        try {
+          var date = new Date(Date.UTC(y, mo - 1, d));
+          if (date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d) {
+            return date.toLocaleDateString(locale, {
+              day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'
+            });
+          }
+        } catch (e) { /* se conserva el valor original */ }
+      }
+    }
+    var ym = /^(\d{4})-(\d{2})$/.exec(raw);
+    if (ym) {
+      var yy = Number(ym[1]), mm = Number(ym[2]);
+      if (mm >= 1 && mm <= 12) {
+        try {
+          var monthDate = new Date(Date.UTC(yy, mm - 1, 1));
+          return monthDate.toLocaleDateString(locale, {
+            month: 'short', year: 'numeric', timeZone: 'UTC'
+          });
+        } catch (e) { /* se conserva el valor original */ }
+      }
+    }
+    return raw;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -482,10 +517,13 @@
   }
   function formatVal(v, fmt) {
     if (!isFinite(v)) return '—';
-    if (fmt === 'usd') return num(v, Math.abs(v) >= 1000 ? 0 : 2) + ' $';
+    if (fmt === 'usd') {
+      var usd = num(v, Math.abs(v) >= 1000 ? 0 : 2);
+      return lang() === 'en' ? '$' + usd : usd + ' $';
+    }
     if (fmt === 'meters') return num(v, 0) + ' m';
     if (fmt === 'year') return String(Math.round(v));
-    if (fmt === 'percent') return num(v, 1) + ' %';
+    if (fmt === 'percent') return num(v, 1) + (lang() === 'en' ? '%' : ' %');
     return num(v, Math.abs(v) >= 1000 ? 0 : 2);
   }
   function truncate(s, max) {
@@ -1069,16 +1107,31 @@
   function dataWarningMessage(issues) {
     if (!issues) return '';
     var parts = [];
-    if (issues.hidden) parts.push(tr(issues.hidden + (issues.hidden === 1 ? ' elemento oculto no se exporta' : ' elementos ocultos no se exportan'),
-      issues.hidden + (issues.hidden === 1 ? ' hidden item is not exported' : ' hidden items are not exported')));
-    if (issues.invalidCoords) parts.push(tr(issues.invalidCoords + (issues.invalidCoords === 1 ? ' coordenada fuera de rango omitida' : ' coordenadas fuera de rango omitidas'),
-      issues.invalidCoords + (issues.invalidCoords === 1 ? ' out-of-range coordinate skipped' : ' out-of-range coordinates skipped')));
-    if (issues.invalidGeometry) parts.push(tr(issues.invalidGeometry + (issues.invalidGeometry === 1 ? ' elemento sin geometría válida omitido' : ' elementos sin geometría válida omitidos'),
-      issues.invalidGeometry + (issues.invalidGeometry === 1 ? ' item without valid geometry skipped' : ' items without valid geometry skipped')));
-    if (issues.invalidColors) parts.push(tr(issues.invalidColors + (issues.invalidColors === 1 ? ' color inválido corregido' : ' colores inválidos corregidos'),
-      issues.invalidColors + (issues.invalidColors === 1 ? ' invalid color fixed' : ' invalid colors fixed')));
-    if (issues.missingLabelStyle) parts.push(tr(issues.missingLabelStyle + (issues.missingLabelStyle === 1 ? ' elemento sin estilo de etiqueta' : ' elementos sin estilo de etiqueta') + ' (se usan valores por defecto)',
-      issues.missingLabelStyle + (issues.missingLabelStyle === 1 ? ' item without label style' : ' items without label style') + ' (defaults used)'));
+    if (issues.hidden) {
+      var hiddenN = num(issues.hidden, 0);
+      parts.push(tr(hiddenN + (issues.hidden === 1 ? ' elemento oculto no se exporta' : ' elementos ocultos no se exportan'),
+        hiddenN + (issues.hidden === 1 ? ' hidden item is not exported' : ' hidden items are not exported')));
+    }
+    if (issues.invalidCoords) {
+      var coordsN = num(issues.invalidCoords, 0);
+      parts.push(tr(coordsN + (issues.invalidCoords === 1 ? ' coordenada fuera de rango omitida' : ' coordenadas fuera de rango omitidas'),
+        coordsN + (issues.invalidCoords === 1 ? ' out-of-range coordinate skipped' : ' out-of-range coordinates skipped')));
+    }
+    if (issues.invalidGeometry) {
+      var geomN = num(issues.invalidGeometry, 0);
+      parts.push(tr(geomN + (issues.invalidGeometry === 1 ? ' elemento sin geometría válida omitido' : ' elementos sin geometría válida omitidos'),
+        geomN + (issues.invalidGeometry === 1 ? ' item without valid geometry skipped' : ' items without valid geometry skipped')));
+    }
+    if (issues.invalidColors) {
+      var colorsN = num(issues.invalidColors, 0);
+      parts.push(tr(colorsN + (issues.invalidColors === 1 ? ' color inválido corregido' : ' colores inválidos corregidos'),
+        colorsN + (issues.invalidColors === 1 ? ' invalid color fixed' : ' invalid colors fixed')));
+    }
+    if (issues.missingLabelStyle) {
+      var labelN = num(issues.missingLabelStyle, 0);
+      parts.push(tr(labelN + (issues.missingLabelStyle === 1 ? ' elemento sin estilo de etiqueta' : ' elementos sin estilo de etiqueta') + ' (se usan valores por defecto)',
+        labelN + (issues.missingLabelStyle === 1 ? ' item without label style' : ' items without label style') + ' (defaults used)'));
+    }
     if (!parts.length) return '';
     return tr('Datos corregidos: ', 'Data corrected: ') + parts.join(' · ');
   }
@@ -3015,8 +3068,8 @@
   }
   function autoSubtitleFor(ctx, date) {
     if (!ctx || !ctx.legend) return '';
-    if (ctx.legend.kind === 'ramp') return ctx.legend.title + ' · ' + ctx.stats.count + ' ' + tr('elementos', 'items');
-    return ctx.stats.count + ' ' + tr('elementos', 'items') + ' · ' + date;
+    if (ctx.legend.kind === 'ramp') return ctx.legend.title + ' · ' + num(ctx.stats.count, 0) + ' ' + tr('elementos', 'items');
+    return num(ctx.stats.count, 0) + ' ' + tr('elementos', 'items') + ' · ' + formatDateLabel(date);
   }
   function applyMetaOverrides(ctx) {
     if (!ctx) return ctx;
@@ -3045,7 +3098,7 @@
     if (key === 'subtitle') return ctx.subtitle || '';
     if (key === 'description') return ctx.description || '';
     if (key === 'source') return ctx.source || '';
-    if (key === 'year') return ctx.date || '';
+    if (key === 'year') return formatDateLabel(ctx.date) || '';
     if (key === 'author') return ctx.author || '';
     return '';
   }
@@ -3080,8 +3133,8 @@
     var description = (pub && pub.description) ? String(pub.description).slice(0, 280) : extractDescription(contentForMeta);
     var date = (pub && pub.date) ? String(pub.date) : extractDate(contentForMeta);
     var subtitle = legend.kind === 'ramp'
-      ? legend.title + ' · ' + stats.count + ' ' + tr('elementos', 'items')
-      : stats.count + ' ' + tr('elementos', 'items') + ' · ' + date;
+      ? legend.title + ' · ' + num(stats.count, 0) + ' ' + tr('elementos', 'items')
+      : num(stats.count, 0) + ' ' + tr('elementos', 'items') + ' · ' + formatDateLabel(date);
     var visibleGeo = mapGeo;
     var b = validBounds(viewBounds) ? viewBounds : fitBounds(bounds(visibleGeo));
     var world = !!(b && (b.maxX - b.minX) > 300);
@@ -3375,7 +3428,7 @@
       }
     }
     return '<g class="pdfx-qr">' +
-      '<title>' + esc('Escanea para abrir el mapa en vivo: ' + text) + '</title>' +
+      '<title>' + esc(tr('Escanea para abrir el mapa en vivo: ', 'Scan to open the live map: ') + text) + '</title>' +
       '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + size.toFixed(2) + '" height="' + size.toFixed(2) +
       '" rx="2" fill="#ffffff" stroke="' + LINE + '" stroke-width="0.8"/>' +
       '<path d="' + d + '" fill="' + INK + '"/></g>';
@@ -3417,7 +3470,7 @@
     if (y < rect.y + 2) y = rect.y + 2;
     var label = nice >= 1000
       ? num(nice / 1000, nice >= 10000 ? 0 : 1) + ' km'
-      : (nice < 1 ? nice.toFixed(1) : num(nice, 0)) + ' m';
+      : (nice < 1 ? num(nice, 1) : num(nice, 0)) + ' m';
     var svg = '<g class="pdfx-scale">' +
       '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + boxW.toFixed(2) + '" height="' + boxH +
       '" rx="6" fill="#ffffff" fill-opacity="0.82" stroke="' + LINE + '" stroke-width="0.7"/>' +
@@ -3457,7 +3510,7 @@
         cy += 16;
       });
       if (legend.steps.length > (opts.max || 6)) {
-        s += txt(x + 15, cy, '+' + (legend.steps.length - (opts.max || 6)) + ' ' + tr('más', 'more'), 9, 600, FAINT);
+        s += txt(x + 15, cy, '+' + num(legend.steps.length - (opts.max || 6), 0) + ' ' + tr('más', 'more'), 9, 600, FAINT);
         cy += 14;
       }
     }
@@ -3532,14 +3585,14 @@
     var st = ctx.stats;
     if (st.numeric) {
       return [
-        { k: tr('Elementos', 'Items'), v: num(st.count, 0), d: st.groups ? st.groups + ' ' + tr('capas', 'layers') : '' },
+        { k: tr('Elementos', 'Items'), v: num(st.count, 0), d: st.groups ? num(st.groups, 0) + ' ' + tr('capas', 'layers') : '' },
         { k: tr('Máximo', 'Max'), v: formatVal(st.max, ctx.legend.format), d: truncate(st.maxName, 20) },
-        { k: tr('Media', 'Average'), v: formatVal(st.avg, ctx.legend.format), d: ctx.date },
+        { k: tr('Media', 'Average'), v: formatVal(st.avg, ctx.legend.format), d: formatDateLabel(ctx.date) },
         { k: tr('Mínimo', 'Min'), v: formatVal(st.min, ctx.legend.format), d: truncate(st.minName, 20) }
       ];
     }
     return [
-      { k: tr('Elementos', 'Items'), v: num(st.count, 0), d: st.groups ? st.groups + ' ' + tr('capas', 'layers') : '' },
+      { k: tr('Elementos', 'Items'), v: num(st.count, 0), d: st.groups ? num(st.groups, 0) + ' ' + tr('capas', 'layers') : '' },
       { k: tr('Puntos', 'Points'), v: num(st.points, 0), d: tr('marcadores', 'markers') },
       { k: tr('Líneas', 'Lines'), v: num(st.lines, 0), d: tr('trazados', 'paths') },
       { k: tr('Polígonos', 'Polygons'), v: num(st.polygons, 0), d: tr('áreas', 'areas') }
@@ -3565,7 +3618,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
-    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, formatDateLabel(ctx.date), 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 126, (ctx.legend.kind === 'ramp' ? tr('Atlas de datos', 'Data atlas') : tr('Mapa', 'Map')).toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 42, 2, 800, 0.7);
@@ -3648,7 +3701,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(60, 48, 38);
-    s += txt(W - 60 - (hasQr ? qrSize + 10 : 0), 66, ctx.date, 9.5, 600, FAINT, 'end');
+    s += txt(W - 60 - (hasQr ? qrSize + 10 : 0), 66, formatDateLabel(ctx.date), 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - 60 - qrSize, 44, qrSize);
     s += '<rect x="40" y="110" width="' + panelW + '" height="' + panelH + '" rx="18" fill="#ffffff" fill-opacity="0.84" stroke="#ffffff" stroke-opacity="0.6"/>';
     s += txt(60, 150, kicker.toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
@@ -3669,14 +3722,14 @@
       s += txt(cardX + 22, sy + 53, truncate(statsMaxLine(ctx), 34), 9, 600, MUTED);
     } else {
       s += txt(cardX + 22, sy + 19, num(ctx.stats.count, 0) + ' ' + tr('elementos', 'items'), 9.5, 700, INK);
-      s += txt(cardX + 22, sy + 37, ctx.stats.groups + ' ' + tr('capas', 'layers'), 9, 600, MUTED);
+      s += txt(cardX + 22, sy + 37, num(ctx.stats.groups, 0) + ' ' + tr('capas', 'layers'), 9, 600, MUTED);
     }
 
     var quote = ctx.stats.numeric
       ? tr(statsMaxLine(ctx) + '; la media es ' + formatVal(ctx.stats.avg, ctx.legend.format) + '.',
            statsMaxLine(ctx) + '; the average is ' + formatVal(ctx.stats.avg, ctx.legend.format) + '.')
-      : tr('Un mapa de ' + ctx.stats.count + ' elementos repartidos en ' + (ctx.stats.groups || 1) + ' capas.',
-           'A map of ' + ctx.stats.count + ' items across ' + (ctx.stats.groups || 1) + ' layers.');
+      : tr('Un mapa de ' + num(ctx.stats.count, 0) + ' elementos repartidos en ' + num(ctx.stats.groups || 1, 0) + ' capas.',
+           'A map of ' + num(ctx.stats.count, 0) + ' items across ' + num(ctx.stats.groups || 1, 0) + ' layers.');
     s += txt(60, H - 58, truncate(quote, 86), 12.5, 500, '#3f444b');
     if (creditShown(o)) s += txt(W - 60, H - 58, creditText(ctx, 52), 8.5, 500, FAINT, 'end');
     if (o.includeNotes !== false && ctx.criterionNote) s += txt(60, H - 38, truncate(ctx.criterionNote, 92), 8, 500, FAINT);
@@ -3693,7 +3746,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
-    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, formatDateLabel(ctx.date), 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 116, tr('Informe de una hoja', 'One-page report').toUpperCase(), 10.5, 700, '#8a6220', null, ' letter-spacing="1.8"');
     var title = fitTitle(ctx.title, W - 2 * P, 34, 2, 800, 0.7);
@@ -3824,7 +3877,7 @@
     }
     if (o.includeQr) s += qrCodeSvg(qrTargetUrl(), W - P - 52, H - 124, 52);
     if (creditShown(o)) s += txt(W - P, H - 52, creditText(ctx, 64), 8.5, 500, FAINT, 'end');
-    s += txt(W - P, H - 36, ctx.date + (creditShown(o) ? ' · maña.com' : ''), 8.5, 500, FAINT, 'end');
+    s += txt(W - P, H - 36, formatDateLabel(ctx.date) + (creditShown(o) ? ' · maña.com' : ''), 8.5, 500, FAINT, 'end');
     return pageWrap(pg, s);
   }
 
@@ -3836,7 +3889,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P + 10, 40);
-    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 34, ctx.date, 10, 600, FAINT, 'end');
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 34, formatDateLabel(ctx.date), 10, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P + 2, qrSize);
     s += txt(P, 158, tr('Informe', 'Report').toUpperCase(), 12, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 66, 4, 800, 0.5);
@@ -3884,7 +3937,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(P, P, 38);
-    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, ctx.date, 9.5, 600, FAINT, 'end');
+    s += txt(W - P - (hasQr ? qrSize + 10 : 0), P + 20, formatDateLabel(ctx.date), 9.5, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - P - qrSize, P - 2, qrSize);
     s += txt(P, 126, tr('Informe', 'Report').toUpperCase(), 11, 700, '#8a6220', null, ' letter-spacing="2"');
     var title = fitTitle(ctx.title, W - 2 * P, 38, 2, 800, 0.68);
@@ -3973,7 +4026,7 @@
     var hasQr = !!o.includeQr;
     var qrSize = 52;
     if (o.includeLogo !== false) s += brand(pad, pad, 34);
-    s += txt(W - pad - (hasQr ? qrSize + 10 : 0), pad + 20, ctx.date, 9, 600, FAINT, 'end');
+    s += txt(W - pad - (hasQr ? qrSize + 10 : 0), pad + 20, formatDateLabel(ctx.date), 9, 600, FAINT, 'end');
     if (hasQr) s += qrCodeSvg(qrTargetUrl(), W - pad - qrSize, pad - 2, qrSize);
     s += txt(pad, titleY, title.lines[0] || '', title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
     if (title.lines[1]) s += txt(pad, titleY + titleLineH, title.lines[1], title.size, 800, INK, null, ' letter-spacing="' + (-1 * title.size / 40).toFixed(2) + '"');
@@ -4503,7 +4556,7 @@
     if (ctx.subtitle) subject.push(ctx.subtitle);
     if (ctx.description) subject.push(ctx.description);
     if (tpl) subject.push(templateName(tpl) + ' · ' + tpl.size);
-    var keywords = [title, ctx.legend && ctx.legend.title, ctx.source, ctx.date,
+    var keywords = [title, ctx.legend && ctx.legend.title, ctx.source, formatDateLabel(ctx.date),
       ctx.description, tpl && tpl.size].filter(Boolean);
     return {
       title: title,
@@ -4998,10 +5051,17 @@
 
   // ── Modal ──
   function ensureModal() {
-    if (document.getElementById('pdfx-modal')) return document.getElementById('pdfx-modal');
+    var existing = document.getElementById('pdfx-modal');
+    if (existing) {
+      // Si el idioma cambió con el modal cerrado, se reconstruye para que
+      // plantillas, papeles y textos estáticos no mezclen idiomas.
+      if (existing.getAttribute('data-pdfx-lang') === lang() || !existing.hidden) return existing;
+      existing.remove();
+    }
     var wrap = document.createElement('div');
     wrap.id = 'pdfx-modal';
     wrap.className = 'pdfx-overlay';
+    wrap.setAttribute('data-pdfx-lang', lang());
     wrap.hidden = true;
     wrap.innerHTML =
       '<div class="pdfx-dialog" role="dialog" aria-modal="true" aria-labelledby="pdfx-title">' +
@@ -5641,6 +5701,44 @@
     });
     wrap.querySelector('#pdfx-download').addEventListener('click', onDownload);
     wrap.querySelector('#pdfx-share').addEventListener('click', onShare);
+    // Si el idioma cambia con el estudio abierto, se reconstruye el chrome
+    // (plantillas, papeles, calidad y estados) y se repinta la hoja en el
+    // idioma nuevo sin perder opciones, encuadre, callouts ni metadatos.
+    if (!ensureModal._langBound) {
+      ensureModal._langBound = true;
+      document.addEventListener('mana:langchange', function () {
+        var old = document.getElementById('pdfx-modal');
+        if (!old || old.hidden) return;
+        var pickerWasOpen = !!(old.querySelector('#pdfx-picker') && !old.querySelector('#pdfx-picker').hidden);
+        var advancedWasOpen = !!(old.querySelector('#pdfx-advanced') && !old.querySelector('#pdfx-advanced').hidden);
+        var metaWasOpen = !!(old.querySelector('#pdfx-meta-wrap') && old.querySelector('#pdfx-meta-wrap').open);
+        old.hidden = true;
+        old.remove();
+        state.cache = {};
+        state.previewKey = null;
+        var next = ensureModal();
+        next.hidden = false;
+        syncControls(next);
+        updateFrameUI();
+        updateEstimate();
+        var adv = next.querySelector('#pdfx-advanced');
+        if (adv) adv.hidden = !advancedWasOpen;
+        updateMoreUI();
+        var metaWrap = next.querySelector('#pdfx-meta-wrap');
+        if (metaWrap) metaWrap.open = metaWasOpen;
+        showDataStatus();
+        if (pickerWasOpen) {
+          var picker = next.querySelector('#pdfx-picker');
+          if (picker) picker.hidden = false;
+          var holder = next.querySelector('.pdfx-preview-wrap');
+          if (holder) holder.classList.add('is-picking');
+          if (state.picker) paintPicker();
+          updateFrameUI();
+        }
+        renderPreview();
+        renderThumbs();
+      });
+    }
     return wrap;
   }
 
@@ -5993,7 +6091,7 @@
     var hint = document.getElementById('pdfx-quality-hint');
     if (hint) hint.textContent = qualityHint(mode);
     var sum = document.getElementById('pdfx-more-sum');
-    if (sum) sum.textContent = qualityShortName(mode) + ' · 100 %' + (state.bw ? ' · B/N' : '');
+    if (sum) sum.textContent = qualityShortName(mode) + ' · 100 %' + (state.bw ? ' · ' + tr('B/N', 'B&W') : '');
   }
   function updateMoreUI() {
     var more = document.getElementById('pdfx-more');
@@ -6082,6 +6180,11 @@
     if (side === 'top') return tr('Arriba', 'Up');
     if (side === 'bottom') return tr('Abajo', 'Down');
     return tr('Der.', 'Right');
+  }
+  function calloutLineLabel(style) {
+    if (style === 'elbow') return tr('Codo', 'Elbow');
+    if (style === 'dashed') return tr('Punteada', 'Dashed');
+    return tr('Recta', 'Straight');
   }
   function findCallout(id) {
     if (id == null) return null;
@@ -6201,7 +6304,7 @@
       var isSelected = String(state.calloutSelected) === String(c.id);
       var hidden = c.visible === false;
       var meta = calloutFeatureName(calloutFeatureIndex(c)) + ' · ' + calloutSideLabel(calloutSide(c.side)) +
-        ' · ' + calloutLineStyle(c.lineStyle);
+        ' · ' + calloutLineLabel(calloutLineStyle(c.lineStyle));
       return '<li class="pdfx-callout-item' + (isSelected ? ' on' : '') + (hidden ? ' is-hidden' : '') +
         '" data-callout-row="' + id + '">' +
         '<button type="button" class="pdfx-callout-edit" data-callout-edit="' + id + '" aria-label="' +
@@ -6374,7 +6477,7 @@
       var id = esc(String(p.id));
       var editing = String(state.autoEditingId) === String(p.id);
       var meta = [p.rank ? '#' + p.rank : '', calloutSideLabel(calloutSide(p.side)),
-        calloutLineStyle(p.lineStyle)].filter(Boolean).join(' · ');
+        calloutLineLabel(calloutLineStyle(p.lineStyle))].filter(Boolean).join(' · ');
       return '<li class="pdfx-auto-callout-item' + (editing ? ' on' : '') + '" data-auto-row="' + id + '">' +
         '<span class="pdfx-auto-callout-copy">' +
           '<span class="pdfx-auto-callout-text">' + esc(p.text) + '</span>' +
@@ -6808,8 +6911,8 @@
       var geo = pagePointToGeo(curX + dx, curY + dy, p);
       if (!geo) return false;
       c.anchor = [geo.lon, geo.lat];
-      setCalloutHint(tr('Ancla movida: ' + geo.lat.toFixed(2) + '°, ' + geo.lon.toFixed(2) + '°.',
-        'Anchor moved: ' + geo.lat.toFixed(2) + '°, ' + geo.lon.toFixed(2) + '°.'), false);
+      setCalloutHint(tr('Ancla movida: ' + num(geo.lat, 2) + '°, ' + num(geo.lon, 2) + '°.',
+        'Anchor moved: ' + num(geo.lat, 2) + '°, ' + num(geo.lon, 2) + '°.'), false);
     }
     scheduleCalloutRender();
     persistPdfConfig();
@@ -8341,7 +8444,7 @@
   }
   function estimateSizeText(bytes) {
     if (bytes >= 1048576) return formatEstimateDecimal(bytes / 1048576, 1) + ' MB';
-    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return num(Math.max(1, Math.round(bytes / 1024)), 0) + ' KB';
   }
   // Estimación del documento antes de descargar: número de páginas, peso y
   // tiempo aproximado. Se apoya en el SVG ya compuesto cuando existe (bytes
