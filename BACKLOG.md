@@ -586,7 +586,7 @@
   mientras no haya selección. Regresiones en `pdf-labels.spec.js` («focus is
   trapped…» y «the region picker works fully from the keyboard»).
 
-- [ ] **i18n completa**: fechas, números, tamaños de papel, nombres de
+- [x] **i18n completa**: fechas, números, tamaños de papel, nombres de (21-12)
   plantillas y textos de estado en ES/EN; respetar `lang` del mapa para los
   topónimos. Criterio: no se mezclan idiomas en el PDF ni en el modal.
 
