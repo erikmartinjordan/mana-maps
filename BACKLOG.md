@@ -590,7 +590,7 @@
   plantillas y textos de estado en ES/EN; respetar `lang` del mapa para los
   topónimos. Criterio: no se mezclan idiomas en el PDF ni en el modal.
 
-- [ ] **PDF en la vista pública y en compartir**: añadir la descarga PDF a
+- [x] **PDF en la vista pública y en compartir**: añadir la descarga PDF a (21-12)
   `/gallery/?slug=…` junto a PNG y a las opciones de compartir, con las mismas
   plantillas/encuadre. Criterio: el visitante puede descargar sin pasar por el
   editor. Valorar antes si es gratis o Pro (decisión de producto).
