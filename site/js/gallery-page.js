@@ -1127,30 +1127,49 @@
   // publicado, la leyenda declarada y la fuente del documento. Gratis para
   // cualquier visitante, sin cuenta ni editor.
   var _pdfExportPromise = null;
+  function loadGalleryPdfScript(id, src) {
+    return new Promise(function(resolve) {
+      var prev = document.getElementById(id);
+      if (prev && prev.getAttribute('data-loaded') === '1') { resolve(true); return; }
+      var s = document.createElement('script');
+      s.id = id;
+      s.src = src;
+      s.async = false;
+      s.onload = function() { s.setAttribute('data-loaded', '1'); resolve(true); };
+      s.onerror = function() { resolve(false); };
+      document.head.appendChild(s);
+    });
+  }
   function ensurePdfExport() {
     if (window.ManaPdfExport && typeof window.ManaPdfExport.openPublic === 'function') {
       return Promise.resolve(true);
     }
     if (_pdfExportPromise) return _pdfExportPromise;
-    _pdfExportPromise = new Promise(function(resolve) {
-      if (!document.getElementById('pdfx-export-css')) {
-        var css = document.createElement('link');
-        css.id = 'pdfx-export-css';
-        css.rel = 'stylesheet';
-        css.href = '/css/pdf-export.css?v=20261219d';
-        document.head.appendChild(css);
-      }
-      var s = document.createElement('script');
-      s.src = '/js/pdf-export.js?v=20261219d';
-      s.async = true;
-      s.onload = function() {
-        var ok = !!(window.ManaPdfExport && typeof window.ManaPdfExport.openPublic === 'function');
-        if (!ok) _pdfExportPromise = null;
-        resolve(ok);
-      };
-      s.onerror = function() { _pdfExportPromise = null; resolve(false); };
-      document.head.appendChild(s);
-    });
+    if (!document.getElementById('pdfx-export-css')) {
+      var css = document.createElement('link');
+      css.id = 'pdfx-export-css';
+      css.rel = 'stylesheet';
+      css.href = '/css/pdf-export.css?v=20261219d';
+      document.head.appendChild(css);
+    }
+    // jsPDF + svg2pdf locales: misma ruta vectorial que el editor. Si alguno
+    // falla, pdf-export.js cae al respaldo raster JPEG sin bloquear la descarga.
+    _pdfExportPromise = loadGalleryPdfScript('mana-pdf-jspdf', '/js/vendor/jspdf.umd.min.js?v=4.2.1')
+      .then(function() { return loadGalleryPdfScript('mana-pdf-svg2pdf', '/js/vendor/svg2pdf.umd.min.js?v=2.9.0'); })
+      .then(function() {
+        return new Promise(function(resolve) {
+          var s = document.createElement('script');
+          s.src = '/js/pdf-export.js?v=20261219d';
+          s.async = true;
+          s.onload = function() {
+            var ok = !!(window.ManaPdfExport && typeof window.ManaPdfExport.openPublic === 'function');
+            if (!ok) _pdfExportPromise = null;
+            resolve(ok);
+          };
+          s.onerror = function() { _pdfExportPromise = null; resolve(false); };
+          document.head.appendChild(s);
+        });
+      });
     return _pdfExportPromise;
   }
   // Leyenda declarada del documento (legendKey/legendTitle/legendFormat), con
@@ -1173,32 +1192,45 @@
       return { west: b.getWest(), east: b.getEast(), south: b.getSouth(), north: b.getNorth() };
     } catch (e) { return null; }
   }
-  window.galleryDownloadPdf = function(btn) {
-    var d = window.__manaShareMap;
-    if (!d || !d.geo || !d.geo.features || !d.geo.features.length) {
+  window.galleryDownloadPdf = function(btn, ctx) {
+    var d = (ctx && typeof ctx === 'object') ? ctx : (window.__manaShareMap || {});
+    var item = d.item || {};
+    var slug = d.slug || item.slug || item.id || (btn && btn.getAttribute('data-map-id')) || '';
+    var title = d.title || item.title || item.name || (btn && btn.getAttribute('data-title')) || tr('Mapa de Maña Maps', 'A Maña Maps map');
+    closeShareImageModal();
+    var hasGeo = !!(d.geo && d.geo.features && d.geo.features.length);
+    if (!slug && !hasGeo) {
       galleryToast(tr('El mapa aún se está cargando.', 'The map is still loading.'));
       return;
     }
-    var item = d.item || {};
-    var title = item.title || item.name || (btn && btn.getAttribute('data-title')) || tr('Mapa de Maña Maps', 'A Maña Maps map');
-    closeShareImageModal();
-    ensurePdfExport().then(function(ok) {
-      if (!ok || !window.ManaPdfExport) {
-        galleryToast(tr('No se pudo abrir el PDF. Inténtalo de nuevo.', 'Could not open the PDF. Please try again.'));
+    var lookupItem = (item && (item.slug || item.id || item.geojson || item.geojsonText)) ? item : { slug: slug, title: title };
+    var geoPromise = hasGeo
+      ? Promise.resolve(d.geo)
+      : Promise.resolve(getPublishedGeo(lookupItem) || getPublishedGeoAsync(lookupItem));
+    geoPromise.then(function(geo) {
+      if (!geo || !geo.features || !geo.features.length) {
+        galleryToast(tr('No se pudo cargar el mapa.', 'Could not load the map.'));
         return;
       }
-      var opened = window.ManaPdfExport.openPublic({
-        slug: item.slug || item.id || '',
-        geo: d.geo,
-        title: title,
-        lang: item.lang || 'es',
-        legend: pdfLegendFor(item),
-        source: item.dataSource || '',
-        date: item.dataDate || '',
-        pdfConfig: item.pdfConfig || null,
-        viewBounds: pdfViewBounds
+      return ensurePdfExport().then(function(ok) {
+        if (!ok || !window.ManaPdfExport) {
+          galleryToast(tr('No se pudo abrir el PDF. Inténtalo de nuevo.', 'Could not open the PDF. Please try again.'));
+          return;
+        }
+        var opened = window.ManaPdfExport.openPublic({
+          slug: slug,
+          geo: geo,
+          title: title,
+          lang: item.lang || 'es',
+          legend: pdfLegendFor(item),
+          source: item.dataSource || '',
+          description: item.description || '',
+          date: item.dataDate || '',
+          pdfConfig: item.pdfConfig || null,
+          viewBounds: pdfViewBounds
+        });
+        if (!opened) galleryToast(tr('No se pudo abrir el PDF. Inténtalo de nuevo.', 'Could not open the PDF. Please try again.'));
       });
-      if (!opened) galleryToast(tr('No se pudo abrir el PDF. Inténtalo de nuevo.', 'Could not open the PDF. Please try again.'));
     });
   };
 
@@ -1255,6 +1287,7 @@
   }
 
   var ICON_IMG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="M21 16l-4.7-4.7L6 21"/></svg>';
+  var ICON_PDF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>';
   var ICON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>';
   var ICON_X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24h-6.657l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>';
 
@@ -1340,11 +1373,11 @@
         var a = b.getAttribute('data-a'), c = _shareImgCtx || {}, opts = _shareImgOpts;
         if (a === 'link') { copyToClipboard(shareUrlFor(c.slug)).then(function() { galleryToast(tr('Enlace copiado al portapapeles', 'Link copied to clipboard')); }); return; }
         if (a === 'x') { window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent((c.title || tr('Mapa', 'Map')) + ' — ' + tr('vía Maña Maps', 'via Maña Maps')) + '&url=' + encodeURIComponent(shareUrlFor(c.slug)), '_blank'); track('share', { network: 'x', source: 'share_modal' }); return; }
+        if (a === 'pdf') { galleryDownloadPdf(null, c); return; }
         if (!window.ManaShareCard) { galleryToast(tr('Función no disponible en este navegador.', 'Feature not available in this browser.')); return; }
         if (!opts || !_shareImgBlob) { galleryToast(tr('La imagen aún se está generando…', 'The image is still generating…')); return; }
         var fname = window.ManaShareCard.filename(c.title || tr('Mapa', 'Map'));
         if (a === 'dl') { window.ManaShareCard.downloadBlob(_shareImgBlob, fname); return; }
-        if (a === 'pdf') { galleryDownloadPdf(); return; }
         if (a === 'img') {
           track('share', { source: 'share_modal_image' });
           window.ManaShareCard.shareBlob(_shareImgBlob, c.title || tr('Mapa', 'Map'));
