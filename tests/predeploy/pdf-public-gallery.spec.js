@@ -203,3 +203,48 @@ test('share modal offers the PDF for a gallery card without waiting for the imag
   expect(pdf.size).toBeGreaterThan(10_000);
   expect(pageErrors, `Unexpected runtime errors:\n${pageErrors.join('\n')}`).toEqual([]);
 });
+
+test('public map PDF shares through the Web Share API on mobile browsers', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+  // Web Share API con archivos (iOS/Android): el PDF público se comparte real.
+  await page.addInitScript(() => {
+    window.__shared = [];
+    const define = (name, value) => {
+      try { Object.defineProperty(Navigator.prototype, name, { value, configurable: true }); }
+      catch (e) { Object.defineProperty(navigator, name, { value, configurable: true }); }
+    };
+    define('canShare', (data) => !!(data && data.files && data.files.length));
+    define('share', (data) => {
+      const file = data && data.files && data.files[0];
+      window.__shared.push({
+        name: file && file.name,
+        type: file && file.type,
+        size: file && file.size,
+        title: data && data.title,
+      });
+      return Promise.resolve();
+    });
+  });
+  await bootGallery(page, '/gallery/?slug=mapa-publico');
+
+  const pdfBtn = page.locator('#slug-map-meta .slug-share-btn[aria-label="Descargar PDF del mapa"]');
+  await expect(pdfBtn).toBeVisible({ timeout: 20_000 });
+  await pdfBtn.click();
+  await expect(page.locator('#pdfx-modal')).toBeVisible();
+  await expect(page.locator('#pdfx-preview img')).toHaveCount(1, { timeout: 15_000 });
+
+  const share = page.locator('#pdfx-share');
+  await expect(share).toBeVisible();
+  await expect(share).toHaveText('Compartir PDF');
+  await share.click();
+
+  await expect(page.locator('#pdfx-status')).toHaveText('PDF compartido ✓');
+  const shared = await page.evaluate(() => window.__shared);
+  expect(shared).toHaveLength(1);
+  expect(shared[0].type).toBe('application/pdf');
+  expect(shared[0].name).toMatch(/-mana-maps\.pdf$/);
+  expect(shared[0].size).toBeGreaterThan(10_000);
+  expect(shared[0].title).toBe('Mapa público de prueba');
+  expect(pageErrors, `Unexpected runtime errors:\n${pageErrors.join('\n')}`).toEqual([]);
+});
