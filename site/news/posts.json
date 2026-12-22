@@ -1,5 +1,44 @@
 [
   {
+    "date": "2026-12-23",
+    "event": "Análisis propio en formato comparativa (EE. UU. / China / Europa) sobre robotaxis con mapa nuevo robotaxis-world. Datos a 22-12-2026: suelo documentado de 10.068 robotaxis declarados (Waymo ~4.000; Pony.ai 2.768 a 30-09-2026; WeRide >2.300 a 31-10-2026; Tesla 1.000+ Cybercab en Texas; sin contar Baidu ni flotas menores). Baidu Apollo Go: 30 ciudades y >390 millones de km autónomos, sin flota pública. En Europa ninguna ciudad cobra viajes 100% sin conductor: Zagreb y Londres cobran con operador; España suma 97 autorizaciones L4 (62 Waymo + 35 AVOMO/Uber/WeRide); Madrid y Múnich apuntan a 2027; Barcelona queda fuera de los planes iniciales y solo tiene pruebas de barredora autónoma (FCC) y bus TMB (2025). Proyecciones citadas: Goldman Sachs 1 millón de vehículos en 2030 y 6 millones en 2035 (~415.000 M$ de mercado); McKinsey 1,0-2,5 millones y 190.000-430.000 M$ en 2035 (Europa 100.000-400.000 vehículos); Morgan Stanley ~2,5 millones en 2035; UBS EE. UU. <10.000 a finales de 2026 y ~600.000 en 2040. Tres gráficos SVG inline (flotas declaradas, ranking de 33 ciudades con la misma cifra del mapa y proyecciones), mapa interactivo y tablero europeo. Incluye Barcelona. Con pista editorial del 23-12; material preparado en autopilot/pistas/2026-12-23/.",
+    "type": "news",
+    "format": "comparativa",
+    "topic": "tech",
+    "mapSlug": "robotaxis-world",
+    "sourceUrls": [
+      "https://waymo.com/blog/2026/12/ride-rewind-2026/",
+      "https://waymo.com/updates",
+      "https://ir.pony.ai/news-releases/news-release-details/pony-ai-inc-reports-third-quarter-2026-financial-results-total",
+      "https://ir.pony.ai/news-releases/news-release-details/pony-ai-inc-and-verne-expand-operational-coverage-fully",
+      "https://ir.weride.ai/news-releases/news-release-details/overseas-revenue-1715-yoy-contributing-nearly-half-total-revenue",
+      "https://ir.weride.ai/news-releases/news-release-details/weride-uber-and-avomo-receive-spains-first-national-operating",
+      "https://ir.baidu.com/news-releases/news-release-details/baidu-announces-third-quarter-2026-results",
+      "https://www.goldmansachs.com/insights/articles/robotaxis-to-become-a-400-billion-dollar-market-in-2035",
+      "https://www.mckinsey.com/industries/automotive-and-assembly/our-insights/from-science-fiction-to-reality-the-next-phase-of-shared-autonomous-mobility",
+      "https://www.morganstanley.com/insights/articles/robotaxis-1-trillion-dollar-investor-opportunity",
+      "https://www.ubs.com/global/en/investment-bank/insights-and-data/articles/robotaxi.html",
+      "https://www.dgt.es/muevete-con-seguridad/vehiculos-seguros/conduccion-automatizada/marco-pruebas-vehiculos-automatizados/",
+      "https://waymo.com/blog/2026/10/waymo-in-madrid-region",
+      "https://www.euronews.com/2026/10/18/look-no-hands-euronews-rode-driverless-in-europes-first-robotaxi-in-zagreb",
+      "https://www.lavanguardia.com/local/barcelona/20261018/11661063/robotaxi-viaja-zagreb-madrid-pasar-barcelona.html"
+    ],
+    "translations": {
+      "es": {
+        "slug": "robotaxis-diez-mil-europa-conductor",
+        "url": "/news/robotaxis-diez-mil-europa-conductor/",
+        "title": "Diez mil robotaxis y Europa aún cobra con conductor",
+        "description": "Diez mil robotaxis ya operan en el mundo y ninguna ciudad europea cobra viajes sin conductor. Un mapa de 33 ciudades, cifras y proyecciones hasta 2035."
+      },
+      "en": {
+        "slug": "robotaxis-ten-thousand-europe-driver",
+        "url": "/en/news/robotaxis-ten-thousand-europe-driver/",
+        "title": "Ten thousand robotaxis and Europe still keeps a driver",
+        "description": "Ten thousand robotaxis now operate worldwide and no European city charges for driverless rides. A map of 33 cities, fleet figures and projections to 2035."
+      }
+    }
+  },
+  {
     "date": "2026-12-22",
     "event": "Análisis propio sin noticia de referencia; datos de Yahoo Finance (^GSPC, ^IRX, ^VIX, ^TNX) al cierre del 21-12-2026. 1) 76 ventanas de Santa Claus (últimas 5 sesiones de diciembre + 2 primeras de enero), 1950-2025: 58 positivas (76,3%), media +1,25%, mediana +1,21%; cualquier tramo de 7 sesiones (19.114): 57,9% positivas y +0,25%. Por épocas: 1950-1999 78% y +1,48%; 2000-2025 73,1% y +0,80%; 2010-2025 68,8% y +0,30% (vs +0,35% de una semana cualquiera); 1973-2025 71,7% y +1,11%; 1928-2025 75/98 (76,5%) y +1,60%. Mejores: 2008 +7,45%, 1974 +7,20%, 1973 +6,69%; peores: 1999 −4,04%, 1990 −2,97%, 2014 −2,96%. Años positivos: media +2,11%; negativos: −1,54%. 2) Tres fallos seguidos: 2023 −0,88%, 2024 −0,53%, 2025 −0,11% (inédito desde 1950; único antecedente similar 1946-1948). 3) El mito de los osos: tras ventana negativa (n=17, 1950-2024), el S&P subió al año siguiente el 76% de las veces y promedió +8,2%; tras positiva (n=58), +9,1% y 41/58; correlación −0,03. 4) Condiciones de entrada: empieza ≥5% bajo el récord (n=39) 82,1% y +1,67% (frente a 70% y +0,80% del resto); 1ª mitad de diciembre ≤−3% (n=10) 90,0% y +2,51% (única excepción 2014, −2,96%); ambas (n=7: 1969, 1974, 1975, 2002, 2008, 2018, 2022) 100% y +3,70%; año de midterms (n=19) 84,2% y +1,39%; Q4 negativo en año de midterms (1978, 1994, 2018) Santa positivo las tres veces (+3,26%, +0,22%, +1,29%); VIX 15-20 (n=10) 70% y +0,88%; tipos cortos +50 pb en 6 meses (n=16) 68,8% y +0,47%; bono 10 años ≥5% (n=34 desde 1962) 73,5% y +1,57%. 5) 2026 al 21-12: S&P 500 7.349,09 (+7,36% en el año; −6,01% del récord de 7.818,93 del 6-10; 4T −3,95%; diciembre prácticamente plano; 1ª mitad de diciembre −6,14%; rebote +6,61% en 4 sesiones desde el mínimo del 15-12 en 6.893,46, la 67.ª mayor subida de 4 sesiones desde 1950; mínimos del año: 6.343,72 el 30-03; 6.910,39 el 20-11, −11,6% del récord; máximo histórico 7.818,93 el 6-10). Media de 200 días 7.382,46; de 50, 7.429,77. VIX 17,0; bono 10 años 5,01%; Fed 4,00%-4,25% (subida 9-12, 12-0; mediana 2027 4,6%); ~83% de probabilidad de subida en enero; PCE de noviembre el 23-12. 6) Escenarios subjetivos para la ventana (cierre 23-12 a cierre 5-01): Santa generoso 25% (+2% a +3%, S&P ~7.490-7.560), Santa tímido 35% base (+0,3% a +1,5%, ~7.360-7.460), cuarto año sin Santa 40% (−1,5% a −3%, ~7.120-7.230); 60% positivo, esperanza matemática cercana a cero. Sin mapa; cuatro gráficos SVG inline y análisis propio. Con pista editorial del 22-12; material preparado en autopilot/pistas/2026-12-22.",
     "type": "news",
