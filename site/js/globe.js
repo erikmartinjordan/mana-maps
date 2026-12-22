@@ -258,14 +258,6 @@ function syncToGlobe() {
   }
   geo.features.forEach(function(f) {
     f.properties._type = f.geometry.type;
-    var lp = f.properties;
-    var ls = lp._manaLabelStyle || {};
-    if (ls.field && ls.field !== 'name' && ls.field !== '_manaName' && ls.field !== 'País' && ls.field !== 'Pais') {
-      lp._manaLabel = lp[ls.field] != null ? String(lp[ls.field]) : '';
-      lp._manaLabelOffsetY = -1.8;
-    } else {
-      lp._manaLabel = String(lp.name || lp._manaName || '');
-    }
     var mt = f.properties._manaMarkerType;
     if (mt && _emojiMap[mt]) {
       var mc = f.properties._manaColor;
@@ -390,8 +382,8 @@ function syncToGlobe() {
     id: 'drawn-point-labels', type: 'symbol', source: 'drawn',
     filter: ['==', ['get', '_type'], 'Point'],
     layout: {
-      'text-field': ['get', '_manaLabel'], 'text-size': 11,
-      'text-offset': [0, ['coalesce', ['get', '_manaLabelOffsetY'], 1.8]], 'text-anchor': 'top',
+      'text-field': ['get', 'name'], 'text-size': 11,
+      'text-offset': [0, 1.8], 'text-anchor': 'top',
       'text-font': ['Open Sans Regular']
     },
     paint: { 'text-color': _isDarkGlobe ? '#e8e6e3' : '#30363b', 'text-halo-color': _isDarkGlobe ? '#1a1a1a' : '#ffffff', 'text-halo-width': 1.5 }

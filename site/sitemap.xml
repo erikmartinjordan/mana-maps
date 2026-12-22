@@ -47,24 +47,6 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://xn--maa-8ma.com/news/robotaxis-diez-mil-europa-conductor/</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/robotaxis-diez-mil-europa-conductor/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/robotaxis-ten-thousand-europe-driver/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://xn--maa-8ma.com/news/robotaxis-diez-mil-europa-conductor/"/>
-    <lastmod>2026-12-23</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://xn--maa-8ma.com/en/news/robotaxis-ten-thousand-europe-driver/</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/robotaxis-diez-mil-europa-conductor/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/robotaxis-ten-thousand-europe-driver/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://xn--maa-8ma.com/news/robotaxis-diez-mil-europa-conductor/"/>
-    <lastmod>2026-12-23</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://xn--maa-8ma.com/news/</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/"/>
@@ -1564,12 +1546,6 @@
   <url>
     <loc>https://xn--maa-8ma.com/gallery/renewable-energy-world/</loc>
     <lastmod>2026-11-21</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://xn--maa-8ma.com/gallery/robotaxis-world/</loc>
-    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
