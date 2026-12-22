@@ -667,7 +667,7 @@
   copy del CTA; las plantillas base (mapas nuevos) quedan pospuestas por el
   filtro mensual.
 
-- [ ] **AI-01 · Parser de intención con precedencia correcta (bloqueante)**.
+- [x] **AI-01 · Parser de intención con precedencia correcta (bloqueante)**. (22-12)
   Las regex de color y de mapa base de `parseLocalCommand` coinciden en
   cualquier parte de la frase: «añade un punto rojo en Madrid» solo cambia el
   color y no crea el punto; «añade un punto en Tokio y pon el globo 3d» solo
