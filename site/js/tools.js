@@ -306,30 +306,34 @@ map.on(L.Draw.Event.CREATED, async e => {
 async function clearAll() {
   if (window.manaSharedAccess && window.manaSharedAccess.canEdit === false) {
     if (typeof showToast === 'function') showToast((typeof LANG !== 'undefined' && LANG === 'en') ? 'This shared map is view only.' : 'Este mapa compartido es de solo lectura.');
-    return;
+    return false;
   }
   closeCtx();
   const ok = await manaConfirm(t('modal_clear_confirm'));
-  if (ok) {
-    if (typeof pushUndo === 'function') pushUndo();
-    drawnItems.clearLayers();
-    // Also clear group meta registry and label overlays
-    for (const gid in _manaGroupMeta) { removeLabelsFromLayer(_manaGroupMeta[gid]); delete _manaGroupMeta[gid]; }
-    _activeGroupId = null;
-    _manaGroupCounter = 0;
-    _manaLayerNameCounter = 0;
-    // Clear WMS overlay layers
-    if (typeof _wmsOverlays !== 'undefined') {
-      _wmsOverlays.forEach(item => { if (map.hasLayer(item.layer)) map.removeLayer(item.layer); });
-      _wmsOverlays.length = 0;
-    }
-    // Reset project name
-    var projInput = document.getElementById('project-name-input');
-    if (projInput) projInput.value = '';
-    if (typeof setProjectName === 'function') setProjectName('');
-    stats();
-    if (typeof saveState === 'function') saveState();
+  if (!ok) return false;
+  if (typeof pushUndo === 'function') pushUndo();
+  drawnItems.clearLayers();
+  // Also clear group meta registry and label overlays
+  for (const gid in _manaGroupMeta) { removeLabelsFromLayer(_manaGroupMeta[gid]); delete _manaGroupMeta[gid]; }
+  _activeGroupId = null;
+  _manaGroupCounter = 0;
+  _manaLayerNameCounter = 0;
+  if (typeof _groupOrder !== 'undefined') _groupOrder = [];
+  if (typeof _expandedGroups !== 'undefined') for (const key in _expandedGroups) delete _expandedGroups[key];
+  if (typeof _filterOpen !== 'undefined') for (const key in _filterOpen) delete _filterOpen[key];
+  // Clear WMS overlay layers
+  if (typeof _wmsOverlays !== 'undefined') {
+    _wmsOverlays.forEach(item => { if (map.hasLayer(item.layer)) map.removeLayer(item.layer); });
+    _wmsOverlays.length = 0;
   }
+  // Reset project name
+  var projInput = document.getElementById('project-name-input');
+  if (projInput) projInput.value = '';
+  if (typeof setProjectName === 'function') setProjectName('');
+  stats();
+  if (typeof saveState === 'function') saveState();
+  if (typeof refreshGlobeLayers === 'function') refreshGlobeLayers();
+  return true;
 }
 
 // ═══════════════════════════════════════════════════════════════

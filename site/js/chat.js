@@ -214,8 +214,8 @@ function parseLocalCommand(text) {
 
   // ── MAP CONTROL COMMANDS ──
   if (/limpiar|borrar todo|clear all|delete all/i.test(cl)) {
-    if (typeof clearAll === 'function') clearAll();
-    return { ok: true, msg: t('local_map_cleared') };
+    // clearAll() pide confirmación: devuelve la promesa para que sendMsg la espere.
+    return toolActions.clear_map();
   }
   if (/zoom.*(in|acercar|\+)|acercar zoom/i.test(cl)) { map.zoomIn(); return { ok: true, msg: t('local_zoom_in') }; }
   if (/zoom.*(out|alejar|-)|alejar zoom/i.test(cl)) { map.zoomOut(); return { ok: true, msg: t('local_zoom_out') }; }
@@ -372,12 +372,39 @@ const toolActions = {
     setBaseLayer('map'); return { ok: true, msg: window.t('ai_view_map') };
   },
 
-  clear_map() {
+  async clear_map() {
+    // Delega en clearAll() para pedir confirmación y limpiar de verdad:
+    // features, _manaGroupMeta, etiquetas, WMS, contadores y nombre de proyecto.
+    if (typeof clearAll === 'function') {
+      const cleared = await clearAll();
+      if (cleared === false) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled') };
+      return { ok: true, msg: window.t('ai_map_cleared') };
+    }
+    if (typeof manaConfirm === 'function') {
+      const ok = await manaConfirm(window.t('modal_clear_confirm'));
+      if (!ok) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled') };
+    }
     return _aiMutate(() => {
       drawnItems.clearLayers();
       if (typeof _manaGroupMeta !== 'undefined') {
-        for (const gid in _manaGroupMeta) { if (typeof removeLabelsFromLayer === 'function') removeLabelsFromLayer(_manaGroupMeta[gid]); }
+        for (const gid in _manaGroupMeta) {
+          if (typeof removeLabelsFromLayer === 'function') removeLabelsFromLayer(_manaGroupMeta[gid]);
+          delete _manaGroupMeta[gid];
+        }
       }
+      if (typeof _activeGroupId !== 'undefined') _activeGroupId = null;
+      if (typeof _manaGroupCounter !== 'undefined') _manaGroupCounter = 0;
+      if (typeof _manaLayerNameCounter !== 'undefined') _manaLayerNameCounter = 0;
+      if (typeof _groupOrder !== 'undefined') _groupOrder = [];
+      if (typeof _expandedGroups !== 'undefined') for (const key in _expandedGroups) delete _expandedGroups[key];
+      if (typeof _filterOpen !== 'undefined') for (const key in _filterOpen) delete _filterOpen[key];
+      if (typeof _wmsOverlays !== 'undefined') {
+        _wmsOverlays.forEach(item => { if (map.hasLayer(item.layer)) map.removeLayer(item.layer); });
+        _wmsOverlays.length = 0;
+      }
+      const projInput = document.getElementById('project-name-input');
+      if (projInput) projInput.value = '';
+      if (typeof setProjectName === 'function') setProjectName('');
       return { ok: true, msg: window.t('ai_map_cleared') };
     });
   },
@@ -1088,7 +1115,7 @@ async function sendMsg() {
   addMsg(text, true);
 
   // ── Try local command first (zero network calls) ──
-  const localResult = parseLocalCommand(text);
+  const localResult = await parseLocalCommand(text);
   if (localResult) {
     addMsg(localResult.msg, false);
     chatBusy = false;

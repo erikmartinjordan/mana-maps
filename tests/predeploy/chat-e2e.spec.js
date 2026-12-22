@@ -140,6 +140,17 @@ async function boot(page, opts) {
       getZoom: function () { return 6; },
       zoomIn: function () {},
       zoomOut: function () {},
+      on: function () {},
+      off: function () {},
+      once: function () {},
+      hasLayer: function () { return false; },
+      removeLayer: function () {},
+      closePopup: function () {},
+    };
+    window.L.Draw = {
+      Event: { DRAWVERTEX: 'draw:drawvertex', CREATED: 'draw:created' },
+      Polyline: function () { this.enable = function () {}; this.disable = function () {}; },
+      Polygon: function () { this.enable = function () {}; this.disable = function () {}; },
     };
     window.drawnItems = {
       layers: [],
@@ -403,6 +414,163 @@ test('AI mutations push undo before adding and refresh stats/save after', async 
   expect(r.notFound.ok).toBe(false);
   expect(r.notFound.undo).toBe(0);
   expect(r.notFound.events).toEqual([]);
+});
+
+test('«borra todo» asks confirmation, cancels without changes and cleans up when accepted', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    window.__confirmMsgs = [];
+    window.__confirmAnswer = false;
+    window.manaConfirm = function (msg) {
+      window.__confirmMsgs.push(msg);
+      return Promise.resolve(window.__confirmAnswer);
+    };
+    window.closeCtx = function () {};
+    window.__removedLabels = 0;
+    window.removeLabelsFromLayer = function () { window.__removedLabels++; };
+    window.setProjectName = function (name) { window.__projectName = name; };
+    window.refreshGlobeLayers = function () { window.__globeRefreshed = (window.__globeRefreshed || 0) + 1; };
+    window._activeGroupId = 1;
+    window._manaGroupCounter = 2;
+    window._manaLayerNameCounter = 2;
+    window._groupOrder = [1, 2];
+    window._expandedGroups = { 1: true, 2: true };
+    window._filterOpen = { 1: true };
+    window.__removedMapLayers = [];
+    window._wmsOverlays = [{ layer: { id: 'wms1' } }, { layer: { id: 'wms2' } }];
+    window.map.hasLayer = function () { return true; };
+    window.map.removeLayer = function (layer) { window.__removedMapLayers.push(layer.id); };
+    const proj = document.createElement('input');
+    proj.id = 'project-name-input';
+    proj.value = 'Mi proyecto';
+    document.body.appendChild(proj);
+  });
+  await page.addScriptTag({ url: '/js/tools.js' });
+
+  const r = await page.evaluate(async () => {
+    drawnItems.layers = [{}, {}];
+    window._manaGroupMeta = { 1: { id: 1 }, 2: { id: 2 } };
+
+    // Cancelar: no se toca el mapa.
+    window.__confirmAnswer = false;
+    const cancelled = await processRegex('borra todo');
+    const afterCancel = {
+      layers: drawnItems.layers.length,
+      groups: Object.keys(window._manaGroupMeta).length,
+      activeGroup: window._activeGroupId,
+      counter: window._manaGroupCounter,
+      nameCounter: window._manaLayerNameCounter,
+      order: window._groupOrder.slice(),
+      expanded: Object.keys(window._expandedGroups),
+      filter: Object.keys(window._filterOpen),
+      wms: window._wmsOverlays.length,
+      project: document.getElementById('project-name-input').value,
+      undo: window.__undo,
+      stats: window.__stats,
+      saves: window.__saves,
+    };
+
+    // Confirmar: 0 features, 0 grupos y limpieza completa.
+    window.__confirmAnswer = true;
+    window.__events = [];
+    const accepted = await processRegex('borra todo');
+    const afterConfirm = {
+      layers: drawnItems.layers.length,
+      groups: Object.keys(window._manaGroupMeta).length,
+      activeGroup: window._activeGroupId,
+      counter: window._manaGroupCounter,
+      nameCounter: window._manaLayerNameCounter,
+      order: window._groupOrder.slice(),
+      expanded: Object.keys(window._expandedGroups),
+      filter: Object.keys(window._filterOpen),
+      wms: window._wmsOverlays.length,
+      removedMapLayers: window.__removedMapLayers.slice(),
+      project: document.getElementById('project-name-input').value,
+      projectNameArg: window.__projectName,
+      removedLabels: window.__removedLabels,
+      globeRefreshed: window.__globeRefreshed,
+      undo: window.__undo,
+      stats: window.__stats,
+      saves: window.__saves,
+      events: window.__events.slice(),
+    };
+
+    return { cancelled, accepted, afterCancel, afterConfirm, confirmMsgs: window.__confirmMsgs };
+  });
+
+  expect(r.confirmMsgs).toHaveLength(2);
+  expect(r.confirmMsgs[0]).toContain('borrar todo');
+  expect(r.cancelled.ok).toBe(false);
+  expect(r.cancelled.msg).toContain('cancelado');
+  expect(r.afterCancel).toEqual({
+    layers: 2,
+    groups: 2,
+    activeGroup: 1,
+    counter: 2,
+    nameCounter: 2,
+    order: [1, 2],
+    expanded: ['1', '2'],
+    filter: ['1'],
+    wms: 2,
+    project: 'Mi proyecto',
+    undo: 0,
+    stats: 0,
+    saves: 0,
+  });
+
+  expect(r.accepted.ok).toBe(true);
+  expect(r.accepted.msg).toContain('limpiado');
+  expect(r.afterConfirm.layers).toBe(0);
+  expect(r.afterConfirm.groups).toBe(0);
+  expect(r.afterConfirm.activeGroup).toBeNull();
+  expect(r.afterConfirm.counter).toBe(0);
+  expect(r.afterConfirm.nameCounter).toBe(0);
+  expect(r.afterConfirm.order).toEqual([]);
+  expect(r.afterConfirm.expanded).toEqual([]);
+  expect(r.afterConfirm.filter).toEqual([]);
+  expect(r.afterConfirm.wms).toBe(0);
+  expect(r.afterConfirm.removedMapLayers).toEqual(['wms1', 'wms2']);
+  expect(r.afterConfirm.project).toBe('');
+  expect(r.afterConfirm.projectNameArg).toBe('');
+  expect(r.afterConfirm.removedLabels).toBe(2);
+  expect(r.afterConfirm.globeRefreshed).toBeGreaterThanOrEqual(1);
+  expect(r.afterConfirm.undo).toBe(1);
+  expect(r.afterConfirm.stats).toBe(1);
+  expect(r.afterConfirm.saves).toBe(1);
+  expect(r.afterConfirm.events.indexOf('undo')).toBeGreaterThanOrEqual(0);
+  expect(r.afterConfirm.events.indexOf('undo')).toBeLessThan(r.afterConfirm.events.indexOf('stats'));
+});
+
+test('local «limpiar» command also awaits confirmation before reporting success', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    window.__confirmAnswer = false;
+    window.manaConfirm = function () { return Promise.resolve(window.__confirmAnswer); };
+    window.closeCtx = function () {};
+    window.removeLabelsFromLayer = function () {};
+    window.setProjectName = function () {};
+    window._activeGroupId = null;
+    window._manaGroupCounter = 0;
+    window._manaLayerNameCounter = 0;
+  });
+  await page.addScriptTag({ url: '/js/tools.js' });
+
+  const r = await page.evaluate(async () => {
+    drawnItems.layers = [{}];
+    window._manaGroupMeta = { 1: {} };
+    const local = await parseLocalCommand('limpiar');
+    return {
+      ok: local.ok,
+      msg: local.msg,
+      layers: drawnItems.layers.length,
+      groups: Object.keys(window._manaGroupMeta).length,
+    };
+  });
+
+  expect(r.ok).toBe(false);
+  expect(r.msg).toContain('cancelado');
+  expect(r.layers).toBe(1);
+  expect(r.groups).toBe(1);
 });
 
 test('Ctrl+Z after an AI action removes the added feature', async ({ page }) => {
