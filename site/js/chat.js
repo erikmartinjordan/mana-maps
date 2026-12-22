@@ -34,47 +34,170 @@ function hasAIKey() {
 // LOCAL COMMAND PARSER — intercepts style/tool/UI commands
 // before any AI call or Nominatim geocoding (zero network calls)
 // ═══════════════════════════════════════════════════════════════
+
+// Style commands must be anchored to the whole sentence or to an explicit
+// form («color rojo», «pon la vista satélite», «cambia a satélite»). Matching
+// anywhere would hijack creation intents such as «añade un punto rojo en
+// Madrid» or «añade un punto en Tokio y pon el globo 3d».
+const LOCAL_COLOR_CANON = {
+  rojo: 'rojo', red: 'rojo',
+  azul: 'azul', blue: 'azul',
+  verde: 'verde', green: 'verde',
+  amarillo: 'amarillo', yellow: 'amarillo', dorado: 'amarillo', gold: 'amarillo',
+  rosa: 'rosa', pink: 'rosa',
+  'púrpura': 'púrpura', purpura: 'púrpura', morado: 'púrpura', violeta: 'púrpura', violet: 'púrpura', purple: 'púrpura',
+  'índigo': 'índigo', indigo: 'índigo',
+  naranja: 'naranja', orange: 'naranja',
+  gris: 'gris', pizarra: 'gris', slate: 'gris', gray: 'gris', grey: 'gris',
+  negro: 'negro', oscuro: 'negro', black: 'negro', dark: 'negro',
+};
+const LOCAL_COLOR_HEX = {
+  rojo: '#ef4444',
+  azul: '#0ea5e9',
+  verde: '#10b981',
+  amarillo: '#f59e0b',
+  rosa: '#ec4899',
+  'púrpura': '#8b5cf6',
+  'índigo': '#6366f1',
+  naranja: '#f97316',
+  gris: '#64748b',
+  negro: '#30363b',
+};
+const LOCAL_COLOR_EN = {
+  rojo: 'red', azul: 'blue', verde: 'green', amarillo: 'yellow', rosa: 'pink',
+  'púrpura': 'purple', 'índigo': 'indigo', naranja: 'orange', gris: 'grey', negro: 'black',
+};
+
+function localColorInfo(token) {
+  const raw = String(token || '').trim();
+  if (!raw) return null;
+  if (/^#[0-9a-f]{3}$/i.test(raw) || /^#[0-9a-f]{6}$/i.test(raw)) {
+    return { hex: raw, name: raw, en: raw, token: raw };
+  }
+  const canon = LOCAL_COLOR_CANON[raw.toLowerCase()];
+  if (!canon) return null;
+  return { hex: LOCAL_COLOR_HEX[canon], name: canon, en: LOCAL_COLOR_EN[canon], token: raw };
+}
+
+function matchLocalColorCommand(cl) {
+  const token = '(#[0-9a-f]{3,8}|[a-záéíóúüñ]+)';
+  const patterns = [
+    new RegExp('^(?:color|colour?)\\s+(?:a\\s+|de\\s+)?' + token + '$'),
+    new RegExp('^(?:cambia|cambiar|pon|poner|set|pinta|pintar)\\s+(?:el\\s+)?color(?:\\s+(?:a|de|to))?\\s+' + token + '$'),
+    new RegExp('^' + token + '\\s+colour?$'),
+  ];
+  for (const rx of patterns) {
+    const m = cl.match(rx);
+    if (m) {
+      const info = localColorInfo(m[1]);
+      if (info) return info;
+    }
+  }
+  return null;
+}
+
+function matchMarkerCommand(cl) {
+  let s = String(cl || '').toLowerCase().trim().replace(/[.!?]+$/, '').trim();
+  s = s.replace(/^(?:por favor\s+)?(?:pon(?:er)?|cambia(?:r)?|usa(?:r)?|selecciona(?:r)?|set)\s+/, '');
+  s = s.replace(/^(?:el\s+|la\s+|un\s+|una\s+)?/, '');
+  const m = s.match(/^(?:marcador|marker|icono|icon)\s+(?:a\s+|de\s+|to\s+|tipo\s+)?(pin|chincheta|circle|c[ií]rculo|square|cuadrado|star|estrella)$/);
+  if (!m) return null;
+  const tok = m[1];
+  if (tok === 'pin' || tok === 'chincheta') return 'pin';
+  if (tok === 'circle' || tok === 'círculo' || tok === 'circulo') return 'circle';
+  if (tok === 'square' || tok === 'cuadrado') return 'square';
+  return 'star';
+}
+
+function matchViewCommand(cl) {
+  let s = String(cl || '').toLowerCase().trim().replace(/[.!?]+$/, '').trim();
+  if (!s) return null;
+  s = s.replace(/^(?:por favor[, ]+)?/, '');
+  s = s.replace(/^(?:pon(?:er)?|cambia(?:r)?|pasa(?:r)?|activa(?:r)?|muestra|set|switch|show)\s+/, '');
+  s = s.replace(/^(?:a\s+la\s+|a\s+|al\s+|la\s+|el\s+|to\s+|the\s+)/, '');
+  s = s.replace(/^(?:vista|view)\s+/, '');
+  s = s.replace(/^(?:de|del)\s+/, '');
+  s = s.replace(/^(?:modo|mode)\s+/, '');
+  if (/^(?:sat[eé]lite|satellite)$/.test(s)) return 'satellite';
+  if (/^(?:globo(?:\s*3d)?|3d(?:\s+globe)?|globe(?:\s*3d)?|esfera|tierra|planet)$/.test(s)) return 'globe';
+  if (/^(?:mapa|map|mapa base|callejero|carto)$/.test(s)) return 'map';
+  return null;
+}
+
+const LOCAL_COLOR_TOKEN = '(#[0-9a-f]{3,8}|rojo|red|azul|blue|verde|green|amarillo|yellow|dorado|gold|rosa|pink|p[uú]rpura|purpura|morado|violeta|violet|purple|[íi]ndigo|indigo|naranja|orange|gris|pizarra|slate|gray|grey|negro|oscuro|black|dark)';
+
+// Pull an optional colour out of a creation phrase («un punto rojo»,
+// «una línea de color azul», «a red point») and return the phrase without it
+// so the remaining text still resolves to the right place/route.
+function extractColorFromText(text) {
+  const src = String(text || '');
+  let m = src.match(new RegExp('(?:,\\s*)?(?:de\\s+color|con\\s+color|en\\s+color|de\\s+tono)\\s+' + LOCAL_COLOR_TOKEN + '\\b', 'i'));
+  if (m && localColorInfo(m[1])) {
+    return {
+      color: localColorInfo(m[1]).hex,
+      name: localColorInfo(m[1]).name,
+      cleaned: src.replace(m[0], '').replace(/\s{2,}/g, ' ').replace(/\s+([,.;])/g, '$1').trim(),
+    };
+  }
+  m = src.match(new RegExp('\\b(punto|puntos|marcador|marcadores|l[ií]nea|linea|line|lines|area|área|zona|pol[ií]gono|poligono|polygon|point|points|marker|markers)\\s+(?:(?:de\\s+)?color\\s+)?' + LOCAL_COLOR_TOKEN + '\\b', 'i'));
+  if (m && localColorInfo(m[2])) {
+    return {
+      color: localColorInfo(m[2]).hex,
+      name: localColorInfo(m[2]).name,
+      cleaned: src.replace(m[0], m[1]).replace(/\s{2,}/g, ' ').trim(),
+    };
+  }
+  m = src.match(new RegExp('(^|\\s)' + LOCAL_COLOR_TOKEN + '\\s+(point|points|marker|markers|line|lines|area|zone|polygon|polygons)\\b', 'i'));
+  if (m && localColorInfo(m[2])) {
+    return {
+      color: localColorInfo(m[2]).hex,
+      name: localColorInfo(m[2]).name,
+      cleaned: src.replace(m[0], m[1] + m[3]).replace(/\s{2,}/g, ' ').trim(),
+    };
+  }
+  return { color: null, cleaned: src, name: null };
+}
+
+function splitCommandClauses(raw) {
+  return String(raw || '').split(/\s+(?:y|and)\s+|[,;]\s*/i).map(s => s.trim()).filter(Boolean);
+}
+
+// «añade un punto en Tokio y pon el globo 3d» → view clause «pon el globo 3d»
+// is pulled out so the creation clause still runs as an intent.
+function extractViewClauses(raw) {
+  const clauses = splitCommandClauses(raw);
+  if (clauses.length < 2) return { type: null, rest: raw };
+  let type = null;
+  const rest = [];
+  for (const clause of clauses) {
+    const view = matchViewCommand(clause);
+    if (view) type = view;
+    else rest.push(clause);
+  }
+  if (!type) return { type: null, rest: raw };
+  return { type, rest: rest.join(' y ') };
+}
+
 function parseLocalCommand(text) {
   const c = text.trim();
   const cl = c.toLowerCase();
 
   // ── COLOR COMMANDS ──
-  const colorPatterns = [
-    [/(color)?\s*(rojo|red)/i, '#ef4444', 'rojo'],
-    [/(color)?\s*(azul|blue)/i, '#0ea5e9', 'azul'],
-    [/(color)?\s*(verde|green)/i, '#10b981', 'verde'],
-    [/(color)?\s*(amarillo|dorado|yellow|gold)/i, '#f59e0b', 'amarillo'],
-    [/(color)?\s*(rosa|pink)/i, '#ec4899', 'rosa'],
-    [/(color)?\s*(p[uú]rpura|morado|violet|purple)/i, '#8b5cf6', 'púrpura'],
-    [/(color)?\s*([íi]ndigo|indigo)/i, '#6366f1', 'índigo'],
-    [/(color)?\s*(naranja|orange)/i, '#f97316', 'naranja'],
-    [/(color)?\s*(gris|pizarra|slate|gray|grey)/i, '#64748b', 'gris'],
-    [/(color)?\s*(negro|black|oscuro|dark)/i, '#30363b', 'negro'],
-  ];
-  for (const [rx, hex, name] of colorPatterns) {
-    if (rx.test(cl)) {
-      const swatch = document.querySelector('[data-color="' + hex + '"]');
-      if (swatch) setDrawColor(hex, swatch);
-      else { drawColor = hex; document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s.dataset.color === hex)); }
-      var cNames = {rojo:'red',azul:'blue',verde:'green',amarillo:'yellow',rosa:'pink','púrpura':'purple','índigo':'indigo',naranja:'orange',gris:'grey',negro:'black'};
-      var displayName = LANG === 'en' ? (cNames[name] || name) : name;
-      return { ok: true, msg: t('local_color_changed') + ' <span style="color:' + hex + ';font-weight:700">' + displayName + '</span>.' };
-    }
+  const localColor = matchLocalColorCommand(cl);
+  if (localColor) {
+    const swatch = document.querySelector('[data-color="' + localColor.hex + '"]');
+    if (swatch) setDrawColor(localColor.hex, swatch);
+    else { drawColor = localColor.hex; document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s.dataset.color === localColor.hex)); }
+    const displayName = LANG === 'en' ? localColor.en : localColor.name;
+    return { ok: true, msg: t('local_color_changed') + ' <span style="color:' + localColor.hex + ';font-weight:700">' + displayName + '</span>.' };
   }
 
   // ── MARKER TYPE COMMANDS ──
-  const markerPatterns = [
-    [/(marcador|marker|icono|icon).*(pin|chincheta)/i, 'pin'],
-    [/(marcador|marker|icono|icon).*(c[íi]rculo|circle)/i, 'circle'],
-    [/(marcador|marker|icono|icon).*(cuadrado|square)/i, 'square'],
-    [/(marcador|marker|icono|icon).*(estrella|star)/i, 'star'],
-  ];
-  for (const [rx, type] of markerPatterns) {
-    if (rx.test(cl)) {
-      const el = document.querySelector('[data-mtype="' + type + '"]');
-      if (el) setMarkerType(type, el);
-      return { ok: true, msg: t('local_marker_changed') + ' ' + type + '.' };
-    }
+  const markerTypeCmd = matchMarkerCommand(cl);
+  if (markerTypeCmd) {
+    const el = document.querySelector('[data-mtype="' + markerTypeCmd + '"]');
+    if (el) setMarkerType(markerTypeCmd, el);
+    return { ok: true, msg: t('local_marker_changed') + ' ' + markerTypeCmd + '.' };
   }
 
   // ── TOOL ACTIVATION ──
@@ -84,9 +207,10 @@ function parseLocalCommand(text) {
   if (/^(regla|ruler|medir|measure)$/i.test(cl)) { setTool('ruler'); return { ok: true, msg: t('local_tool_ruler') }; }
 
   // ── BASEMAP COMMANDS ──
-  if (/sat[eé]lite|satellite/i.test(cl)) { setBaseLayer('satellite'); return { ok: true, msg: t('local_view_sat') }; }
-  if (/^(mapa|map)$/i.test(cl)) { setBaseLayer('map'); return { ok: true, msg: t('local_view_map') }; }
-  if (/globo|globe|3d/i.test(cl)) { setBaseLayer('globe'); return { ok: true, msg: t('local_view_globe') }; }
+  const viewCmd = matchViewCommand(cl);
+  if (viewCmd === 'satellite') { setBaseLayer('satellite'); return { ok: true, msg: t('local_view_sat') }; }
+  if (viewCmd === 'globe') { setBaseLayer('globe'); return { ok: true, msg: t('local_view_globe') }; }
+  if (viewCmd === 'map') { setBaseLayer('map'); return { ok: true, msg: t('local_view_map') }; }
 
   // ── MAP CONTROL COMMANDS ──
   if (/limpiar|borrar todo|clear all|delete all/i.test(cl)) {
@@ -153,7 +277,10 @@ const COLOR_MAP = {
 function resolveColor(name) {
   if (!name) return drawColor;
   if (name.startsWith('#')) return name;
-  return COLOR_MAP[name.toLowerCase()] || drawColor;
+  const key = name.toLowerCase();
+  if (COLOR_MAP[key]) return COLOR_MAP[key];
+  const canon = LOCAL_COLOR_CANON[key];
+  return canon ? LOCAL_COLOR_HEX[canon] : drawColor;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -545,14 +672,40 @@ function matchSmallTalk(raw) {
 // ENHANCED REGEX FALLBACK (when no API key)
 // ═══════════════════════════════════════════════════════════════
 async function processRegex(cmd) {
-  const c = cmd.toLowerCase().trim();
+  const raw = String(cmd || '').trim();
+  const c0 = raw.toLowerCase();
 
   // Conversational intents first: never geocode a greeting like "hola"
-  const smallTalk = matchSmallTalk(cmd);
+  const smallTalk = matchSmallTalk(raw);
   if (smallTalk) {
     await new Promise(r => setTimeout(r, 350 + Math.random() * 450));
     return { ok: true, msg: smallTalk };
   }
+
+  // Compound sentence: «añade un punto en Tokio y pon el globo 3d».
+  // Pull an explicit view clause out and keep the creation intent intact.
+  let viewType = matchViewCommand(c0);
+  let workCmd = raw;
+  if (!viewType) {
+    const split = extractViewClauses(raw);
+    if (split.type) { viewType = split.type; workCmd = split.rest; }
+  }
+  let viewResult = null;
+  if (viewType) {
+    viewResult = toolActions.set_baselayer({ type: viewType });
+    if (!workCmd || !workCmd.trim()) return viewResult;
+  }
+
+  const result = await processRegexIntent(workCmd);
+  if (viewResult) {
+    if (!result.ok) return viewResult;
+    result.msg = result.msg ? result.msg + '\n' + viewResult.msg : viewResult.msg;
+  }
+  return result;
+}
+
+async function processRegexIntent(cmd) {
+  const c = cmd.toLowerCase().trim();
 
   // Batch import: libraries list to map
   if (/representa .*bibliotecas?.*mapa/i.test(cmd) || /bibliotecas?.*mapa/i.test(cmd)) {
@@ -569,18 +722,17 @@ async function processRegex(cmd) {
   // Map info
   if (/estado|info del mapa|status|resumen|map info|summary/.test(c)) return toolActions.get_map_info();
 
-  // Base layers
-  if (/sat[eé]lite/.test(c)) return toolActions.set_baselayer({ type: 'satellite' });
-  if (/globo|3d globe|esfera|tierra|planet|globe/.test(c)) return toolActions.set_baselayer({ type: 'globe' });
-  if (/^mapa$|callejero|carto/.test(c)) return toolActions.set_baselayer({ type: 'map' });
+  // Base layers (anchored: never hijack «punto en Tokio y pon el globo 3d»)
+  const directView = matchViewCommand(c);
+  if (directView) return toolActions.set_baselayer({ type: directView });
 
-  // Color
-  const colorM = c.match(/^(?:color|cambiar? color(?: a)?|set color(?: to)?)\s+(.+)/) || c.match(/^(.+?)\s+colou?r$/);
-  if (colorM) return toolActions.set_color({ color: colorM[1].trim() });
+  // Color (explicit commands only: «color rojo», «cambia el color a azul»)
+  const localColor = matchLocalColorCommand(c);
+  if (localColor) return toolActions.set_color({ color: localColor.token });
 
   // Marker type
-  const markerM = c.match(/(?:marcador|marker)\s+(pin|c[ií]rculo|cuadrado|estrella|circle|square|star)/i);
-  if (markerM) return toolActions.set_marker_type({ type: markerM[1] });
+  const markerTypeCmd = matchMarkerCommand(c);
+  if (markerTypeCmd) return toolActions.set_marker_type({ type: markerTypeCmd });
 
   // Tools
   if (/mide|distancia|regla|ruler|measure/.test(c)) return toolActions.measure_distance();
@@ -596,34 +748,41 @@ async function processRegex(cmd) {
   const expM = c.match(/export(?:a|ar|)\s+(?:como|as)?\s*(.+)/i);
   if (expM) return toolActions.export_map({ format: expM[1].trim() });
 
+  // Creation intents may carry a colour («un punto rojo», «una línea azul»):
+  // extract it before matching so it colours the new feature instead of
+  // being swallowed as part of the place name.
+  const colorReq = extractColorFromText(cmd);
+  const creationCmd = colorReq.cleaned;
+  const creationLower = creationCmd.toLowerCase();
+
   // Route
-  const routeM = c.match(/(?:ruta|route)\s+(?:de|from)?\s*(.+?)\s+(?:a|hasta|to)\s+(.+)/i);
-  if (routeM) return toolActions.draw_route({ from: routeM[1], to: routeM[2] });
+  const routeM = creationCmd.match(/(?:ruta|route)\s+(?:de|from)?\s*(.+?)\s+(?:a|hasta|to)\s+(.+)/i);
+  if (routeM) return toolActions.draw_route({ from: routeM[1], to: routeM[2], color: colorReq.color });
 
   // Center
   const centerM = c.match(/(?:centra(?:r)?(?:\s+(?:el\s+)?mapa)?|center(?:\s+(?:the\s+)?map)?)\s+(?:en|on|in)?\s*(.+)/);
   if (centerM) return toolActions.center_map({ place: centerM[1] });
 
   // Multiple points
-  const multiM = c.match(/(?:marca|pon|añade|dibuja|add|place|mark)\s+(?:puntos?|points?)?\s*(?:en|in)?\s*(.+,\s*.+)/i);
+  const multiM = creationCmd.match(/(?:marca|pon|añade|dibuja|add|place|mark)\s+(?:puntos?|points?)?\s*(?:en|in)?\s*(.+,\s*.+)/i);
   if (multiM) {
     const places = multiM[1].split(/\s*[,y]\s*/).map(s => s.trim()).filter(Boolean);
-    if (places.length > 1) return toolActions.add_multiple_points({ places });
+    if (places.length > 1) return toolActions.add_multiple_points({ places, color: colorReq.color });
   }
 
   // Draw area/polygon
-  const areaM = c.match(/(?:dibuja|traza|crea)\s+(?:un\s+)?(?:área|zona|círculo|radio)\s+(?:de\s+)?(\d+)\s*km\s+(?:en|alrededor de|sobre)\s+(.+)/i);
-  if (areaM) return toolActions.draw_polygon({ place: areaM[2], radius_km: +areaM[1] });
-  const area2M = c.match(/(?:dibuja|traza|crea)\s+(?:un\s+)?(?:área|zona|polígono)\s+(?:en|sobre|de)\s+(.+)/i);
-  if (area2M) return toolActions.draw_polygon({ place: area2M[1] });
+  const areaM = creationCmd.match(/(?:dibuja|traza|crea)\s+(?:un\s+)?(?:área|zona|círculo|radio)\s+(?:de\s+)?(\d+)\s*km\s+(?:en|alrededor de|sobre)\s+(.+)/i);
+  if (areaM) return toolActions.draw_polygon({ place: areaM[2], radius_km: +areaM[1], color: colorReq.color });
+  const area2M = creationCmd.match(/(?:dibuja|traza|crea)\s+(?:un\s+)?(?:área|zona|polígono)\s+(?:en|sobre|de)\s+(.+)/i);
+  if (area2M) return toolActions.draw_polygon({ place: area2M[1], color: colorReq.color });
 
   // Draw line
-  const lineM = c.match(/(?:dibuja|traza)\s+(?:una?\s+)?l[ií]nea\s+(?:entre|de)\s+(.+?)\s+(?:y|a|hasta)\s+(.+)/i);
-  if (lineM) return toolActions.draw_line({ from: lineM[1], to: lineM[2] });
+  const lineM = creationCmd.match(/(?:dibuja|traza)\s+(?:una?\s+)?l[ií]nea\s+(?:entre|de)\s+(.+?)\s+(?:y|a|hasta)\s+(.+)/i);
+  if (lineM) return toolActions.draw_line({ from: lineM[1], to: lineM[2], color: colorReq.color });
 
   // Add point
-  const ptM = c.match(/(?:dibuja|añade|pon|marca|agrega|punto|add|place|put)\s+(?:un\s+|a\s+)?(?:punto|point|marker)?\s*(?:en|sobre|de|in|at|on)\s+(.+)/i);
-  if (ptM) return toolActions.add_point({ place: ptM[1] });
+  const ptM = creationCmd.match(/(?:dibuja|añade|pon|marca|agrega|punto|add|place|put)\s+(?:un\s+|a\s+)?(?:punto|point|marker)?\s*(?:en|sobre|de|in|at|on)\s+(.+)/i);
+  if (ptM) return toolActions.add_point({ place: ptM[1], color: colorReq.color });
 
   // Search places
   const searchM = c.match(/(?:busca|encuentra|search)\s+(.+)/i);
@@ -634,10 +793,10 @@ async function processRegex(cmd) {
   if (infoM) return toolActions.get_location_info({ place: infoM[1] });
 
   // Fallback: try as place name to add point
-  if (c.length > 2 && c.length < 60 && !/[?!¿¡]/.test(c)) {
-    const res = await geocode(c);
+  if (creationLower.length > 2 && creationLower.length < 60 && !/[?!¿¡]/.test(creationLower)) {
+    const res = await geocode(creationCmd);
     if (res.length) {
-      return toolActions.add_point({ place: c });
+      return toolActions.add_point({ place: creationCmd, color: colorReq.color });
     }
   }
 
