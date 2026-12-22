@@ -688,7 +688,7 @@
   actualizan. (05-12) — `site/js/chat.js`, `site/js/undo-redo.js`,
   `site/js/persistence.js`.
 
-- [ ] **AI-03 · Confirmación y limpieza en el borrado de la IA (bloqueante)**.
+- [x] **AI-03 · Confirmación y limpieza en el borrado de la IA (bloqueante)**. (22-12)
   El tool `clear_map` vacía el mapa sin confirmación y deja `_manaGroupMeta`
   huérfano (`features: 0`, `groups: 2`). Delegar en `clearAll()` (que ya pide
   confirmación) o replicar su limpieza: metadatos de grupo, overlays de
