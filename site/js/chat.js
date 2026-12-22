@@ -286,20 +286,33 @@ function resolveColor(name) {
 // ═══════════════════════════════════════════════════════════════
 // TOOL FUNCTIONS (callable by AI or regex)
 // ═══════════════════════════════════════════════════════════════
+// Ejecuta una mutación del mapa desde el chat con red de seguridad:
+// snapshot para deshacer antes, y refresco de contadores y guardado después.
+function _aiMutate(mutate) {
+  if (typeof pushUndo === 'function') pushUndo();
+  const result = mutate();
+  if (typeof stats === 'function') stats();
+  if (typeof saveState === 'function') saveState();
+  if (typeof refreshGlobeLayers === 'function') refreshGlobeLayers();
+  return result;
+}
+
 const toolActions = {
   async add_point({ place, color, name }) {
     const res = await geocode(place);
     if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}) };
     const ll = [+res[0].lat, +res[0].lon];
     const c = resolveColor(color);
-    const icon = makeMarkerIcon(c, markerType);
     const label = name || res[0].display_name.split(',')[0];
-    const m = L.marker(ll, { icon });
-    m._manaName = label; m._manaColor = c; m._manaMarkerType = markerType;
-    m.bindPopup('<strong>' + label + '</strong>');
-    addDrawnLayerToGroup(m);
-    map.setView(ll, 13);
-    return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll };
+    return _aiMutate(() => {
+      const icon = makeMarkerIcon(c, markerType);
+      const m = L.marker(ll, { icon });
+      m._manaName = label; m._manaColor = c; m._manaMarkerType = markerType;
+      m.bindPopup('<strong>' + label + '</strong>');
+      addDrawnLayerToGroup(m);
+      map.setView(ll, 13);
+      return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll };
+    });
   },
 
   async draw_line({ from, to, color }) {
@@ -307,11 +320,13 @@ const toolActions = {
     if (!r1.length || !r2.length) return { ok: false, msg: t('ai_place_not_found') };
     const ll1 = [+r1[0].lat, +r1[0].lon], ll2 = [+r2[0].lat, +r2[0].lon];
     const c = resolveColor(color);
-    const line = L.polyline([ll1, ll2], { color: c, weight: 3 });
-    line._manaName = from + ' → ' + to;
-    addDrawnLayerToGroup(line);
-    map.fitBounds(line.getBounds(), { padding: [40, 40] });
-    return { ok: true, msg: t('ai_line_drawn', {from: from, to: to}) };
+    return _aiMutate(() => {
+      const line = L.polyline([ll1, ll2], { color: c, weight: 3 });
+      line._manaName = from + ' → ' + to;
+      addDrawnLayerToGroup(line);
+      map.fitBounds(line.getBounds(), { padding: [40, 40] });
+      return { ok: true, msg: t('ai_line_drawn', {from: from, to: to}) };
+    });
   },
 
   async draw_polygon({ place, color, radius_km }) {
@@ -320,11 +335,13 @@ const toolActions = {
     const lat = +res[0].lat, lng = +res[0].lon;
     const r = (radius_km || 5) * 1000;
     const c = resolveColor(color);
-    const circle = L.circle([lat, lng], { radius: r, color: c, weight: 2, fillOpacity: .15 });
-    circle._manaName = place + ' (' + (radius_km || 5) + ' km)';
-    addDrawnLayerToGroup(circle);
-    map.fitBounds(circle.getBounds());
-    return { ok: true, msg: t('ai_area_drawn', {radius: (radius_km || 5), place: place}) };
+    return _aiMutate(() => {
+      const circle = L.circle([lat, lng], { radius: r, color: c, weight: 2, fillOpacity: .15 });
+      circle._manaName = place + ' (' + (radius_km || 5) + ' km)';
+      addDrawnLayerToGroup(circle);
+      map.fitBounds(circle.getBounds());
+      return { ok: true, msg: t('ai_area_drawn', {radius: (radius_km || 5), place: place}) };
+    });
   },
 
   async center_map({ place, zoom }) {
@@ -356,12 +373,13 @@ const toolActions = {
   },
 
   clear_map() {
-    drawnItems.clearLayers();
-    if (typeof _manaGroupMeta !== 'undefined') {
-      for (const gid in _manaGroupMeta) { if (typeof removeLabelsFromLayer === 'function') removeLabelsFromLayer(_manaGroupMeta[gid]); }
-    }
-    stats();
-    return { ok: true, msg: window.t('ai_map_cleared') };
+    return _aiMutate(() => {
+      drawnItems.clearLayers();
+      if (typeof _manaGroupMeta !== 'undefined') {
+        for (const gid in _manaGroupMeta) { if (typeof removeLabelsFromLayer === 'function') removeLabelsFromLayer(_manaGroupMeta[gid]); }
+      }
+      return { ok: true, msg: window.t('ai_map_cleared') };
+    });
   },
 
   zoom({ direction, level }) {
@@ -430,21 +448,27 @@ const toolActions = {
 
   async add_multiple_points({ places, color }) {
     const c = resolveColor(color);
-    let added = 0;
+    const found = [];
     for (const place of places) {
       const res = await geocode(place);
       if (res.length) {
-        const ll = [+res[0].lat, +res[0].lon];
-        const icon = makeMarkerIcon(c, markerType);
-        const m = L.marker(ll, { icon });
-        m._manaName = res[0].display_name.split(',')[0]; m._manaColor = c; m._manaMarkerType = markerType;
-        m.bindPopup('<strong>' + m._manaName + '</strong>');
-        addDrawnLayerToGroup(m);
-        added++;
+        found.push({
+          ll: [+res[0].lat, +res[0].lon],
+          label: res[0].display_name.split(',')[0],
+        });
       }
     }
-    map.fitBounds(drawnItems.getBounds(), { padding: [30, 30], maxZoom: 12 }); stats();
-    return { ok: true, msg: added + ' ' + window.t('ai_points_added', {total: places.length}) };
+    return _aiMutate(() => {
+      for (const item of found) {
+        const icon = makeMarkerIcon(c, markerType);
+        const m = L.marker(item.ll, { icon });
+        m._manaName = item.label; m._manaColor = c; m._manaMarkerType = markerType;
+        m.bindPopup('<strong>' + m._manaName + '</strong>');
+        addDrawnLayerToGroup(m);
+      }
+      map.fitBounds(drawnItems.getBounds(), { padding: [30, 30], maxZoom: 12 });
+      return { ok: true, msg: found.length + ' ' + window.t('ai_points_added', {total: places.length}) };
+    });
   },
 
   async draw_route({ from, to, color }) {
@@ -460,13 +484,15 @@ const toolActions = {
       if (data.routes && data.routes.length) {
         const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
         const clr = resolveColor(color);
-        const line = L.polyline(coords, { color: clr, weight: 4, opacity: .8 });
-        line._manaName = from + ' → ' + to + ' (ruta)';
-        addDrawnLayerToGroup(line);
         const dist = formatMeasureNumber(data.routes[0].distance / 1000, 1);
         const dur = Math.round(data.routes[0].duration / 60);
-        map.fitBounds(line.getBounds(), { padding: [40, 40] }); stats();
-        return { ok: true, msg: window.t('ai_route_drawn', {from: from, to: to}) + '\n📏 ' + dist + ' km · ⏱ ' + dur + ' min ✓' };
+        return _aiMutate(() => {
+          const line = L.polyline(coords, { color: clr, weight: 4, opacity: .8 });
+          line._manaName = from + ' → ' + to + ' (ruta)';
+          addDrawnLayerToGroup(line);
+          map.fitBounds(line.getBounds(), { padding: [40, 40] });
+          return { ok: true, msg: window.t('ai_route_drawn', {from: from, to: to}) + '\n📏 ' + dist + ' km · ⏱ ' + dur + ' min ✓' };
+        });
       }
     } catch (e) {}
     // Fallback to straight line

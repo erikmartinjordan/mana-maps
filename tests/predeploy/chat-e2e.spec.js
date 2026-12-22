@@ -19,7 +19,8 @@ const PLACES = {
   parís: [48.8566, 2.3522],
 };
 
-async function boot(page) {
+async function boot(page, opts) {
+  const withUndo = !!(opts && opts.undo);
   await page.route(EXTERNAL, (route) => route.abort());
   await page.goto('/404.html', { waitUntil: 'domcontentloaded' });
 
@@ -42,8 +43,13 @@ async function boot(page) {
     window.markerType = 'circle';
     window.__added = [];
     window.__queries = [];
+    window.__events = [];
+    window.__undo = 0;
+    window.__stats = 0;
+    window.__saves = 0;
     window.__base = 'map';
     window.__tool = null;
+    window._manaGroupMeta = {};
     window.setDrawColor = function (color, el) {
       window.drawColor = color;
       if (el) el.classList.add('active');
@@ -55,19 +61,76 @@ async function boot(page) {
     window.makeMarkerIcon = function (color, type) { return { color: color, type: type }; };
     window.setBaseLayer = function (type) { window.__base = type; };
     window.setTool = function (tool) { window.__tool = tool; };
-    window.stats = function () {};
     window.exportAs = function (fmt) { window.__exported = fmt; };
     window.clearAll = function () {};
+    window.pushUndo = function () { window.__undo++; window.__events.push('undo'); };
+    window.stats = function () { window.__stats++; window.__events.push('stats'); };
+    window.saveState = function () { window.__saves++; window.__events.push('save'); };
+
+    function FakeMarker(latlng, opts) {
+      this.latlng = latlng;
+      this.opts = opts || {};
+      this.options = opts || {};
+    }
+    FakeMarker.prototype.bindPopup = function () { return this; };
+    FakeMarker.prototype.getBounds = function () { return {}; };
+    FakeMarker.prototype.addTo = function (group) { group.addLayer(this); return this; };
+    FakeMarker.prototype.toGeoJSON = function () {
+      return { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [this.latlng[1], this.latlng[0]] } };
+    };
+
+    function FakePolyline(coords, opts) {
+      this.coords = coords;
+      this.opts = opts || {};
+      this.options = opts || {};
+    }
+    FakePolyline.prototype.getBounds = function () { return {}; };
+    FakePolyline.prototype.addTo = function (group) { group.addLayer(this); return this; };
+    FakePolyline.prototype.toGeoJSON = function () {
+      const coords = (this.coords || []).map(c => [c[1], c[0]]);
+      const type = this.geometryType || 'LineString';
+      return {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: type, coordinates: type === 'Polygon' ? [coords] : coords },
+      };
+    };
+
+    function FakePolygon(coords, opts) {
+      FakePolyline.call(this, coords, opts);
+      this.geometryType = 'Polygon';
+    }
+    FakePolygon.prototype = Object.create(FakePolyline.prototype);
+    FakePolygon.prototype.constructor = FakePolygon;
+
+    function FakeCircle(latlng, opts) {
+      this.latlng = latlng;
+      this.opts = opts || {};
+      this.options = opts || {};
+    }
+    FakeCircle.prototype.getBounds = function () { return {}; };
+    FakeCircle.prototype.addTo = function (group) { group.addLayer(this); return this; };
+    FakeCircle.prototype.toGeoJSON = function () {
+      const lat = this.latlng[0], lng = this.latlng[1];
+      return {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[[lng, lat], [lng + 0.01, lat], [lng + 0.01, lat + 0.01], [lng, lat]]],
+        },
+      };
+    };
+
     window.L = {
-      marker: function (latlng, opts) {
-        return { latlng: latlng, opts: opts, bindPopup: function () { return this; }, getBounds: function () { return {}; } };
-      },
-      polyline: function (coords, opts) {
-        return { coords: coords, opts: opts, getBounds: function () { return {}; } };
-      },
-      circle: function (latlng, opts) {
-        return { latlng: latlng, opts: opts, getBounds: function () { return {}; } };
-      },
+      Marker: FakeMarker,
+      Polyline: FakePolyline,
+      Polygon: FakePolygon,
+      Circle: FakeCircle,
+      marker: function (latlng, opts) { return new FakeMarker(latlng, opts); },
+      polyline: function (coords, opts) { return new FakePolyline(coords, opts); },
+      polygon: function (coords, opts) { return new FakePolygon(coords, opts); },
+      circle: function (latlng, opts) { return new FakeCircle(latlng, opts); },
       divIcon: function (o) { return o; },
     };
     window.map = {
@@ -88,10 +151,13 @@ async function boot(page) {
     window.addDrawnLayerToGroup = function (layer) {
       layer._added = true;
       window.__added.push(layer);
+      window.__events.push('add');
+      drawnItems.addLayer(layer);
     };
   });
 
   await page.addScriptTag({ url: '/js/chat.js' });
+  if (withUndo) await page.addScriptTag({ url: '/js/undo-redo.js' });
 
   // Sustituye el geocoder real por un doble local y registra las consultas.
   await page.evaluate((places) => {
@@ -290,4 +356,68 @@ test('creation preserves a place name that contains a color word (Cabo Verde)', 
   expect(r.added).toHaveLength(1);
   expect(r.added[0].name).toBe('Cabo Verde');
   expect(r.queries).toEqual(['cabo verde']);
+});
+
+
+test('AI mutations push undo before adding and refresh stats/save after', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    const run = async (name, fn) => {
+      window.__events = [];
+      window.__undo = 0;
+      window.__stats = 0;
+      window.__saves = 0;
+      const result = await fn();
+      return {
+        name,
+        ok: result.ok,
+        events: window.__events.slice(),
+        undo: window.__undo,
+        stats: window.__stats,
+        saves: window.__saves,
+        added: window.__added.length,
+      };
+    };
+    const point = await run('add_point', () => processRegex('añade un punto en Madrid'));
+    const line = await run('draw_line', () => processRegex('dibuja una línea de Madrid a Roma'));
+    const area = await run('draw_polygon', () => processRegex('dibuja un área de 10 km en París'));
+    const multi = await run('add_multiple_points', () => toolActions.add_multiple_points({ places: ['Madrid', 'Roma'] }));
+    const notFound = await run('not_found', () => processRegex('añade un punto en Nope'));
+    return { point, line, area, multi, notFound };
+  });
+
+  for (const key of ['point', 'line', 'area', 'multi']) {
+    const r0 = r[key];
+    expect(r0.ok, key).toBe(true);
+    expect(r0.undo, key).toBe(1);
+    expect(r0.stats, key).toBeGreaterThanOrEqual(1);
+    expect(r0.saves, key).toBeGreaterThanOrEqual(1);
+    expect(r0.events.indexOf('undo'), key).toBeGreaterThanOrEqual(0);
+    expect(r0.events.indexOf('add'), key).toBeGreaterThan(-1);
+    expect(r0.events.indexOf('undo'), key).toBeLessThan(r0.events.indexOf('add'));
+    expect(r0.events.lastIndexOf('stats'), key).toBeGreaterThan(r0.events.indexOf('add'));
+    expect(r0.events.lastIndexOf('save'), key).toBeGreaterThan(r0.events.indexOf('add'));
+  }
+  expect(r.multi.events.filter(e => e === 'add')).toHaveLength(2);
+  expect(r.notFound.ok).toBe(false);
+  expect(r.notFound.undo).toBe(0);
+  expect(r.notFound.events).toEqual([]);
+});
+
+test('Ctrl+Z after an AI action removes the added feature', async ({ page }) => {
+  await boot(page, { undo: true });
+
+  const r = await page.evaluate(async () => {
+    const before = drawnItems.layers.length;
+    await processRegex('añade un punto en Madrid');
+    const afterAdd = drawnItems.layers.length;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    const afterUndo = drawnItems.layers.length;
+    return { before, afterAdd, afterUndo };
+  });
+
+  expect(r.before).toBe(0);
+  expect(r.afterAdd).toBe(1);
+  expect(r.afterUndo).toBe(0);
 });

@@ -94,8 +94,8 @@ function _restoreSnapshot(json) {
       addLayerToGroupMeta(gid, layer);
     }
   });
-  refreshAllLabels();
-  stats();
+  if (typeof refreshAllLabels === 'function') refreshAllLabels();
+  if (typeof stats === 'function') stats();
   if (typeof saveState === 'function') saveState();
 }
 
@@ -116,7 +116,7 @@ function undo() {
   const prev = undoStack.pop();
   _restoreSnapshot(prev);
   _updateUndoRedoUI();
-  showToast('Deshacer \u2713');
+  if (typeof showToast === 'function') showToast('Deshacer \u2713');
 }
 
 // ── Redo: restore next state ──
@@ -127,7 +127,7 @@ function redo() {
   const next = redoStack.pop();
   _restoreSnapshot(next);
   _updateUndoRedoUI();
-  showToast('Rehacer \u2713');
+  if (typeof showToast === 'function') showToast('Rehacer \u2713');
 }
 
 // ── Update button states ──

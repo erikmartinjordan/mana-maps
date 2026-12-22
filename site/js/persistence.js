@@ -42,6 +42,7 @@ function saveState() {
   // Map contents are saved explicitly to Firestore via the Save button.
   // Do not persist map data in localStorage.
   if (window.updatePrivateSaveIndicator) window.updatePrivateSaveIndicator();
+  if (typeof _flashSavePill === 'function') _flashSavePill();
 }
 
 function _buildSlimStateGeoJSON(geo) {
@@ -226,12 +227,14 @@ let _savePillTimer = null;
 function _flashSavePill() {
   const pill = document.getElementById('autosave-pill');
   if (!pill) return;
-  pill.textContent = 'Guardado \u2713';
+  pill.textContent = (typeof LANG !== 'undefined' && LANG === 'en') ? 'Saved \u2713' : 'Guardado \u2713';
   pill.classList.add('flash');
   if (_savePillTimer) clearTimeout(_savePillTimer);
   _savePillTimer = setTimeout(() => {
     pill.classList.remove('flash');
-    pill.textContent = t('persist_autosave');
+    pill.textContent = (typeof t === 'function')
+      ? t('persist_autosave')
+      : ((typeof LANG !== 'undefined' && LANG === 'en') ? 'Auto-saved' : 'Auto-guardado');
   }, 1500);
 }
 
