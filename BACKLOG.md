@@ -679,7 +679,7 @@
   (`parseLocalCommand`, `processRegex`); tests en
   `tests/predeploy/chat-e2e.spec.js`.
 
-- [ ] **AI-02 · Undo y estado en todas las acciones de la IA (bloqueante)**.
+- [x] **AI-02 · Undo y estado en todas las acciones de la IA (bloqueante)**. (22-12)
   `add_point`, `draw_line`, `draw_polygon`, `add_multiple_points`, etc. mutan el
   mapa sin `pushUndo()` ni `stats()`: Ctrl+Z no revierte lo que añade la IA.
   Envolver toda mutación en un helper que llame a `pushUndo()` antes y a
