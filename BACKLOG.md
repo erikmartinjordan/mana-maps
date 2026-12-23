@@ -715,7 +715,7 @@
   comandos locales; dos tool_use producen un solo mensaje con dos resultados.
   (05-12) — `site/js/chat.js` (`processAI`, `_anthropicConvertMessages`).
 
-- [ ] **AI-06 · Acceso al chat en móvil (alta)**.
+- [x] **AI-06 · Acceso al chat en móvil (alta)**. (23-12)
   A 390 px `#chat-panel` queda fuera de pantalla y `#mobile-chat-toggle` está en
   `display:none`: no hay forma de abrir el asistente en teléfono. Reactivar el
   toggle (o una entrada en el menú móvil) y cablearlo a
