@@ -877,6 +877,20 @@ async function processRegexIntent(cmd) {
 // ═══════════════════════════════════════════════════════════════
 // AI CHAT (OpenAI-compatible with function calling)
 // ═══════════════════════════════════════════════════════════════
+function _parseToolArgs(raw) {
+  if (raw == null || raw === '') return { ok: true, args: {} };
+  if (typeof raw === 'object' && !Array.isArray(raw)) return { ok: true, args: raw };
+  try {
+    const parsed = JSON.parse(String(raw));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, args: {} };
+    }
+    return { ok: true, args: parsed };
+  } catch (e) {
+    return { ok: false, args: {} };
+  }
+}
+
 async function processAI(userText) {
   const settings = manaSettings();
 
@@ -903,11 +917,13 @@ async function processAI(userText) {
       chatHistory.push(msg);
 
       for (const tc of msg.tool_calls) {
-        const fn = tc.function.name;
-        const args = JSON.parse(tc.function.arguments || '{}');
+        const fn = tc.function && tc.function.name;
+        const parsed = _parseToolArgs(tc.function && tc.function.arguments);
         let result;
-        if (toolActions[fn]) {
-          result = await toolActions[fn](args);
+        if (!parsed.ok) {
+          result = { ok: false, msg: window.t('ai_invalid_args') + (fn || '') };
+        } else if (toolActions[fn]) {
+          result = await toolActions[fn](parsed.args);
         } else {
           result = { ok: false, msg: window.t('ai_func_unknown') + fn };
         }
@@ -999,20 +1015,29 @@ function _anthropicConvertMessages(messages) {
       var content = [];
       if (m.content) content.push({ type: 'text', text: m.content });
       m.tool_calls.forEach(function(tc) {
+        var parsed = _parseToolArgs(tc.function && tc.function.arguments);
         content.push({
           type: 'tool_use',
           id: tc.id,
-          name: tc.function.name,
-          input: JSON.parse(tc.function.arguments || '{}')
+          name: tc.function && tc.function.name,
+          input: parsed.ok ? parsed.args : {}
         });
       });
       out.push({ role: 'assistant', content: content });
     } else if (m.role === 'tool') {
-      // OpenAI tool result → Anthropic tool_result
-      out.push({
-        role: 'user',
-        content: [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: m.content }]
-      });
+      // OpenAI tool result → Anthropic tool_result.
+      // Group all consecutive results from the same turn into one user message;
+      // Anthropic rejects two consecutive user messages.
+      var toolContent = m.content == null ? '' : (typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
+      var block = { type: 'tool_result', tool_use_id: m.tool_call_id, content: toolContent };
+      var last = out[out.length - 1];
+      var lastIsToolResults = last && last.role === 'user' && Array.isArray(last.content) &&
+        last.content.length > 0 && last.content[0].type === 'tool_result';
+      if (lastIsToolResults) {
+        last.content.push(block);
+      } else {
+        out.push({ role: 'user', content: [block] });
+      }
     } else {
       out.push({ role: m.role, content: m.content });
     }

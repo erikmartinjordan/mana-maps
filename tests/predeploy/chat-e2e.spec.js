@@ -631,3 +631,96 @@ test('Ctrl+Z after an AI action removes the added feature', async ({ page }) => 
   expect(r.afterAdd).toBe(1);
   expect(r.afterUndo).toBe(0);
 });
+
+test('AI-05: invalid tool args return a clean tool error and never execute the tool', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'openai',
+      apiKey: btoa('test-key'),
+      model: 'gpt-4o-mini',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+    }));
+
+    const payloads = [];
+    let call = 0;
+    window.fetch = async function (url, opts) {
+      payloads.push(JSON.parse(opts.body));
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            choices: [{
+              message: {
+                role: 'assistant',
+                content: null,
+                tool_calls: [{
+                  id: 'call_bad',
+                  type: 'function',
+                  function: { name: 'add_point', arguments: '{bad json' },
+                }],
+              },
+            }],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { role: 'assistant', content: 'Listo' } }],
+        }),
+      };
+    };
+
+    const result = await processAI('añade un punto roto');
+    const toolMsg = payloads[1].messages.find((m) => m.role === 'tool');
+    return {
+      result,
+      added: window.__added.length,
+      queries: window.__queries.slice(),
+      toolContent: toolMsg ? JSON.parse(toolMsg.content) : null,
+    };
+  });
+
+  expect(r.result.ok).toBe(true);
+  expect(r.result.msg).toBe('Listo');
+  expect(r.added).toBe(0);
+  expect(r.queries).toEqual([]);
+  expect(r.toolContent.ok).toBe(false);
+  expect(r.toolContent.msg).toMatch(/Argumentos inválidos/);
+});
+
+test('AI-05: Anthropic adapter groups tool results into one user message and tolerates bad args', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(() => {
+    const converted = _anthropicConvertMessages([
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'haz dos cosas' },
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          { id: 'tu_1', type: 'function', function: { name: 'add_point', arguments: '{"place":"Madrid"}' } },
+          { id: 'tu_2', type: 'function', function: { name: 'add_point', arguments: '{bad json' } },
+        ],
+      },
+      { role: 'tool', tool_call_id: 'tu_1', content: '{"ok":true}' },
+      { role: 'tool', tool_call_id: 'tu_2', content: '{"ok":false}' },
+      { role: 'assistant', content: 'hecho' },
+    ]);
+    return converted;
+  });
+
+  expect(r.system).toBe('sys');
+  expect(r.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant']);
+  expect(r.messages[1].content).toHaveLength(2);
+  expect(r.messages[1].content[0]).toMatchObject({ type: 'tool_use', id: 'tu_1', input: { place: 'Madrid' } });
+  expect(r.messages[1].content[1]).toMatchObject({ type: 'tool_use', id: 'tu_2', input: {} });
+  expect(r.messages[2].role).toBe('user');
+  expect(r.messages[2].content).toHaveLength(2);
+  expect(r.messages[2].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', content: '{"ok":true}' });
+  expect(r.messages[2].content[1]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_2', content: '{"ok":false}' });
+});
