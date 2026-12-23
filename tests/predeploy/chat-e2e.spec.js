@@ -72,7 +72,7 @@ async function boot(page, opts) {
       this.opts = opts || {};
       this.options = opts || {};
     }
-    FakeMarker.prototype.bindPopup = function () { return this; };
+    FakeMarker.prototype.bindPopup = function (content) { this.popupContent = content; return this; };
     FakeMarker.prototype.getBounds = function () { return {}; };
     FakeMarker.prototype.addTo = function (group) { group.addLayer(this); return this; };
     FakeMarker.prototype.toGeoJSON = function () {
@@ -571,6 +571,48 @@ test('local «limpiar» command also awaits confirmation before reporting succes
   expect(r.msg).toContain('cancelado');
   expect(r.layers).toBe(1);
   expect(r.groups).toBe(1);
+});
+
+test('chat escapes HTML output and popups, and rejects unsafe hex colors', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    window.__pwned = false;
+    window.geocode = async function () {
+      return [{ lat: 1, lon: 2, display_name: '<img src=x onerror="window.__pwned=true">' }];
+    };
+  });
+
+  const r = await page.evaluate(async () => {
+    const payload = '<img src=x onerror="window.__pwned=true">';
+    addMsg(payload + ' **negrita**', false);
+    const msgEl = document.querySelector('#chat-messages .msg.bot');
+    const point = await toolActions.add_point({ place: 'X', color: '#000;background:url(javascript:alert(1))' });
+    const added = window.__added[window.__added.length - 1];
+    const localColor = parseLocalCommand('color rojo');
+    return {
+      html: msgEl.innerHTML,
+      text: msgEl.textContent,
+      imgs: document.querySelectorAll('#chat-messages img').length,
+      pwned: window.__pwned,
+      pointOk: point.ok,
+      popup: added.popupContent,
+      color: added._manaColor,
+      localColorMsg: localColor.msg,
+    };
+  });
+
+  expect(r.pwned).toBe(false);
+  expect(r.imgs).toBe(0);
+  expect(r.text).toContain('<img src=x onerror=');
+  expect(r.text).toContain('negrita');
+  expect(r.html).toContain('&lt;img src=x onerror=');
+  expect(r.html).toContain('<strong>negrita</strong>');
+  expect(r.html).not.toContain('<img');
+  expect(r.pointOk).toBe(true);
+  expect(r.popup).toContain('&lt;img');
+  expect(r.popup).not.toContain('<img');
+  expect(r.color).toBe('#e8b86d');
+  expect(r.localColorMsg).not.toContain('<span');
 });
 
 test('Ctrl+Z after an AI action removes the added feature', async ({ page }) => {

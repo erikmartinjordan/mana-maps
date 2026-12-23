@@ -189,7 +189,7 @@ function parseLocalCommand(text) {
     if (swatch) setDrawColor(localColor.hex, swatch);
     else { drawColor = localColor.hex; document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s.dataset.color === localColor.hex)); }
     const displayName = LANG === 'en' ? localColor.en : localColor.name;
-    return { ok: true, msg: t('local_color_changed') + ' <span style="color:' + localColor.hex + ';font-weight:700">' + displayName + '</span>.' };
+    return { ok: true, msg: t('local_color_changed') + ' ' + displayName + '.' };
   }
 
   // ── MARKER TYPE COMMANDS ──
@@ -276,8 +276,9 @@ const COLOR_MAP = {
 
 function resolveColor(name) {
   if (!name) return drawColor;
-  if (name.startsWith('#')) return name;
-  const key = name.toLowerCase();
+  const raw = String(name).trim();
+  if (raw.startsWith('#')) return isSafeHexColor(raw) ? raw : drawColor;
+  const key = raw.toLowerCase();
   if (COLOR_MAP[key]) return COLOR_MAP[key];
   const canon = LOCAL_COLOR_CANON[key];
   return canon ? LOCAL_COLOR_HEX[canon] : drawColor;
@@ -308,7 +309,7 @@ const toolActions = {
       const icon = makeMarkerIcon(c, markerType);
       const m = L.marker(ll, { icon });
       m._manaName = label; m._manaColor = c; m._manaMarkerType = markerType;
-      m.bindPopup('<strong>' + label + '</strong>');
+      m.bindPopup('<strong>' + escapeHtml(label) + '</strong>');
       addDrawnLayerToGroup(m);
       map.setView(ll, 13);
       return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll };
@@ -436,7 +437,7 @@ const toolActions = {
     document.querySelectorAll('.color-swatch').forEach(s => {
       s.classList.toggle('active', s.dataset.color === c);
     });
-    return { ok: true, msg: window.t('ai_color_changed') + ' <span style="color:' + c + ';font-weight:700">' + color + '</span> ✓' };
+    return { ok: true, msg: window.t('ai_color_changed') + ' ' + String(color || '') + ' ✓' };
   },
 
   set_marker_type({ type }) {
@@ -490,7 +491,7 @@ const toolActions = {
         const icon = makeMarkerIcon(c, markerType);
         const m = L.marker(item.ll, { icon });
         m._manaName = item.label; m._manaColor = c; m._manaMarkerType = markerType;
-        m.bindPopup('<strong>' + m._manaName + '</strong>');
+        m.bindPopup('<strong>' + escapeHtml(m._manaName) + '</strong>');
         addDrawnLayerToGroup(m);
       }
       map.fitBounds(drawnItems.getBounds(), { padding: [30, 30], maxZoom: 12 });
@@ -597,9 +598,23 @@ function addMsg(text, isUser) {
   return el;
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeHexColor(value) {
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(value || '').trim());
+}
+
 function formatMsg(text) {
-  // Simple markdown-like formatting
-  return text
+  // Escape first, then apply markdown-like formatting so model output (or a
+  // geocoder string) can never inject HTML or event handlers.
+  return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\n/g, '<br>');
