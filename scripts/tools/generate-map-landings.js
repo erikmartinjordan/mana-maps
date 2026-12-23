@@ -398,6 +398,43 @@ function writeViewsSnapshot(maps) {
   return OUT_VIEWS;
 }
 
+// ── Sincroniza el <lastmod> del sitemap con el dateModified de las landings ─
+// El <lastmod> de cada ficha debe coincidir con el dateModified de su Dataset
+// (predeploy check 10). Ambos salen de updatedAtMs/createdAtMs en Firestore,
+// pero el workflow diario regenera landings sin tocar sitemap.xml: cuando un
+// documento cambia de fecha, el sitemap quedaba atrasado. Se actualiza aquí
+// con el mismo metaDate para que no vuelva a derivar.
+function syncSitemapLastmods(maps) {
+  const sitemapPath = path.join(SITE_ROOT, 'sitemap.xml');
+  if (!fs.existsSync(sitemapPath)) return 0;
+  const bySlug = new Map();
+  for (const m of maps) {
+    const slug = slugOf(m);
+    const date = metaDate(m);
+    if (slug && date) bySlug.set(slug, date);
+  }
+  let xml = fs.readFileSync(sitemapPath, 'utf8');
+  let updated = 0;
+  xml = xml.replace(/<url>([\s\S]*?)<\/url>/gi, (block) => {
+    const loc = block.match(/<loc>\s*([^<]+?)\s*<\/loc>/i);
+    if (!loc) return block;
+    const slugMatch = loc[1].match(/\/gallery\/(?!\?)([^/?#]+)\/?$/i) ||
+      loc[1].match(/\/gallery\/?\?(?:[^#]*&)?slug=([^&#]+)/i);
+    if (!slugMatch) return block;
+    let slug = slugMatch[1];
+    try { slug = decodeURIComponent(slug); } catch (_) {}
+    const date = bySlug.get(slug);
+    if (!date) return block;
+    const replaced = /<lastmod>[^<]*<\/lastmod>/i.test(block)
+      ? block.replace(/<lastmod>[^<]*<\/lastmod>/i, `<lastmod>${date}</lastmod>`)
+      : block.replace(/(<\/loc>\s*\n)/i, `$1    <lastmod>${date}</lastmod>\n`);
+    if (replaced !== block) updated++;
+    return replaced;
+  });
+  if (updated) fs.writeFileSync(sitemapPath, xml, 'utf8');
+  return updated;
+}
+
 function buildLandingHTML(m, relatedIndex, discoveryIndex, geo, newsIndex) {
   const slug = m.slug || m.id;
   const title = m.title || m.name || 'Mapa';
@@ -717,6 +754,8 @@ function buildLandingHTML(m, relatedIndex, discoveryIndex, geo, newsIndex) {
   const relatedIndex = buildRelatedIndex(allMaps);
   if (!DRY_RUN && !NO_PAGES) {
     console.log(`Corte de visitas: ${path.relative(ROOT, writeViewsSnapshot(allMaps))}`);
+    const synced = syncSitemapLastmods(allMaps);
+    if (synced) console.log(`Sitemap: ${synced} <lastmod> sincronizado(s) con Firestore`);
   }
   // Los mapas con menos visitas (<10) se enlazan desde varias landings con
   // tráfico: un único enlace puede quedar enterrado. El presupuesto es
