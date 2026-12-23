@@ -705,7 +705,7 @@
   regresión con ese caso. (05-12) — `site/js/chat.js` (`formatMsg`, `addMsg`,
   `add_point`, `add_multiple_points`).
 
-- [ ] **AI-05 · Tool args seguros y tool_result agrupados en Anthropic (alta)**.
+- [x] **AI-05 · Tool args seguros y tool_result agrupados en Anthropic (alta)**. (23-12)
   `JSON.parse(tc.function.arguments)` sin protección tumba el turno al fallback
   local con el error crudo. Además `_anthropicConvertMessages` emite un mensaje
   de usuario por cada `tool_result`; con dos tools en un turno el payload (roles
