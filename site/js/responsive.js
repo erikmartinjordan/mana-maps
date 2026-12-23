@@ -21,9 +21,14 @@
     else if (typeof map !== 'undefined' && map.invalidateSize) map.invalidateSize();
   }
 
+  function setExpanded(btn, open) {
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   function closeAll() {
     sidebar.classList.remove('mobile-open');
     chatPanel.classList.remove('mobile-open');
+    setExpanded(btnChat, false);
     backdrop.classList.remove('active');
     document.body.classList.remove('panel-open');
     setTimeout(repaintMap, 320);
@@ -39,6 +44,7 @@
   function openChat() {
     closeAll();
     chatPanel.classList.add('mobile-open');
+    setExpanded(btnChat, true);
     backdrop.classList.add('active');
     document.body.classList.add('panel-open');
   }

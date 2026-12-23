@@ -832,6 +832,10 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
 
   /* ── Topbar ── */
   #topbar{padding:0 12px;gap:8px;height:50px;}
+  /* Hover tooltips are desktop-only; their off-screen boxes otherwise widen
+     the page horizontally on phones. */
+  #topbar .topbar-icon-btn[data-tooltip-desc]::before,
+  #topbar .topbar-tooltip-wrap::before{display:none;}
 
   /* show mobile toggle buttons */
   .mobile-toggle{
@@ -844,9 +848,7 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   .mobile-toggle svg{width:18px;height:18px;}
 
   /* hide secondary actions on mobile — keep the hamburger and the account CTA.
-     The chat toggle is dropped too. Note: this removes the mobile chat entry
-     point (view-only gallery maps have no chat anyway; in the editor the chat
-     would only be reachable from desktop unless we wire it into the menu). */
+     The chat entry point is the dedicated #mobile-chat-toggle below. */
   .topbar-right > .btn.btn-ghost{display:none !important;}
   .topbar-right > .menu-wrap{display:none !important;}
   .topbar-right > .menu-wrap:has(.export-action){display:flex !important;}
@@ -860,8 +862,8 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   .topbar-right .btn:not(.topbar-icon-btn) svg{width:12px;height:12px;}
   .topbar-icon-btn{width:36px;height:36px;min-width:36px;}
   #mana-login-btn{order:10;flex-shrink:0;padding:7px 12px;}
+  #mobile-chat-toggle{order:19;}
   #mobile-sidebar-toggle{order:20;}
-  #mobile-chat-toggle{display:none !important;}
 
   /* ── Layout: single column ── */
   #app{
@@ -901,8 +903,12 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
     transition:transform .28s cubic-bezier(.4,0,.2,1);
     box-shadow:none;border-left:1px solid var(--border);
   }
-  #chat-panel.mobile-open{
+  #chat-panel.mobile-open,
+  #chat-panel.is-collapsed.mobile-open,
+  :root[data-chat-collapsed="true"] #chat-panel.mobile-open{
     transform:translateX(0);
+    visibility:visible;
+    pointer-events:auto;
     box-shadow:-4px 0 24px rgba(0,0,0,.12);
   }
 
@@ -970,6 +976,10 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   /* narrower chat panel */
   #chat-panel{width:calc(100vw - 40px);}
   .stat-pill{padding:3px 6px;font-size:10px;}
+  /* Keyboard shortcuts are not useful on phones; dropping the pill keeps the
+     bottom bar inside the viewport at 390 px without horizontal overflow. */
+  .shortcuts-pill{display:none;}
+  #map-bottom-bar{overflow:hidden;}
 
   .topbar-icon-btn{width:34px;height:34px;min-width:34px;border-radius:10px;}
   .topbar-icon-btn svg{width:20px;height:20px;}

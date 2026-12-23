@@ -170,6 +170,44 @@ test('map editor shell loads core UI containers', async ({ page }) => {
   expect(pageErrors, `Unexpected runtime errors:\n${pageErrors.join('\n')}`).toEqual([]);
 });
 
+test('mobile chat opens and closes from the topbar toggle at 390px', async ({ page }) => {
+  await installFirebaseSmokeConfig(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+
+  const toggle = page.locator('#mobile-chat-toggle');
+  const panel = page.locator('#chat-panel');
+  const backdrop = page.locator('#mobile-backdrop');
+
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(panel).toHaveClass(/mobile-open/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(backdrop).toHaveClass(/active/);
+
+  // The panel must finish inside the viewport and the page must not gain
+  // horizontal overflow while the chat is open.
+  await expect.poll(async () => {
+    const box = await panel.boundingBox();
+    return box ? Math.round(box.x + box.width) : 999;
+  }).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() =>
+    document.documentElement.scrollWidth <= window.innerWidth &&
+    document.body.scrollWidth <= window.innerWidth
+  )).toBe(true);
+
+  // Tapping the visible strip of backdrop closes the chat.
+  await backdrop.click({ position: { x: 5, y: 300 } });
+  await expect(panel).not.toHaveClass(/mobile-open/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toggle.click();
+  await expect(panel).toHaveClass(/mobile-open/);
+  await page.keyboard.press('Escape');
+  await expect(panel).not.toHaveClass(/mobile-open/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('CSV export keeps geometry and centroids for lines and polygons', async ({ page }) => {
   await installFirebaseSmokeConfig(page);
 
