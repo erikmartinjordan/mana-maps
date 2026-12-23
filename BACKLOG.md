@@ -696,7 +696,7 @@
   confirmación, cancela sin cambios y, al confirmar, deja 0 features y 0
   grupos. (05-12) — `site/js/chat.js`, `site/js/tools.js`.
 
-- [ ] **AI-04 · Escape y saneado de la salida (XSS, crítica)**.
+- [x] **AI-04 · Escape y saneado de la salida (XSS, crítica)**. (23-12)
   `addMsg` inyecta la respuesta del modelo con `innerHTML` y los popups incrustan
   el `display_name` del geocodificador sin escapar: un `<img onerror>` del
   proveedor se ejecuta. Escapar primero y aplicar después el formato markdown;
