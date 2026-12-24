@@ -794,6 +794,17 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   color:white;cursor:pointer;display:grid;place-items:center;flex-shrink:0;transition:opacity .15s,transform .1s;}
 #chat-send:hover{opacity:.8;transform:scale(1.05);}
 #chat-send svg{width:14px;height:14px;}
+#chat-stop{display:none;height:34px;padding:0 12px;border-radius:17px;border:0.5px solid var(--border);
+  background:var(--surface-3);color:var(--text-2);font-size:12px;font-weight:600;
+  font-family:'DM Sans',sans-serif;cursor:pointer;flex-shrink:0;align-items:center;gap:4px;
+  transition:background .15s,color .15s;}
+#chat-stop.is-visible{display:inline-flex;}
+#chat-stop:hover{background:var(--surface-2);color:var(--text);}
+.chat-retry-row{display:flex;padding:0 2px;}
+.chat-retry-btn{padding:5px 12px;border-radius:50px;border:0.5px solid var(--border);
+  background:var(--surface);color:var(--text);font-size:12px;font-weight:600;
+  font-family:'DM Sans',sans-serif;cursor:pointer;transition:background .12s,color .12s,border-color .12s;}
+.chat-retry-btn:hover{background:var(--blue);color:white;border-color:var(--blue);}
 
 /* ── TOAST ───────────────────────────────────── */
 #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%) translateY(10px) scale(.98);

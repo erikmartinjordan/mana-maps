@@ -1102,3 +1102,322 @@ test('AI-08: failed tools never report success and AI turns surface their chips'
   expect(r.aiFail.chips).toEqual([{ label: 'Sin elementos para exportar', tone: 'error' }]);
   expect(r.added).toBe(1);
 });
+
+// ── AI-09: errores amigables, reintento con backoff, cancelar y streaming ──
+
+async function installOpenAISettings(page, provider, endpoint) {
+  await page.evaluate(({ provider, endpoint }) => {
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: provider || 'openai',
+      apiKey: btoa('test-key'),
+      model: provider === 'anthropic' ? 'claude-sonnet-4-20250514' : 'gpt-4o-mini',
+      endpoint: endpoint || (provider === 'anthropic' ? 'https://api.anthropic.com/v1/messages' : 'https://api.openai.com/v1/chat/completions'),
+    }));
+  }, { provider, endpoint });
+}
+
+test('AI-09: retries 429/5xx with backoff and succeeds on the next attempt', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page);
+
+  const r = await page.evaluate(async () => {
+    window.MANA_AI_RETRY_BASE_MS = 0;
+    let calls = 0;
+    const bodies = [];
+    window.fetch = async function (url, opts) {
+      calls++;
+      bodies.push(JSON.parse(opts.body));
+      if (calls === 1) {
+        return { ok: false, status: 429, headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '0' : null) } };
+      }
+      if (calls === 2) {
+        return { ok: false, status: 503, headers: { get: () => null } };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Recuperado' } }] }),
+      };
+    };
+    const result = await processAI('hola');
+    return { result, calls, streamFlags: bodies.map((b) => b.stream) };
+  });
+
+  expect(r.calls).toBe(3);
+  expect(r.streamFlags).toEqual([true, true, true]);
+  expect(r.result.ok).toBe(true);
+  expect(r.result.msg).toBe('Recuperado');
+});
+
+test('AI-09: exhausted 500 shows a friendly message with a working «Reintentar» button and no raw traces', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page);
+
+  const r = await page.evaluate(async () => {
+    window.MANA_AI_RETRY_BASE_MS = 0;
+    let calls = 0;
+    window.fetch = async function () {
+      calls++;
+      return {
+        ok: false,
+        status: 500,
+        text: async () => 'API 500: upstream exploded at line 42',
+        headers: { get: () => null },
+      };
+    };
+    const direct = await processAI('hola');
+
+    let uiCalls = 0;
+    window.fetch = async function () {
+      uiCalls++;
+      return {
+        ok: false,
+        status: 500,
+        text: async () => 'API 500: upstream exploded at line 42',
+        headers: { get: () => null },
+      };
+    };
+    document.getElementById('chat-input').value = 'hola';
+    await sendMsg();
+    const retryBtn = document.querySelector('.chat-retry-btn');
+    const botMsgs = Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent);
+    const retryLabel = retryBtn ? retryBtn.textContent : null;
+
+    let okCalls = 0;
+    window.fetch = async function () {
+      okCalls++;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Listo tras reintento' } }] }),
+      };
+    };
+    if (retryBtn) retryBtn.click();
+    for (let i = 0; i < 100 && !botMsgs.includes('Listo tras reintento'); i++) {
+      await new Promise((res) => setTimeout(res, 10));
+      const latest = Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent);
+      if (latest.includes('Listo tras reintento')) break;
+    }
+    const finalMsgs = Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent);
+    return { direct, calls, uiCalls, retryLabel, botMsgs, finalMsgs, okCalls };
+  });
+
+  expect(r.direct.ok).toBe(false);
+  expect(r.direct.error).toBe('server');
+  expect(r.direct.retryable).toBe(true);
+  expect(r.direct.msg).toContain('Reintentar');
+  expect(r.direct.msg).not.toContain('API 500');
+  expect(r.direct.msg).not.toContain('upstream exploded');
+  expect(r.calls).toBe(3); // 1 inicial + 2 reintentos automáticos
+
+  expect(r.retryLabel).toBe('Reintentar');
+  expect(r.uiCalls).toBe(3);
+  expect(r.botMsgs.some((m) => m.includes('Reintentar'))).toBe(true);
+  expect(r.botMsgs.join('\n')).not.toContain('API 500');
+  expect(r.botMsgs.join('\n')).not.toContain('upstream exploded');
+  expect(r.okCalls).toBe(1);
+  expect(r.finalMsgs).toContain('Listo tras reintento');
+});
+
+test('AI-09: provider/parser errors never leak raw messages', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page);
+
+  const r = await page.evaluate(async () => {
+    window.MANA_AI_RETRY_BASE_MS = 0;
+    window.fetch = async function () {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => { throw new SyntaxError('Expected property name or } in JSON at position 1'); },
+      };
+    };
+    const parse = await processAI('hola');
+
+    window.fetch = async function () {
+      return { ok: false, status: 401, headers: { get: () => null } };
+    };
+    const auth = await processAI('hola');
+
+    LANG = 'en';
+    window.fetch = async function () {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => { throw new SyntaxError('Expected property name or } in JSON at position 1'); },
+      };
+    };
+    const parseEn = await processAI('hello');
+    LANG = 'es';
+    return { parse, auth, parseEn };
+  });
+
+  expect(r.parse.ok).toBe(false);
+  expect(r.parse.error).toBe('parse');
+  expect(r.parse.msg).not.toContain('Expected property name');
+  expect(r.parse.msg).not.toMatch(/SyntaxError/);
+  expect(r.parse.msg).toContain('respuesta no válida');
+
+  expect(r.auth.ok).toBe(false);
+  expect(r.auth.error).toBe('auth');
+  expect(r.auth.retryable).toBe(false);
+  expect(r.auth.msg).not.toContain('401');
+
+  expect(r.parseEn.msg).toContain('invalid response');
+  expect(r.parseEn.msg).not.toContain('Expected property name');
+});
+
+test('AI-09: response can be cancelled with the Detener button', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page);
+
+  const r = await page.evaluate(async () => {
+    let fetchCalls = 0;
+    let aborted = false;
+    window.fetch = function (url, opts) {
+      fetchCalls++;
+      return new Promise(function (resolve, reject) {
+        if (opts && opts.signal) {
+          opts.signal.addEventListener('abort', function () {
+            aborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        }
+      });
+    };
+    document.getElementById('chat-input').value = 'hola';
+    const pending = sendMsg();
+    for (let i = 0; i < 100 && !fetchCalls; i++) await new Promise((res) => setTimeout(res, 5));
+    const stop = document.getElementById('chat-stop');
+    const visibleDuring = !!stop && !stop.hidden && stop.classList.contains('is-visible') && stop.textContent === 'Detener';
+    if (stop) stop.click();
+    await pending;
+    const botMsgs = Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent);
+    return {
+      visibleDuring,
+      aborted,
+      fetchCalls,
+      busy: chatBusy,
+      stopHiddenAfter: stop ? stop.hidden : null,
+      botMsgs,
+    };
+  });
+
+  expect(r.visibleDuring).toBe(true);
+  expect(r.aborted).toBe(true);
+  expect(r.fetchCalls).toBe(1);
+  expect(r.busy).toBe(false);
+  expect(r.stopHiddenAfter).toBe(true);
+  expect(r.botMsgs.some((m) => m.includes('Respuesta cancelada.'))).toBe(true);
+});
+
+test('AI-09: OpenAI-compatible streaming renders text deltas and accumulates streamed tool calls', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page);
+
+  const r = await page.evaluate(async () => {
+    function streamResponse(pieces) {
+      const stream = new ReadableStream({
+        start(controller) {
+          const enc = new TextEncoder();
+          pieces.forEach((p) => controller.enqueue(enc.encode(p)));
+          controller.close();
+        },
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+        body: stream,
+      };
+    }
+    const payloads = [];
+    let call = 0;
+    window.fetch = async function (url, opts) {
+      call++;
+      payloads.push(JSON.parse(opts.body));
+      if (call === 1) {
+        return streamResponse([
+          'data: {"choices":[{"delta":{"content":"Hola"}}]}\n\n',
+          'data: {"choices":[{"delta":{"content":" mundo"}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]);
+      }
+      return streamResponse([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"add_point","arguments":"{\\"place\\":"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"Madrid\\"}"}}]}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]);
+    };
+    const deltas = [];
+    const first = await processAI('dime hola', { onText: (txt) => deltas.push(txt) });
+    // Segunda llamada simulada: stream de tool_call y luego respuesta final.
+    call = 0;
+    window.fetch = async function (url, opts) {
+      call++;
+      payloads.push(JSON.parse(opts.body));
+      if (call === 1) {
+        return streamResponse([
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_2","type":"function","function":{"name":"add_point","arguments":"{\\"place\\":"}}]}}]}\n\n',
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"Madrid\\"}"}}]}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]);
+      }
+      return streamResponse([
+        'data: {"choices":[{"delta":{"content":"Punto"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]);
+    };
+    const toolDeltas = [];
+    const withTool = await processAI('añade un punto en Madrid', { onText: (txt) => toolDeltas.push(txt) });
+    return { first, deltas, withTool, toolDeltas, added: window.__added.map((l) => l._manaName), payloads };
+  });
+
+  expect(r.first.ok).toBe(true);
+  expect(r.first.msg).toBe('Hola mundo');
+  expect(r.deltas).toEqual(['Hola', 'Hola mundo']);
+  expect(r.payloads[0].stream).toBe(true);
+
+  expect(r.withTool.ok).toBe(true);
+  expect(r.added).toEqual(['Madrid']);
+  expect(r.withTool.msg).toBe('Punto');
+  expect(r.toolDeltas).toContain('Punto');
+});
+
+test('AI-09: Anthropic streaming parses text deltas and sends stream: true', async ({ page }) => {
+  await boot(page);
+  await installOpenAISettings(page, 'anthropic');
+
+  const r = await page.evaluate(async () => {
+    const payloads = [];
+    window.fetch = async function (url, opts) {
+      payloads.push(JSON.parse(opts.body));
+      const stream = new ReadableStream({
+        start(controller) {
+          const enc = new TextEncoder();
+          [
+            'event: message_start\ndata: {"type":"message_start"}\n\n',
+            'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hola"}}\n\n',
+            'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" desde Claude"}}\n\n',
+            'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+          ].forEach((p) => controller.enqueue(enc.encode(p)));
+          controller.close();
+        },
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+        body: stream,
+      };
+    };
+    const deltas = [];
+    const result = await processAI('hola', { onText: (txt) => deltas.push(txt) });
+    return { result, deltas, stream: payloads[0].stream };
+  });
+
+  expect(r.stream).toBe(true);
+  expect(r.result.ok).toBe(true);
+  expect(r.result.msg).toBe('Hola desde Claude');
+  expect(r.deltas).toEqual(['Hola', 'Hola desde Claude']);
+});

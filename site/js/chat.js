@@ -1227,7 +1227,334 @@ function _parseToolArgs(raw) {
   }
 }
 
-async function processAI(userText) {
+// ═══════════════════════════════════════════════════════════════
+// AI-09: FRIENDLY ERRORS, RETRY/BACKOFF, ABORT AND STREAMING
+// ═══════════════════════════════════════════════════════════════
+const AI_RETRY_MAX = 2;
+const AI_RETRY_CAP_MS = 8000;
+
+function _aiErr(code, extra) {
+  const err = new Error(code);
+  err.name = 'AIError';
+  err.code = code;
+  if (extra) Object.assign(err, extra);
+  return err;
+}
+
+function _aiRetryBaseMs() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.MANA_AI_RETRY_BASE_MS === 'number' && window.MANA_AI_RETRY_BASE_MS >= 0) {
+      return window.MANA_AI_RETRY_BASE_MS;
+    }
+  } catch (e) {}
+  return 400;
+}
+
+function _aiStatusCodeCode(status) {
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 429) return 'rate_limit';
+  if (status >= 500) return 'server';
+  if (status >= 400) return 'bad_request';
+  return 'unknown';
+}
+
+function _aiStatusRetryable(status) {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+function _aiRetryAfterMs(resp) {
+  try {
+    const headers = resp && resp.headers;
+    const raw = headers && typeof headers.get === 'function' ? headers.get('retry-after') : null;
+    if (raw == null || raw === '') return null;
+    const seconds = Number(raw);
+    if (isFinite(seconds)) return Math.max(0, Math.min(AI_RETRY_CAP_MS, seconds * 1000));
+    const date = Date.parse(raw);
+    if (!isNaN(date)) return Math.max(0, Math.min(AI_RETRY_CAP_MS, date - Date.now()));
+  } catch (e) {}
+  return null;
+}
+
+function _aiSleep(ms, signal) {
+  return new Promise(function (resolve, reject) {
+    if (signal && signal.aborted) { reject(_aiErr('aborted')); return; }
+    const timer = setTimeout(function () {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, Math.max(0, ms || 0));
+    function onAbort() {
+      clearTimeout(timer);
+      reject(_aiErr('aborted'));
+    }
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function _aiIsAbort(err, signal) {
+  if (signal && signal.aborted) return true;
+  if (!err) return false;
+  return err.name === 'AbortError' || err.code === 20 || (err.name === 'AIError' && err.code === 'aborted');
+}
+
+function _aiErrorFromPayload(data) {
+  if (!data || !data.error) return null;
+  const raw = data.error;
+  const status = Number(raw && (raw.status || raw.code));
+  if (status === 401 || status === 403) return _aiErr('auth', { status: status });
+  if (status === 429) return _aiErr('rate_limit', { status: status });
+  if (status >= 500) return _aiErr('server', { status: status });
+  if (status >= 400) return _aiErr('bad_request', { status: status });
+  return _aiErr('server');
+}
+
+function _aiErrorInfo(err) {
+  let code = '';
+  if (err && err.name === 'AIError' && err.code) code = err.code;
+  else if (err && (err.name === 'AbortError' || err.code === 20)) code = 'aborted';
+  else if (err && err.name === 'SyntaxError') code = 'parse';
+  else if (err && err.name === 'TypeError') code = 'network';
+  else code = 'unknown';
+  const keys = {
+    auth: 'ai_error_auth',
+    rate_limit: 'ai_error_rate_limit',
+    server: 'ai_error_server',
+    network: 'ai_error_network',
+    parse: 'ai_error_parse',
+    bad_request: 'ai_error_bad_request',
+    aborted: 'ai_cancelled',
+    unknown: 'ai_error_unknown'
+  };
+  const retryable = code !== 'aborted' && code !== 'auth' && code !== 'bad_request';
+  return { code: code, key: keys[code] || keys.unknown, retryable: retryable };
+}
+
+function _aiFailureResult(info, userText) {
+  const isAbort = info.code === 'aborted';
+  const msg = isAbort ? t('ai_cancelled') : '⚠️ ' + t(info.key);
+  const retryable = !isAbort && info.retryable !== false;
+  return {
+    ok: false,
+    error: info.code,
+    retryable: retryable,
+    retryText: retryable ? userText : null,
+    msg: msg,
+    chips: [_aiChip(isAbort ? t('ai_cancelled') : t('ai_error_chip'), isAbort ? 'info' : 'error')]
+  };
+}
+
+async function _aiFetchWithRetry(url, init, opts) {
+  opts = opts || {};
+  const signal = opts.signal;
+  let attempt = 0;
+  while (true) {
+    if (signal && signal.aborted) throw _aiErr('aborted');
+    let resp;
+    try {
+      resp = await fetch(url, init);
+    } catch (e) {
+      if (_aiIsAbort(e, signal)) throw _aiErr('aborted');
+      if (attempt < AI_RETRY_MAX) {
+        const wait = Math.min(AI_RETRY_CAP_MS, _aiRetryBaseMs() * Math.pow(2, attempt));
+        attempt++;
+        await _aiSleep(wait, signal);
+        continue;
+      }
+      throw _aiErr('network');
+    }
+    if (resp && resp.ok) return resp;
+    const status = (resp && typeof resp.status === 'number') ? resp.status : 0;
+    const code = _aiStatusCodeCode(status);
+    if (_aiStatusRetryable(status) && attempt < AI_RETRY_MAX) {
+      let wait = _aiRetryAfterMs(resp);
+      if (wait == null) wait = Math.min(AI_RETRY_CAP_MS, _aiRetryBaseMs() * Math.pow(2, attempt));
+      attempt++;
+      await _aiSleep(wait, signal);
+      continue;
+    }
+    throw _aiErr(code, { status: status });
+  }
+}
+
+async function _aiReadJsonResponse(resp) {
+  let data;
+  try {
+    data = await resp.json();
+  } catch (e) {
+    if (_aiIsAbort(e)) throw _aiErr('aborted');
+    throw _aiErr('parse');
+  }
+  if (!data || typeof data !== 'object') throw _aiErr('parse');
+  return data;
+}
+
+function _aiSupportsStreaming(settings) {
+  const provider = String((settings && settings.provider) || '').toLowerCase();
+  if (provider === 'anthropic' || provider === 'openai' || provider === 'groq' || provider === 'together') return true;
+  return !!(settings && settings.stream === true);
+}
+
+function _aiStreamResponse(resp) {
+  if (!resp || !resp.body || typeof resp.body.getReader !== 'function') return false;
+  let ct = '';
+  try {
+    ct = resp.headers && typeof resp.headers.get === 'function' ? String(resp.headers.get('content-type') || '') : '';
+  } catch (e) {}
+  ct = ct.toLowerCase();
+  if (ct.indexOf('event-stream') !== -1) return true;
+  if (ct.indexOf('application/json') !== -1) return false;
+  return true;
+}
+
+async function _aiConsumeSSE(resp, signal, onEvent) {
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let raw = '';
+  let sawData = false;
+  try {
+    while (true) {
+      if (signal && signal.aborted) throw _aiErr('aborted');
+      let chunk;
+      try { chunk = await reader.read(); }
+      catch (e) {
+        if (_aiIsAbort(e, signal)) throw _aiErr('aborted');
+        throw _aiErr('network');
+      }
+      if (!chunk || chunk.done) break;
+      const text = typeof chunk.value === 'string' ? chunk.value : decoder.decode(chunk.value, { stream: true });
+      raw += text;
+      buffer += text;
+      const parts = buffer.split(/\r?\n/);
+      buffer = parts.pop();
+      for (let i = 0; i < parts.length; i++) {
+        const line = parts[i].trim();
+        if (line.indexOf('data:') !== 0) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        let evt = null;
+        try { evt = JSON.parse(payload); } catch (e) { continue; }
+        sawData = true;
+        onEvent(evt);
+      }
+    }
+    const tailText = (buffer + (typeof decoder.decode === 'function' ? decoder.decode() : '')).trim();
+    if (tailText.indexOf('data:') === 0) {
+      const payload = tailText.slice(5).trim();
+      if (payload && payload !== '[DONE]') {
+        try { const evt = JSON.parse(payload); sawData = true; onEvent(evt); } catch (e) {}
+      }
+    }
+  } finally {
+    try { if (reader.releaseLock) reader.releaseLock(); } catch (e) {}
+  }
+  return { sawData: sawData, raw: raw };
+}
+
+async function _aiReadOpenAIStream(resp, opts) {
+  const signal = opts && opts.signal;
+  const onDelta = opts && typeof opts.onDelta === 'function' ? opts.onDelta : null;
+  let content = '';
+  const toolCalls = {};
+  const result = await _aiConsumeSSE(resp, signal, function (evt) {
+    if (!evt) return;
+    const payloadErr = _aiErrorFromPayload(evt);
+    if (payloadErr) throw payloadErr;
+    const choice = evt.choices && evt.choices[0];
+    if (!choice) return;
+    const delta = choice.delta || choice.message || {};
+    if (typeof delta.content === 'string' && delta.content) {
+      content += delta.content;
+      if (onDelta) onDelta(content, delta.content);
+    }
+    if (Array.isArray(delta.tool_calls)) {
+      delta.tool_calls.forEach(function (tc) {
+        const idx = tc && tc.index != null ? tc.index : 0;
+        if (!toolCalls[idx]) toolCalls[idx] = { id: (tc && tc.id) || ('call_' + idx), type: 'function', function: { name: '', arguments: '' } };
+        const entry = toolCalls[idx];
+        if (tc && tc.id) entry.id = tc.id;
+        if (tc && tc.function) {
+          if (tc.function.name) entry.function.name += tc.function.name;
+          if (tc.function.arguments) entry.function.arguments += tc.function.arguments;
+        }
+      });
+    }
+  });
+  if (!result.sawData) {
+    if (result.raw) {
+      try {
+        const parsed = JSON.parse(result.raw);
+        if (parsed && Array.isArray(parsed.choices)) return parsed;
+        const err = _aiErrorFromPayload(parsed);
+        if (err) throw err;
+      } catch (e) {
+        if (e && e.name === 'AIError') throw e;
+      }
+    }
+    throw _aiErr('parse');
+  }
+  const msg = { role: 'assistant', content: content || null };
+  const calls = Object.keys(toolCalls).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) { return toolCalls[k]; });
+  if (calls.length) msg.tool_calls = calls;
+  return { choices: [{ message: msg }] };
+}
+
+async function _aiReadAnthropicStream(resp, opts) {
+  const signal = opts && opts.signal;
+  const onDelta = opts && typeof opts.onDelta === 'function' ? opts.onDelta : null;
+  let text = '';
+  const blocks = {};
+  const result = await _aiConsumeSSE(resp, signal, function (evt) {
+    if (!evt) return;
+    if (evt.type === 'error' || evt.error) {
+      const err = _aiErrorFromPayload(evt.type === 'error' ? evt : { error: evt.error });
+      throw err || _aiErr('server');
+    }
+    const idx = evt.index != null ? evt.index : 0;
+    if (evt.type === 'content_block_start') {
+      const cb = evt.content_block || {};
+      if (cb.type === 'tool_use') {
+        blocks[idx] = { type: 'tool_use', id: cb.id, name: cb.name, partial: '', input: cb.input && typeof cb.input === 'object' ? cb.input : {} };
+      } else if (cb.type === 'text' && cb.text) {
+        text += cb.text;
+        if (onDelta) onDelta(text, cb.text);
+      }
+    } else if (evt.type === 'content_block_delta') {
+      const d = evt.delta || {};
+      if (d.type === 'text_delta' && d.text) {
+        text += d.text;
+        if (onDelta) onDelta(text, d.text);
+      } else if (d.type === 'input_json_delta') {
+        if (!blocks[idx]) blocks[idx] = { type: 'tool_use', id: 'tool_' + idx, name: '', partial: '', input: {} };
+        blocks[idx].partial += d.partial_json || '';
+      }
+    }
+  });
+  if (!result.sawData) {
+    if (result.raw) {
+      try {
+        const parsed = JSON.parse(result.raw);
+        if (parsed && Array.isArray(parsed.content)) return _anthropicToOpenAI(parsed);
+      } catch (e) {}
+    }
+    throw _aiErr('parse');
+  }
+  const content = [];
+  if (text) content.push({ type: 'text', text: text });
+  Object.keys(blocks).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (k) {
+    const block = blocks[k];
+    let input = block.input || {};
+    if (block.partial) {
+      try { input = JSON.parse(block.partial); } catch (e) { input = {}; }
+    }
+    content.push({ type: 'tool_use', id: block.id || ('tool_' + k), name: block.name, input: input });
+  });
+  return _anthropicToOpenAI({ content: content });
+}
+
+async function processAI(userText, opts) {
+  opts = opts || {};
+  const signal = opts.signal;
+  const onText = typeof opts.onText === 'function' ? opts.onText : null;
   const settings = manaSettings();
 
   // AI-07: resumen compacto del mapa; el detalle completo se pide bajo demanda.
@@ -1239,9 +1566,22 @@ async function processAI(userText) {
   if (chatHistory.length > 22) {
     chatHistory = [chatHistory[0], ...chatHistory.slice(-20)];
   }
+  const cleanupFrom = chatHistory.length - 1;
+
+  const callOpts = {
+    signal: signal,
+    onDelta: function (fullText) {
+      if (!onText) return;
+      if (signal && signal.aborted) return;
+      try { onText(fullText); } catch (e) {}
+    }
+  };
 
   try {
-    let response = await callAI(settings, chatHistory);
+    let response = await callAI(settings, chatHistory, callOpts);
+    if (!response || !response.choices || !response.choices[0] || !response.choices[0].message) {
+      throw _aiErr('parse');
+    }
     let msg = response.choices[0].message;
 
     // Handle tool calls (may be multiple rounds)
@@ -1249,10 +1589,12 @@ async function processAI(userText) {
     const toolChips = [];
     const toolResults = [];
     while (msg.tool_calls && msg.tool_calls.length && rounds < 5) {
+      if (signal && signal.aborted) throw _aiErr('aborted');
       rounds++;
       chatHistory.push(msg);
 
       for (const tc of msg.tool_calls) {
+        if (signal && signal.aborted) throw _aiErr('aborted');
         const fn = tc.function && tc.function.name;
         const parsed = _parseToolArgs(tc.function && tc.function.arguments);
         let result;
@@ -1276,7 +1618,10 @@ async function processAI(userText) {
 
       // Refresca el resumen compacto tras las mutaciones de las tools.
       chatHistory[0] = { role: 'system', content: _aiDynamicSystemPrompt() };
-      response = await callAI(settings, chatHistory);
+      response = await callAI(settings, chatHistory, callOpts);
+      if (!response || !response.choices || !response.choices[0] || !response.choices[0].message) {
+        throw _aiErr('parse');
+      }
       msg = response.choices[0].message;
     }
 
@@ -1289,20 +1634,20 @@ async function processAI(userText) {
     return { ok: true, msg: reply, chips: toolChips };
 
   } catch (err) {
-    console.error('AI Error:', err);
-    // Fallback to regex on API error
-    chatHistory.pop(); // remove failed user message
-    const fallback = await processRegex(userText);
-    const errDetail = err.message || String(err);
-    fallback.msg = '⚠️ ' + errDetail + '\n\n' + window.t('ai_fallback_msg') + '\n' + fallback.msg;
-    return fallback;
+    chatHistory.splice(cleanupFrom);
+    const info = _aiErrorInfo(err);
+    if (info.code !== 'aborted') {
+      try { console.warn('[chat] AI error:', info.code, err && err.status ? err.status : ''); } catch (e) {}
+    }
+    return _aiFailureResult(info, userText);
   }
 }
 
-async function callAI(settings, messages) {
+async function callAI(settings, messages, opts) {
+  opts = opts || {};
   // ── Anthropic (Claude) — different API format ──
   if (settings.provider === 'anthropic') {
-    return _callAnthropic(settings, messages);
+    return _callAnthropic(settings, messages, opts);
   }
 
   const headers = { 'Content-Type': 'application/json' };
@@ -1310,6 +1655,7 @@ async function callAI(settings, messages) {
   // All OpenAI-compatible providers use Bearer auth
   headers['Authorization'] = 'Bearer ' + settings.apiKey;
 
+  const streaming = _aiSupportsStreaming(settings) && !opts.noStream;
   const body = {
     model: settings.model,
     messages: messages,
@@ -1318,24 +1664,29 @@ async function callAI(settings, messages) {
     temperature: 0.3,
     max_tokens: 1024,
   };
+  if (streaming) body.stream = true;
 
   // Groq: disable parallel tool calls (not supported on all models)
   if (settings.provider === 'groq') {
     body.parallel_tool_calls = false;
   }
 
-  const resp = await fetch(settings.endpoint, {
+  const resp = await _aiFetchWithRetry(settings.endpoint, {
     method: 'POST',
     headers: headers,
-    body: JSON.stringify(body)
-  });
+    body: JSON.stringify(body),
+    signal: opts.signal
+  }, opts);
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error('API ' + resp.status + ': ' + errText.substring(0, 200));
+  if (streaming && _aiStreamResponse(resp)) {
+    return _aiReadOpenAIStream(resp, opts);
   }
 
-  return resp.json();
+  const data = await _aiReadJsonResponse(resp);
+  const payloadErr = _aiErrorFromPayload(data);
+  if (payloadErr) throw payloadErr;
+  if (!Array.isArray(data.choices) || !data.choices[0]) throw _aiErr('parse');
+  return data;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1412,8 +1763,10 @@ function _anthropicToOpenAI(anthropicResp) {
   return { choices: [{ message: msg }] };
 }
 
-async function _callAnthropic(settings, messages) {
+async function _callAnthropic(settings, messages, opts) {
+  opts = opts || {};
   var converted = _anthropicConvertMessages(messages);
+  var streaming = _aiSupportsStreaming(settings) && !opts.noStream;
 
   var body = {
     model: settings.model,
@@ -1423,8 +1776,9 @@ async function _callAnthropic(settings, messages) {
     messages: converted.messages
   };
   if (converted.system) body.system = converted.system;
+  if (streaming) body.stream = true;
 
-  var resp = await fetch(settings.endpoint, {
+  var resp = await _aiFetchWithRetry(settings.endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1432,15 +1786,18 @@ async function _callAnthropic(settings, messages) {
       'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true'
     },
-    body: JSON.stringify(body)
-  });
+    body: JSON.stringify(body),
+    signal: opts.signal
+  }, opts);
 
-  if (!resp.ok) {
-    var errText = await resp.text();
-    throw new Error('Anthropic ' + resp.status + ': ' + errText.substring(0, 200));
+  if (streaming && _aiStreamResponse(resp)) {
+    return _aiReadAnthropicStream(resp, opts);
   }
 
-  var data = await resp.json();
+  var data = await _aiReadJsonResponse(resp);
+  var payloadErr = _aiErrorFromPayload(data);
+  if (payloadErr) throw payloadErr;
+  if (!data || !Array.isArray(data.content)) throw _aiErr('parse');
   return _anthropicToOpenAI(data);
 }
 
@@ -1489,15 +1846,85 @@ function sendChatSuggestion(text) {
 }
 
 let chatBusy = false;
+let _aiAbortController = null;
 
-async function sendMsg() {
+function _ensureChatStopButton() {
+  let stop = document.getElementById('chat-stop');
+  if (stop) {
+    stop.onclick = stopAIResponse;
+    return stop;
+  }
+  const send = document.getElementById('chat-send');
+  if (!send || !send.parentNode) return null;
+  stop = document.createElement('button');
+  stop.id = 'chat-stop';
+  stop.type = 'button';
+  stop.className = 'chat-stop';
+  stop.hidden = true;
+  stop.textContent = t('ai_stop');
+  stop.setAttribute('aria-label', t('ai_stop'));
+  stop.onclick = stopAIResponse;
+  send.parentNode.insertBefore(stop, send);
+  return stop;
+}
+
+function _setChatStopVisible(visible) {
+  const stop = _ensureChatStopButton();
+  if (!stop) return;
+  stop.hidden = !visible;
+  stop.classList.toggle('is-visible', !!visible);
+  if (visible) {
+    const label = t('ai_stop');
+    stop.textContent = label;
+    stop.setAttribute('aria-label', label);
+  }
+}
+
+function stopAIResponse() {
+  if (_aiAbortController && !_aiAbortController.signal.aborted) {
+    try { _aiAbortController.abort(); } catch (e) {}
+  }
+}
+
+function _addRetryAction(retryText) {
+  const msgs = document.getElementById('chat-messages');
+  if (!msgs || !retryText) return null;
+  const row = document.createElement('div');
+  row.className = 'chat-retry-row';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'chat-retry-btn';
+  btn.textContent = t('ai_retry');
+  btn.setAttribute('aria-label', t('ai_retry'));
+  btn.addEventListener('click', function () {
+    if (chatBusy) return;
+    if (row.parentNode) row.parentNode.removeChild(row);
+    sendMsg(retryText);
+  });
+  row.appendChild(btn);
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+  return row;
+}
+
+async function sendMsg(textOverride) {
   if (chatBusy) return;
   const input = document.getElementById('chat-input');
-  const text = input.value.trim();
+  let text;
+  if (typeof textOverride === 'string') {
+    text = textOverride.trim();
+  } else {
+    text = input ? input.value.trim() : '';
+  }
   if (!text) return;
-  _pushChatHistory(text);
-  input.value = '';
-  input.style.height = 'auto';
+
+  if (typeof textOverride !== 'string') {
+    _pushChatHistory(text);
+    if (input) {
+      input.value = '';
+      input.style.height = 'auto';
+    }
+  }
   addMsg(text, true);
 
   // ── Try local command first (zero network calls) ──
@@ -1505,27 +1932,73 @@ async function sendMsg() {
   if (localResult) {
     addMsg(localResult.msg, false);
     addChatChips(localResult.chips);
-    chatBusy = false;
     return;
   }
 
   chatBusy = true;
+  const useAI = hasAIKey();
+  _setChatStopVisible(useAI);
   const typing = showTyping();
+  const msgs = document.getElementById('chat-messages');
+  let controller = null;
+  let liveEl = null;
+
+  const updateLive = function (accum) {
+    if (!liveEl) {
+      removeTyping();
+      liveEl = addMsg('', false);
+      if (liveEl) liveEl.classList.add('streaming');
+    }
+    if (liveEl) {
+      liveEl.innerHTML = formatMsg(accum || '');
+      if (msgs) msgs.scrollTop = msgs.scrollHeight;
+    }
+  };
 
   let result;
-  if (hasAIKey()) {
-    result = await processAI(text);
-  } else {
-    result = await processRegex(text);
+  try {
+    if (useAI) {
+      controller = new AbortController();
+      _aiAbortController = controller;
+      result = await processAI(text, { signal: controller.signal, onText: updateLive });
+    } else {
+      result = await processRegex(text);
+    }
+  } catch (err) {
+    result = _aiFailureResult(_aiErrorInfo(err), text);
+  } finally {
+    removeTyping();
+    chatBusy = false;
+    _setChatStopVisible(false);
+    if (_aiAbortController === controller) _aiAbortController = null;
   }
 
-  removeTyping();
-  chatBusy = false;
-  addMsg(result.msg, false);
+  if (!result) result = { ok: false, msg: t('ai_error_unknown') };
+
+  if (result.error === 'aborted') {
+    if (liveEl && liveEl.parentNode) {
+      const wrap = liveEl.parentNode;
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+    addMsg(result.msg, false);
+    addChatChips(result.chips);
+    return;
+  }
+
+  if (liveEl) {
+    liveEl.classList.remove('streaming');
+    liveEl.innerHTML = formatMsg(result.msg || '');
+  } else {
+    addMsg(result.msg || '', false);
+  }
   addChatChips(result && result.chips);
+  if (result && result.retryable && result.retryText) {
+    _addRetryAction(result.retryText);
+  }
 }
 
 document.getElementById('chat-send').onclick = sendMsg;
+_ensureChatStopButton();
 
 document.getElementById('chat-input').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); return; }
