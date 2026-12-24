@@ -1,5 +1,33 @@
 [
   {
+    "date": "2026-12-24",
+    "event": "Noticia de actualidad (formato noticia, tema economia) con mapa existente unemployment-world. Fuente primaria: INE, Contabilidad Nacional Trimestral del tercer trimestre de 2026 (23-12-2026): PIB +0,7% intertrimestral (misma tasa que T2 2026) y +2,7% interanual (frente a 2,6% en T2); demanda nacional 2,7 puntos y externa casi nula; consumo de los hogares +0,8% trimestral (+3,3% interanual, dos décimas menos); Administraciones Públicas +1,1% (+2,9% anual); formación bruta de capital -0,3% (+1,5% anual, 2,7 puntos menos); exportaciones +1,4% (+3,8% anual) e importaciones +1,2% (+4,1%); horas trabajadas +2,2% interanual; puestos equivalentes a tiempo completo +1,6%; productividad por puesto +1,2% y por hora trabajada +0,5%; remuneración de los asalariados +6,2% y remuneración media +3,8%. Revision al alza desde el avance del 0,6% publicado el 30-10-2026. Democrata (23-12-2026): Banco de Espana preve 2,6% en 2026 y 2,2% en 2027. El Mundo (24-12-2026): inflacion de noviembre bajo casi un punto pero por encima del 4%; BBVA Research (Situacion Espana, diciembre) avisa de que la inversion en maquinaria y equipo caera del 6,4% (2025) al 3,6% (2026) y 2,6% (2027) y cita sobre productividad y costes. Mapa unemployment-world (ILO Modelled estimates / ILOSTAT 2026 via World Bank SL.UEM.TOTL.ZS, dato 2025; 205 features, 181 paises con valor numerico): Espana 10,4% (puesto 35 de 181, primera de la UE), Finlandia 9,5%, Suecia 8,7%, Grecia 8,5%, Francia 7,5%, Italia 6,4%, Portugal 6,2%, Paises Bajos 3,9%, Alemania 3,7%, Estados Unidos 4,2%; maximos Suazilandia 34,2%, Sudafrica 32,4%, Yibuti 26,0%; minimos Catar 0,1%, Camboya 0,3%, Niger 0,4%; ratio propio Espana/Alemania 2,8x y +2,9 puntos sobre Francia. Ilustracion pixel art propia (barras + moneda). Sin pista editorial vigente para el 24-12; rotacion: ultimas dos piezas comparativa (23-12) y analisis (22-12), se elige noticia; ultimo tema tech, se elige economia.",
+    "type": "news",
+    "format": "noticia",
+    "topic": "economia",
+    "mapSlug": "unemployment-world",
+    "sourceUrls": [
+      "https://www.ine.es/dyngs/Prensa/en/CNTR3T26.htm",
+      "https://www.democrata.es/economia/pib-espana-tercer-trimestre-2026-crecimiento-ine/",
+      "https://www.democrata.es/en/economy/gdp-grew-0-7-in-the-third-quarter-a-tenth-more-than-expected/",
+      "https://www.elmundo.es/economia/2026/12/24/6b2bb60be85ece82108b457e.html"
+    ],
+    "translations": {
+      "es": {
+        "slug": "espana-revisa-pib-0-7-paro-10-4",
+        "url": "/news/espana-revisa-pib-0-7-paro-10-4/",
+        "title": "España revisa su PIB al 0,7% y el paro sigue en el 10,4%",
+        "description": "El INE revisa el PIB del tercer trimestre al 0,7% intertrimestral y al 2,7% anual. El mapa del paro de la OIT sitúa a España en el 10,4%, frente al 3,7% alemán."
+      },
+      "en": {
+        "slug": "spain-q3-gdp-0-7-unemployment-10-4",
+        "url": "/en/news/spain-q3-gdp-0-7-unemployment-10-4/",
+        "title": "Spain lifts Q3 GDP to 0.7% while unemployment stays at 10.4%",
+        "description": "Spain's Q3 GDP growth is revised up to 0.7% on the quarter and 2.7% on the year. The ILO unemployment map puts Spain at 10.4%, against 3.7% in Germany."
+      }
+    }
+  },
+  {
     "date": "2026-12-23",
     "event": "Análisis propio en formato comparativa (EE. UU. / China / Europa) sobre robotaxis con mapa nuevo robotaxis-world. Datos a 22-12-2026: suelo documentado de 10.068 robotaxis declarados (Waymo ~4.000; Pony.ai 2.768 a 30-09-2026; WeRide >2.300 a 31-10-2026; Tesla 1.000+ Cybercab en Texas; sin contar Baidu ni flotas menores). Baidu Apollo Go: 30 ciudades y >390 millones de km autónomos, sin flota pública. En Europa ninguna ciudad cobra viajes 100% sin conductor: Zagreb y Londres cobran con operador; España suma 97 autorizaciones L4 (62 Waymo + 35 AVOMO/Uber/WeRide); Madrid y Múnich apuntan a 2027; Barcelona queda fuera de los planes iniciales y solo tiene pruebas de barredora autónoma (FCC) y bus TMB (2025). Proyecciones citadas: Goldman Sachs 1 millón de vehículos en 2030 y 6 millones en 2035 (~415.000 M$ de mercado); McKinsey 1,0-2,5 millones y 190.000-430.000 M$ en 2035 (Europa 100.000-400.000 vehículos); Morgan Stanley ~2,5 millones en 2035; UBS EE. UU. <10.000 a finales de 2026 y ~600.000 en 2040. Tres gráficos SVG inline (flotas declaradas, ranking de 33 ciudades con la misma cifra del mapa y proyecciones), mapa interactivo y tablero europeo. Incluye Barcelona. Con pista editorial del 23-12; material preparado en autopilot/pistas/2026-12-23/.",
     "type": "news",
