@@ -468,6 +468,76 @@ const toolActions = {
     };
   },
 
+  get_map_features({ layer, geometry_type, query, limit, include_geometry } = {}) {
+    const entries = _aiCollectMapEntries();
+    const total = entries.length;
+    const layerFilter = layer ? String(layer).trim().toLowerCase() : '';
+    const typeFilter = geometry_type ? String(geometry_type).trim().toLowerCase() : '';
+    const textFilter = query ? String(query).trim().toLowerCase() : '';
+    const rawLimit = Number(limit);
+    const max = Math.max(1, Math.min(50, rawLimit > 0 ? Math.floor(rawLimit) : 20));
+
+    const matched = entries.filter(function (entry) {
+      const f = entry.feature || {};
+      const props = f.properties || {};
+      const geomType = String((f.geometry && f.geometry.type) || '');
+      if (layerFilter) {
+        const names = [entry.layer, props._manaGroupName, props._manaGroupId]
+          .filter(function (v) { return v != null && v !== ''; })
+          .map(function (v) { return String(v).toLowerCase(); });
+        if (!names.some(function (name) { return name === layerFilter || name.indexOf(layerFilter) !== -1; })) return false;
+      }
+      if (typeFilter) {
+        const wantedClass = _aiGeometryClass(typeFilter);
+        const matchesType = wantedClass !== 'other'
+          ? _aiGeometryClass(geomType) === wantedClass
+          : geomType.toLowerCase() === typeFilter;
+        if (!matchesType) return false;
+      }
+      if (textFilter) {
+        const name = String(props._manaName || props.name || '').toLowerCase();
+        const values = Object.keys(props)
+          .filter(function (key) { return key.charAt(0) !== '_' && key !== 'bbox'; })
+          .map(function (key) { return String(props[key] == null ? '' : props[key]); })
+          .join(' ')
+          .toLowerCase();
+        if (name.indexOf(textFilter) === -1 && values.indexOf(textFilter) === -1) return false;
+      }
+      return true;
+    });
+
+    const features = matched.slice(0, max).map(function (entry) {
+      const f = entry.feature || {};
+      const props = f.properties || {};
+      const propsOut = {};
+      Object.keys(props).forEach(function (key) {
+        if (key.charAt(0) === '_' || key === 'bbox') return;
+        if (Object.keys(propsOut).length >= 12) return;
+        let value = props[key];
+        if (typeof value === 'string') value = _aiTruncateText(value, 160);
+        else if (value && typeof value === 'object') value = _aiTruncateText(JSON.stringify(value), 160);
+        propsOut[key] = value;
+      });
+      const out = {
+        name: _aiTruncateText(props._manaName || props.name || window.t('generic_element'), 120),
+        type: (f.geometry && f.geometry.type) || 'Unknown',
+      };
+      if (entry.layer) out.layer = entry.layer;
+      out.properties = propsOut;
+      if (include_geometry) out.geometry = f.geometry || null;
+      return out;
+    });
+
+    return {
+      ok: true,
+      total: total,
+      matched: matched.length,
+      returned: features.length,
+      truncated: matched.length > features.length,
+      features: features,
+    };
+  },
+
   export_map({ format }) {
     const fmt = (format || 'geojson').toLowerCase();
     exportAs(fmt.includes('csv') ? 'csv' : fmt.includes('kml') ? 'kml' : fmt.includes('shp') ? 'shapefile' : 'geojson');
@@ -566,6 +636,7 @@ const AI_TOOLS = [
   { type:'function', function:{ name:'set_color', description:'Cambia el color de dibujo', parameters:{ type:'object', properties:{ color:{type:'string'}}, required:['color']}}},
   { type:'function', function:{ name:'set_marker_type', description:'Cambia el tipo de marcador', parameters:{ type:'object', properties:{ type:{type:'string',enum:['pin','circle','square','star']}}, required:['type']}}},
   { type:'function', function:{ name:'get_map_info', description:'Obtiene el estado actual del mapa', parameters:{ type:'object', properties:{}}}},
+  { type:'function', function:{ name:'get_map_features', description:'Amplía bajo demanda el contexto del mapa: devuelve features con propiedades (y geometría si se pide), filtrables por capa, tipo o texto', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa'}, geometry_type:{type:'string',enum:['Point','LineString','Polygon'],description:'Tipo de geometría'}, query:{type:'string',description:'Texto a buscar'}, limit:{type:'number',description:'Máximo de features (1-50)'}, include_geometry:{type:'boolean',description:'Incluir geometría completa'}}, required:[]}}},
   { type:'function', function:{ name:'export_map', description:'Exporta el mapa en un formato', parameters:{ type:'object', properties:{ format:{type:'string',enum:['geojson','csv','kml','shapefile']}}, required:['format']}}},
   { type:'function', function:{ name:'add_multiple_points', description:'Añade varios puntos a la vez', parameters:{ type:'object', properties:{ places:{type:'array',items:{type:'string'},description:'Lista de lugares'}, color:{type:'string'}}, required:['places']}}},
 ];
@@ -877,6 +948,183 @@ async function processRegexIntent(cmd) {
 // ═══════════════════════════════════════════════════════════════
 // AI CHAT (OpenAI-compatible with function calling)
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+// AI-07: COMPACT MAP CONTEXT (bounded) + ON-DEMAND EXPANSION
+// ═══════════════════════════════════════════════════════════════
+const AI_MAP_CONTEXT_SAMPLE_SIZE = 5;
+const AI_MAP_CONTEXT_MAX_LAYERS = 12;
+
+function _aiTruncateText(value, max) {
+  var text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  var limit = max || 80;
+  if (text.length > limit) text = text.slice(0, Math.max(0, limit - 1)) + '…';
+  return text;
+}
+
+function _aiGeometryClass(type) {
+  var t = String(type || '');
+  if (/point/i.test(t)) return 'point';
+  if (/line/i.test(t)) return 'line';
+  if (/polygon/i.test(t)) return 'polygon';
+  return 'other';
+}
+
+function _aiMapTitle() {
+  try {
+    if (typeof getProjectName === 'function') {
+      var name = getProjectName();
+      if (name) return _aiTruncateText(name, 100);
+    }
+  } catch (e) {}
+  var input = typeof document !== 'undefined' ? document.getElementById('project-name-input') : null;
+  var value = input && input.value ? input.value.trim() : '';
+  if (value) return _aiTruncateText(value, 100);
+  try { return _aiTruncateText(window.t('map_name_placeholder'), 100); } catch (e) { return ''; }
+}
+
+function _aiFeatureLayerName(feature) {
+  var props = (feature && feature.properties) || {};
+  if (props._manaGroupName) return _aiTruncateText(props._manaGroupName, 60);
+  if (props._manaGroupId != null && typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta[props._manaGroupId]) {
+    return _aiTruncateText(_manaGroupMeta[props._manaGroupId].name || String(props._manaGroupId), 60);
+  }
+  return '';
+}
+
+function _aiCollectMapEntries() {
+  // La fuente de verdad es getCurrentGeoJSON(); si hay grupos, se etiqueta cada
+  // feature con su capa usando el mismo orden de drawnItems.
+  var features = [];
+  try {
+    if (typeof getCurrentGeoJSON === 'function') {
+      var geo = getCurrentGeoJSON();
+      if (geo && Array.isArray(geo.features)) features = geo.features;
+    }
+  } catch (e) {}
+
+  // Respaldo para entornos donde drawnItems existe pero no getCurrentGeoJSON.
+  if (!features.length) {
+    try {
+      if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+        drawnItems.eachLayer(function (layer) {
+          if (!layer || typeof layer.toGeoJSON !== 'function') return;
+          try {
+            var f = layer.toGeoJSON();
+            if (!f || !f.geometry) return;
+            f.properties = f.properties || {};
+            if (!f.properties._manaName && !f.properties.name && layer._manaName) {
+              f.properties._manaName = layer._manaName;
+            }
+            features.push(f);
+          } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  }
+
+  var drawnLayerNames = [];
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+      drawnItems.eachLayer(function (layer) {
+        var name = '';
+        if (layer && layer._manaGroupName) name = layer._manaGroupName;
+        else if (layer && layer._manaGroupId != null && typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta[layer._manaGroupId]) {
+          name = _manaGroupMeta[layer._manaGroupId].name || String(layer._manaGroupId);
+        }
+        drawnLayerNames.push(_aiTruncateText(name, 60));
+      });
+    }
+  } catch (e) {}
+
+  var sameShape = drawnLayerNames.length === features.length;
+  return features.map(function (feature, index) {
+    var layer = _aiFeatureLayerName(feature) || (sameShape ? drawnLayerNames[index] : '');
+    return { feature: feature, layer: layer || '' };
+  });
+}
+
+function buildCompactMapContext() {
+  var entries = _aiCollectMapEntries();
+  var typeCounts = {};
+  var kindCounts = { point: 0, line: 0, polygon: 0 };
+  entries.forEach(function (entry) {
+    var type = (entry.feature && entry.feature.geometry && entry.feature.geometry.type) || 'Unknown';
+    typeCounts[type] = (typeCounts[type] || 0) + 1;
+    var kind = _aiGeometryClass(type);
+    if (Object.prototype.hasOwnProperty.call(kindCounts, kind)) kindCounts[kind]++;
+  });
+
+  var layers = [];
+  var activeLayer = null;
+  var layersTruncated = false;
+  try {
+    if (typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta) {
+      Object.keys(_manaGroupMeta).forEach(function (gid) {
+        var meta = _manaGroupMeta[gid] || {};
+        var info = {
+          name: _aiTruncateText(meta.name || ('#' + gid), 60),
+          type: _aiGeometryClass(meta.geometryType || ''),
+          count: Array.isArray(meta.allLayers) ? meta.allLayers.length : 0,
+          visible: meta.visible !== false,
+        };
+        var isActive = typeof _activeGroupId !== 'undefined' && _activeGroupId != null && String(_activeGroupId) === String(gid);
+        if (isActive) {
+          info.active = true;
+          activeLayer = info.name;
+        }
+        if (layers.length < AI_MAP_CONTEXT_MAX_LAYERS) layers.push(info);
+        else layersTruncated = true;
+      });
+    }
+  } catch (e) {}
+
+  // Sin metadatos de grupo, agrupa por el nombre de capa que traigan las features.
+  if (!layers.length) {
+    var derived = {};
+    entries.forEach(function (entry) {
+      if (!entry.layer) return;
+      derived[entry.layer] = (derived[entry.layer] || 0) + 1;
+    });
+    Object.keys(derived).forEach(function (name) {
+      if (layers.length < AI_MAP_CONTEXT_MAX_LAYERS) layers.push({ name: _aiTruncateText(name, 60), count: derived[name] });
+      else layersTruncated = true;
+    });
+  }
+
+  var sample = entries.slice(0, AI_MAP_CONTEXT_SAMPLE_SIZE).map(function (entry) {
+    var f = entry.feature || {};
+    var props = f.properties || {};
+    var item = {
+      name: _aiTruncateText(props._manaName || props.name || window.t('generic_element'), 60),
+      type: (f.geometry && f.geometry.type) || 'Unknown',
+    };
+    if (entry.layer) item.layer = entry.layer;
+    return item;
+  });
+
+  var summary = {
+    title: _aiMapTitle(),
+    total: entries.length,
+    counts: kindCounts,
+    types: typeCounts,
+    layers: layers,
+    activeLayer: activeLayer,
+    sample: sample,
+    expandTool: 'get_map_features',
+  };
+  if (layersTruncated) summary.layersTruncated = true;
+  if (entries.length > sample.length) summary.sampleTruncated = true;
+  return summary;
+}
+
+function _aiDynamicSystemPrompt() {
+  var mapContext = '{}';
+  try { mapContext = JSON.stringify(buildCompactMapContext()); } catch (e) {}
+  var expandHint = window.t('ai_map_context_expand') || '';
+  return SYSTEM_PROMPT + '\n\n' + window.t('ai_tone_persona') + '\n\n' +
+    window.t('ai_map_context') + mapContext + (expandHint ? ' ' + expandHint : '');
+}
+
 function _parseToolArgs(raw) {
   if (raw == null || raw === '') return { ok: true, args: {} };
   if (typeof raw === 'object' && !Array.isArray(raw)) return { ok: true, args: raw };
@@ -894,10 +1142,8 @@ function _parseToolArgs(raw) {
 async function processAI(userText) {
   const settings = manaSettings();
 
-  // P1.3: Update system prompt with current map state
-  const mapContext = typeof getCurrentGeoJSON === 'function' ? JSON.stringify(getCurrentGeoJSON()) : '{}';
-  const dynamicSystem = SYSTEM_PROMPT + '\n\n' + window.t('ai_tone_persona') + '\n\n' + window.t('ai_map_context') + mapContext + '. Pots fer refer\u00E8ncia a elements existents.';
-  chatHistory[0] = { role: 'system', content: dynamicSystem };
+  // AI-07: resumen compacto del mapa; el detalle completo se pide bajo demanda.
+  chatHistory[0] = { role: 'system', content: _aiDynamicSystemPrompt() };
 
   chatHistory.push({ role: 'user', content: userText });
 
@@ -934,6 +1180,8 @@ async function processAI(userText) {
         });
       }
 
+      // Refresca el resumen compacto tras las mutaciones de las tools.
+      chatHistory[0] = { role: 'system', content: _aiDynamicSystemPrompt() };
       response = await callAI(settings, chatHistory);
       msg = response.choices[0].message;
     }

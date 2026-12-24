@@ -724,3 +724,170 @@ test('AI-05: Anthropic adapter groups tool results into one user message and tol
   expect(r.messages[2].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_1', content: '{"ok":true}' });
   expect(r.messages[2].content[1]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_2', content: '{"ok":false}' });
 });
+
+test('AI-07: compact map context keeps the system prompt bounded and still cites map state', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    const input = document.createElement('input');
+    input.id = 'project-name-input';
+    input.value = 'Mapa de prueba';
+    document.body.appendChild(input);
+
+    const features = [];
+    for (let i = 0; i < 300; i++) {
+      const type = i < 250 ? 'Point' : (i < 290 ? 'LineString' : 'Polygon');
+      const geometry = type === 'Point'
+        ? { type, coordinates: [i % 180 - 90, i % 80 - 40] }
+        : { type, coordinates: [[[0, 0], [1, 1], [1, 0], [0, 0]]] };
+      features.push({
+        type: 'Feature',
+        properties: { _manaName: 'Feature ' + i, name: 'Feature ' + i, Dato: i },
+        geometry,
+      });
+    }
+    window.getCurrentGeoJSON = () => ({ type: 'FeatureCollection', features: features });
+    window._manaGroupMeta = {
+      1: { name: 'Puntos', geometryType: 'point', allLayers: new Array(250).fill({}), visible: true },
+      2: { name: 'Rutas', geometryType: 'line', allLayers: new Array(40).fill({}), visible: true },
+      3: { name: 'Zonas', geometryType: 'polygon', allLayers: new Array(10).fill({}), visible: true },
+    };
+    window._activeGroupId = 2;
+
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'openai',
+      apiKey: btoa('test-key'),
+      model: 'gpt-4o-mini',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+    }));
+
+    const payloads = [];
+    let call = 0;
+    window.fetch = async function (url, opts) {
+      payloads.push(JSON.parse(opts.body));
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            choices: [{
+              message: {
+                role: 'assistant',
+                content: null,
+                tool_calls: [{
+                  id: 'call_features',
+                  type: 'function',
+                  function: { name: 'get_map_features', arguments: '{"limit":2}' },
+                }],
+              },
+            }],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { role: 'assistant', content: 'Hay 300 features en el mapa' } }],
+        }),
+      };
+    };
+
+    const result = await processAI('¿Qué hay en el mapa?');
+    return {
+      result,
+      payloads,
+      summary: buildCompactMapContext(),
+    };
+  });
+
+  expect(r.result.ok, JSON.stringify(r.result)).toBe(true);
+  expect(r.payloads.length).toBeGreaterThanOrEqual(2);
+
+  const firstSystem = r.payloads[0].messages[0].content;
+  const secondSystem = r.payloads[1].messages[0].content;
+  expect(firstSystem.length).toBeLessThan(8000);
+  expect(secondSystem.length).toBeLessThan(8000);
+  expect(firstSystem).toContain('Mapa de prueba');
+  expect(firstSystem).toContain('"total":300');
+  expect(firstSystem).toContain('Puntos');
+  expect(firstSystem).toContain('Rutas');
+  expect(firstSystem).toContain('Zonas');
+  expect(firstSystem).toContain('"activeLayer":"Rutas"');
+  expect(firstSystem).toContain('Feature 0');
+  expect(firstSystem).not.toContain('Feature 299');
+  expect(firstSystem).not.toContain('"coordinates"');
+
+  expect(r.summary.total).toBe(300);
+  expect(r.summary.counts).toEqual({ point: 250, line: 40, polygon: 10 });
+  expect(r.summary.types).toMatchObject({ Point: 250, LineString: 40, Polygon: 10 });
+  expect(r.summary.activeLayer).toBe('Rutas');
+  expect(r.summary.sample).toHaveLength(5);
+  expect(r.summary.sampleTruncated).toBe(true);
+  expect(r.summary.expandTool).toBe('get_map_features');
+});
+
+test('AI-07: get_map_features expands map detail on demand with filters and limit', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(() => {
+    window.getCurrentGeoJSON = () => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { _manaName: 'Madrid', name: 'Madrid', Poblacion: 3.3, _manaGroupName: 'Ciudades' },
+          geometry: { type: 'Point', coordinates: [-3.7, 40.4] },
+        },
+        {
+          type: 'Feature',
+          properties: { _manaName: 'Roma', name: 'Roma', Poblacion: 2.8, _manaGroupName: 'Ciudades' },
+          geometry: { type: 'Point', coordinates: [12.5, 41.9] },
+        },
+        {
+          type: 'Feature',
+          properties: { _manaName: 'Ruta Madrid-Roma', name: 'Ruta Madrid-Roma', _manaGroupName: 'Rutas' },
+          geometry: { type: 'LineString', coordinates: [[-3.7, 40.4], [12.5, 41.9]] },
+        },
+        {
+          type: 'Feature',
+          properties: { _manaName: 'Zona norte', name: 'Zona norte', _manaGroupName: 'Zonas' },
+          geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 1], [1, 0], [0, 0]]] },
+        },
+      ],
+    });
+
+    return {
+      hasTool: AI_TOOLS.some((tool) => tool.function && tool.function.name === 'get_map_features'),
+      all: toolActions.get_map_features({}),
+      byQuery: toolActions.get_map_features({ query: '2.8' }),
+      byType: toolActions.get_map_features({ geometry_type: 'Polygon' }),
+      byLayer: toolActions.get_map_features({ layer: 'Ciudades' }),
+      limited: toolActions.get_map_features({ limit: 1 }),
+      withGeometry: toolActions.get_map_features({ query: 'Roma', include_geometry: true }),
+    };
+  });
+
+  expect(r.hasTool).toBe(true);
+  expect(r.all.ok).toBe(true);
+  expect(r.all.total).toBe(4);
+  expect(r.all.returned).toBe(4);
+  expect(r.all.features[0]).toMatchObject({ name: 'Madrid', type: 'Point', layer: 'Ciudades' });
+  expect(r.all.features[0].properties).toMatchObject({ name: 'Madrid', Poblacion: 3.3 });
+  expect(r.all.features[0].properties._manaName).toBeUndefined();
+
+  expect(r.byQuery.total).toBe(4);
+  expect(r.byQuery.matched).toBe(1);
+  expect(r.byQuery.features[0].name).toBe('Roma');
+
+  expect(r.byType.total).toBe(4);
+  expect(r.byType.matched).toBe(1);
+  expect(r.byType.features[0]).toMatchObject({ name: 'Zona norte', type: 'Polygon' });
+
+  expect(r.byLayer.returned).toBe(2);
+  expect(r.byLayer.features.map((f) => f.name)).toEqual(['Madrid', 'Roma']);
+
+  expect(r.limited.returned).toBe(1);
+  expect(r.limited.truncated).toBe(true);
+
+  expect(r.withGeometry.features[0].geometry.type).toBe('Point');
+});
