@@ -357,8 +357,12 @@ function hexToKmlColor(hex, alpha) {
 function exportAs(fmt) {
   document.querySelectorAll(".drop-menu").forEach(function(x) { x.classList.remove("open"); });
   var geo = getEnrichedGeoJSON();
-  if (!geo.features.length) { manaAlert(t('export_no_elements'), "warning"); return; }
+  if (!geo.features.length) {
+    manaAlert(t('export_no_elements'), "warning");
+    return { ok: false, reason: "empty", format: fmt, count: 0, msg: t('export_no_elements') };
+  }
   var prefix = (typeof getProjectName === "function") ? getProjectName() : "mana-maps";
+  var count = geo.features.length;
   if (fmt === "geojson") {
     // Strip internal _-prefixed keys from properties for clean GeoJSON export
     var cleanGeo = JSON.parse(JSON.stringify(geo));
@@ -366,11 +370,22 @@ function exportAs(fmt) {
       var p = f.properties || {};
       Object.keys(p).forEach(function(k) { if (k.charAt(0) === "_") delete p[k]; });
     });
-    return dl(JSON.stringify(cleanGeo, null, 2), prefix + ".geojson", "application/json");
+    dl(JSON.stringify(cleanGeo, null, 2), prefix + ".geojson", "application/json");
+    return { ok: true, format: fmt, count: count, filename: prefix + ".geojson" };
   }
-  if (fmt === "csv") return exportCSV(geo, prefix);
-  if (fmt === "kml") return exportKMZ(geo, prefix);
-  if (fmt === "shapefile") return exportShapefile(geo, prefix);
+  if (fmt === "csv") {
+    exportCSV(geo, prefix);
+    return { ok: true, format: fmt, count: count, filename: prefix + ".csv" };
+  }
+  if (fmt === "kml") {
+    exportKMZ(geo, prefix);
+    return { ok: true, format: fmt, count: count, filename: prefix + ".kmz" };
+  }
+  if (fmt === "shapefile") {
+    exportShapefile(geo, prefix);
+    return { ok: true, format: fmt, count: count, filename: prefix + ".zip" };
+  }
+  return { ok: false, reason: "format", format: fmt, count: count, msg: t('export_unavailable') };
 }
 
 function dl(content, filename, mime, isBlob) {

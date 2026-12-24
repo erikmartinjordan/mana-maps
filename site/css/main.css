@@ -2323,6 +2323,16 @@ select.ai-input{cursor:pointer;appearance:auto;}
   font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;transition:background .12s,border-color .12s;}
 .chat-suggestion:hover{background:var(--blue);color:white;border-color:var(--blue);}
 
+/* ── AI-08: Action chips (resultado real de cada acción) ── */
+.chat-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 2px;max-width:92%;}
+.chat-chip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:50px;
+  border:0.5px solid var(--border);background:var(--surface-2);color:var(--text-2);
+  font-size:11px;font-weight:600;line-height:1.4;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.chat-chip.is-ok{border-color:rgba(16,185,129,.35);color:var(--green);}
+.chat-chip.is-error{border-color:rgba(239,68,68,.4);color:var(--red);}
+.chat-chip.is-info{color:var(--text-2);}
+
 /* ── P2.9: 2D/3D transition ── */
 #map,#globe{transition:opacity 0.2s ease;}
 

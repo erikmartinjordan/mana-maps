@@ -158,6 +158,35 @@ function extractColorFromText(text) {
   return { color: null, cleaned: src, name: null };
 }
 
+// AI-08: resumen visible y objetivo de cada acción ejecutada por el chat.
+function _aiChip(label, tone) {
+  return { label: String(label == null ? '' : label), tone: tone || 'ok' };
+}
+
+function _aiToolLabel(tool) {
+  const key = String(tool || '').toLowerCase();
+  if (key === 'point' || key === 'punto') return t('geom_point');
+  if (key === 'line' || key === 'línea' || key === 'linea') return t('draw_line_label');
+  if (key === 'polygon' || key === 'polígono' || key === 'poligono') return t('draw_polygon_label');
+  if (key === 'ruler' || key === 'regla' || key === 'medir') return t('tool_ruler_label');
+  return String(tool || '');
+}
+
+function _aiMarkerLabel(type) {
+  const key = 'marker_' + String(type || 'pin');
+  const label = t(key);
+  return label === key ? String(type || '') : label;
+}
+
+function _aiFormatDuration(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  if (h && rest) return h + ' h ' + rest + ' min';
+  if (h) return h + ' h';
+  return rest + ' min';
+}
+
 function splitCommandClauses(raw) {
   return String(raw || '').split(/\s+(?:y|and)\s+|[,;]\s*/i).map(s => s.trim()).filter(Boolean);
 }
@@ -189,7 +218,7 @@ function parseLocalCommand(text) {
     if (swatch) setDrawColor(localColor.hex, swatch);
     else { drawColor = localColor.hex; document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s.dataset.color === localColor.hex)); }
     const displayName = LANG === 'en' ? localColor.en : localColor.name;
-    return { ok: true, msg: t('local_color_changed') + ' ' + displayName + '.' };
+    return { ok: true, msg: t('local_color_changed') + ' ' + displayName + '.', chips: [_aiChip(t('chip_color', { color: displayName }))] };
   }
 
   // ── MARKER TYPE COMMANDS ──
@@ -197,38 +226,39 @@ function parseLocalCommand(text) {
   if (markerTypeCmd) {
     const el = document.querySelector('[data-mtype="' + markerTypeCmd + '"]');
     if (el) setMarkerType(markerTypeCmd, el);
-    return { ok: true, msg: t('local_marker_changed') + ' ' + markerTypeCmd + '.' };
+    return { ok: true, msg: t('local_marker_changed') + ' ' + markerTypeCmd + '.', chips: [_aiChip(t('chip_marker', { type: _aiMarkerLabel(markerTypeCmd) }))] };
   }
 
   // ── TOOL ACTIVATION ──
-  if (/^(punto|point|pin)$/i.test(cl)) { setTool('point'); return { ok: true, msg: t('local_tool_point') }; }
-  if (/^(l[íi]nea|linea|line)$/i.test(cl)) { setTool('line'); return { ok: true, msg: t('local_tool_line') }; }
-  if (/^(pol[íi]gono|poligono|polygon)$/i.test(cl)) { setTool('polygon'); return { ok: true, msg: t('local_tool_polygon') }; }
-  if (/^(regla|ruler|medir|measure)$/i.test(cl)) { setTool('ruler'); return { ok: true, msg: t('local_tool_ruler') }; }
+  if (/^(punto|point|pin)$/i.test(cl)) { setTool('point'); return { ok: true, msg: t('local_tool_point'), chips: [_aiChip(t('chip_tool', { tool: _aiToolLabel('point') }))] }; }
+  if (/^(l[íi]nea|linea|line)$/i.test(cl)) { setTool('line'); return { ok: true, msg: t('local_tool_line'), chips: [_aiChip(t('chip_tool', { tool: _aiToolLabel('line') }))] }; }
+  if (/^(pol[íi]gono|poligono|polygon)$/i.test(cl)) { setTool('polygon'); return { ok: true, msg: t('local_tool_polygon'), chips: [_aiChip(t('chip_tool', { tool: _aiToolLabel('polygon') }))] }; }
+  if (/^(regla|ruler|medir|measure)$/i.test(cl)) { setTool('ruler'); return { ok: true, msg: t('local_tool_ruler'), chips: [_aiChip(t('chip_ruler'))] }; }
 
   // ── BASEMAP COMMANDS ──
   const viewCmd = matchViewCommand(cl);
-  if (viewCmd === 'satellite') { setBaseLayer('satellite'); return { ok: true, msg: t('local_view_sat') }; }
-  if (viewCmd === 'globe') { setBaseLayer('globe'); return { ok: true, msg: t('local_view_globe') }; }
-  if (viewCmd === 'map') { setBaseLayer('map'); return { ok: true, msg: t('local_view_map') }; }
+  if (viewCmd === 'satellite') { setBaseLayer('satellite'); return { ok: true, msg: t('local_view_sat'), chips: [_aiChip(t('chip_view_satellite'))] }; }
+  if (viewCmd === 'globe') { setBaseLayer('globe'); return { ok: true, msg: t('local_view_globe'), chips: [_aiChip(t('chip_view_globe'))] }; }
+  if (viewCmd === 'map') { setBaseLayer('map'); return { ok: true, msg: t('local_view_map'), chips: [_aiChip(t('chip_view_map'))] }; }
 
   // ── MAP CONTROL COMMANDS ──
   if (/limpiar|borrar todo|clear all|delete all/i.test(cl)) {
     // clearAll() pide confirmación: devuelve la promesa para que sendMsg la espere.
     return toolActions.clear_map();
   }
-  if (/zoom.*(in|acercar|\+)|acercar zoom/i.test(cl)) { map.zoomIn(); return { ok: true, msg: t('local_zoom_in') }; }
-  if (/zoom.*(out|alejar|-)|alejar zoom/i.test(cl)) { map.zoomOut(); return { ok: true, msg: t('local_zoom_out') }; }
+  if (/zoom.*(in|acercar|\+)|acercar zoom/i.test(cl)) { map.zoomIn(); return { ok: true, msg: t('local_zoom_in'), chips: [_aiChip(t('chip_zoom', { value: '+' }))] }; }
+  if (/zoom.*(out|alejar|-)|alejar zoom/i.test(cl)) { map.zoomOut(); return { ok: true, msg: t('local_zoom_out'), chips: [_aiChip(t('chip_zoom', { value: '−' }))] }; }
   if (/^(centrar|ajustar|fit bounds)$/i.test(cl)) {
     try { map.fitBounds(drawnItems.getBounds(), { padding: [30, 30] }); } catch(e) {}
-    return { ok: true, msg: t('local_fit_bounds') };
+    return { ok: true, msg: t('local_fit_bounds'), chips: [_aiChip(t('chip_fit_bounds'))] };
   }
 
   // ── EXPORT COMMANDS ──
-  if (/exporta.*(geojson)/i.test(cl)) { exportAs('geojson'); return { ok: true, msg: '✅ Mapa exportado como GeoJSON.' }; }
-  if (/exporta.*(csv)/i.test(cl)) { exportAs('csv'); return { ok: true, msg: '✅ Mapa exportado como CSV.' }; }
-  if (/exporta.*(kml)/i.test(cl)) { exportAs('kml'); return { ok: true, msg: '✅ Mapa exportado como KML.' }; }
-  if (/exporta.*(shape|shp)/i.test(cl)) { exportAs('shapefile'); return { ok: true, msg: '✅ Mapa exportado como Shapefile.' }; }
+  // Delega en export_map para informar del resultado real (p. ej. mapa vacío).
+  if (/exporta.*(geojson)/i.test(cl)) return toolActions.export_map({ format: 'geojson' });
+  if (/exporta.*(csv)/i.test(cl)) return toolActions.export_map({ format: 'csv' });
+  if (/exporta.*(kml)/i.test(cl)) return toolActions.export_map({ format: 'kml' });
+  if (/exporta.*(shape|shp)/i.test(cl)) return toolActions.export_map({ format: 'shapefile' });
 
   // No match → continue with AI/geocoder
   return null;
@@ -301,7 +331,7 @@ function _aiMutate(mutate) {
 const toolActions = {
   async add_point({ place, color, name }) {
     const res = await geocode(place);
-    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}) };
+    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
     const ll = [+res[0].lat, +res[0].lon];
     const c = resolveColor(color);
     const label = name || res[0].display_name.split(',')[0];
@@ -312,13 +342,13 @@ const toolActions = {
       m.bindPopup('<strong>' + escapeHtml(label) + '</strong>');
       addDrawnLayerToGroup(m);
       map.setView(ll, 13);
-      return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll };
+      return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll, chips: [_aiChip(t('chip_point_added', {label: label}))] };
     });
   },
 
   async draw_line({ from, to, color }) {
     const [r1, r2] = await Promise.all([geocode(from), geocode(to)]);
-    if (!r1.length || !r2.length) return { ok: false, msg: t('ai_place_not_found') };
+    if (!r1.length || !r2.length) return { ok: false, msg: t('ai_place_not_found'), chips: [_aiChip(t('chip_place_not_found'), 'error')] };
     const ll1 = [+r1[0].lat, +r1[0].lon], ll2 = [+r2[0].lat, +r2[0].lon];
     const c = resolveColor(color);
     return _aiMutate(() => {
@@ -326,13 +356,13 @@ const toolActions = {
       line._manaName = from + ' → ' + to;
       addDrawnLayerToGroup(line);
       map.fitBounds(line.getBounds(), { padding: [40, 40] });
-      return { ok: true, msg: t('ai_line_drawn', {from: from, to: to}) };
+      return { ok: true, msg: t('ai_line_drawn', {from: from, to: to}), chips: [_aiChip(t('chip_line_drawn', {from: from, to: to}))] };
     });
   },
 
   async draw_polygon({ place, color, radius_km }) {
     const res = await geocode(place);
-    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}) };
+    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
     const lat = +res[0].lat, lng = +res[0].lon;
     const r = (radius_km || 5) * 1000;
     const c = resolveColor(color);
@@ -341,36 +371,36 @@ const toolActions = {
       circle._manaName = place + ' (' + (radius_km || 5) + ' km)';
       addDrawnLayerToGroup(circle);
       map.fitBounds(circle.getBounds());
-      return { ok: true, msg: t('ai_area_drawn', {radius: (radius_km || 5), place: place}) };
+      return { ok: true, msg: t('ai_area_drawn', {radius: (radius_km || 5), place: place}), chips: [_aiChip(t('chip_area_drawn', {radius: (radius_km || 5), place: place}))] };
     });
   },
 
   async center_map({ place, zoom }) {
     const res = await geocode(place);
-    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}) };
+    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
     map.setView([+res[0].lat, +res[0].lon], zoom || 12);
-    return { ok: true, msg: t('ai_centered', {place: place}) };
+    return { ok: true, msg: t('ai_centered', {place: place}), chips: [_aiChip(t('chip_centered', {place: place}))] };
   },
 
   async search_places({ query, limit }) {
     const res = await searchPlaces(query, limit || 5);
-    if (!res.length) return { ok: false, msg: t('ai_no_results', {query: query}) };
+    if (!res.length) return { ok: false, msg: t('ai_no_results', {query: query}), chips: [_aiChip(t('chip_no_results', {query: query}), 'error')] };
     const items = res.map((r, i) => (i + 1) + '. ' + r.display_name.substring(0, 80));
-    return { ok: true, msg: 'Resultados:\n' + items.join('\n'), results: res };
+    return { ok: true, msg: 'Resultados:\n' + items.join('\n'), results: res, chips: [_aiChip(t('chip_search', {count: res.length, query: query}))] };
   },
 
   async get_location_info({ place }) {
     const res = await geocode(place);
-    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}) };
+    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
     const r = res[0];
-    return { ok: true, msg: '**' + r.display_name + '**\nLat: ' + (+r.lat).toFixed(5) + ', Lng: ' + (+r.lon).toFixed(5) + '\nTipo: ' + (r.type || r.class || '-') };
+    return { ok: true, msg: '**' + r.display_name + '**\nLat: ' + (+r.lat).toFixed(5) + ', Lng: ' + (+r.lon).toFixed(5) + '\nTipo: ' + (r.type || r.class || '-'), chips: [_aiChip(t('chip_location', {place: place}))] };
   },
 
   set_baselayer({ type }) {
-    const t = type.toLowerCase();
-    if (t.includes('sat')) { setBaseLayer('satellite'); return { ok: true, msg: window.t('ai_view_satellite') }; }
-    if (t.includes('glob') || t.includes('3d')) { setBaseLayer('globe'); return { ok: true, msg: window.t('ai_view_globe') }; }
-    setBaseLayer('map'); return { ok: true, msg: window.t('ai_view_map') };
+    const key = String(type || '').toLowerCase();
+    if (key.includes('sat')) { setBaseLayer('satellite'); return { ok: true, msg: window.t('ai_view_satellite'), chips: [_aiChip(window.t('chip_view_satellite'))] }; }
+    if (key.includes('glob') || key.includes('3d')) { setBaseLayer('globe'); return { ok: true, msg: window.t('ai_view_globe'), chips: [_aiChip(window.t('chip_view_globe'))] }; }
+    setBaseLayer('map'); return { ok: true, msg: window.t('ai_view_map'), chips: [_aiChip(window.t('chip_view_map'))] };
   },
 
   async clear_map() {
@@ -378,12 +408,12 @@ const toolActions = {
     // features, _manaGroupMeta, etiquetas, WMS, contadores y nombre de proyecto.
     if (typeof clearAll === 'function') {
       const cleared = await clearAll();
-      if (cleared === false) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled') };
-      return { ok: true, msg: window.t('ai_map_cleared') };
+      if (cleared === false) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled'), chips: [_aiChip(window.t('chip_clear_cancelled'), 'info')] };
+      return { ok: true, msg: window.t('ai_map_cleared'), chips: [_aiChip(window.t('chip_map_cleared'))] };
     }
     if (typeof manaConfirm === 'function') {
       const ok = await manaConfirm(window.t('modal_clear_confirm'));
-      if (!ok) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled') };
+      if (!ok) return { ok: false, cancelled: true, msg: window.t('ai_clear_cancelled'), chips: [_aiChip(window.t('chip_clear_cancelled'), 'info')] };
     }
     return _aiMutate(() => {
       drawnItems.clearLayers();
@@ -406,7 +436,7 @@ const toolActions = {
       const projInput = document.getElementById('project-name-input');
       if (projInput) projInput.value = '';
       if (typeof setProjectName === 'function') setProjectName('');
-      return { ok: true, msg: window.t('ai_map_cleared') };
+      return { ok: true, msg: window.t('ai_map_cleared'), chips: [_aiChip(window.t('chip_map_cleared'))] };
     });
   },
 
@@ -414,21 +444,23 @@ const toolActions = {
     if (level) map.setZoom(level);
     else if (direction === 'in') map.zoomIn(2);
     else map.zoomOut(2);
-    return { ok: true, msg: window.t('ai_zoom') + ' ' + (direction || window.t('ai_zoom_level') + ' ' + level) + ' ✓' };
+    const value = level ? String(level) : (direction === 'in' ? '+' : direction === 'out' ? '−' : String(direction || ''));
+    return { ok: true, msg: window.t('ai_zoom') + ' ' + (direction || window.t('ai_zoom_level') + ' ' + level) + ' ✓', chips: [_aiChip(window.t('chip_zoom', {value: value}))] };
   },
 
   measure_distance() {
     setTool('ruler');
-    return { ok: true, msg: window.t('ai_ruler_activated') };
+    return { ok: true, msg: window.t('ai_ruler_activated'), chips: [_aiChip(window.t('chip_ruler'))] };
   },
 
   set_draw_tool({ tool }) {
-    const t = tool.toLowerCase();
-    if (t.includes('punto') || t === 'point') setTool('point');
-    else if (t.includes('lín') || t.includes('line')) setTool('line');
-    else if (t.includes('polí') || t.includes('polygon')) setTool('polygon');
-    else if (t.includes('regla') || t.includes('ruler') || t.includes('medir')) setTool('ruler');
-    return { ok: true, msg: window.t('ai_tool_activated', {tool: tool}) };
+    const key = String(tool || '').toLowerCase();
+    let normalized = String(tool || '');
+    if (key.includes('punto') || key === 'point') { setTool('point'); normalized = 'point'; }
+    else if (key.includes('lín') || key.includes('line')) { setTool('line'); normalized = 'line'; }
+    else if (key.includes('polí') || key.includes('polygon')) { setTool('polygon'); normalized = 'polygon'; }
+    else if (key.includes('regla') || key.includes('ruler') || key.includes('medir')) { setTool('ruler'); normalized = 'ruler'; }
+    return { ok: true, msg: window.t('ai_tool_activated', {tool: tool}), chips: [_aiChip(window.t('chip_tool', {tool: _aiToolLabel(normalized)}))] };
   },
 
   set_color({ color }) {
@@ -437,17 +469,19 @@ const toolActions = {
     document.querySelectorAll('.color-swatch').forEach(s => {
       s.classList.toggle('active', s.dataset.color === c);
     });
-    return { ok: true, msg: window.t('ai_color_changed') + ' ' + String(color || '') + ' ✓' };
+    const info = localColorInfo(color);
+    const shown = info ? (LANG === 'en' ? info.en : info.name) : String(color || '');
+    return { ok: true, msg: window.t('ai_color_changed') + ' ' + String(color || '') + ' ✓', chips: [_aiChip(window.t('chip_color', {color: shown}))] };
   },
 
   set_marker_type({ type }) {
-    const t = type.toLowerCase();
+    const key = String(type || '').toLowerCase();
     let mt = 'pin';
-    if (t.includes('círc') || t.includes('circ')) mt = 'circle';
-    else if (t.includes('cuad') || t.includes('square')) mt = 'square';
-    else if (t.includes('estre') || t.includes('star')) mt = 'star';
+    if (key.includes('círc') || key.includes('circ')) mt = 'circle';
+    else if (key.includes('cuad') || key.includes('square')) mt = 'square';
+    else if (key.includes('estre') || key.includes('star')) mt = 'star';
     setMarkerType(mt, document.querySelector('.marker-opt[data-mtype="' + mt + '"]'));
-    return { ok: true, msg: window.t('ai_marker_changed') + ' ' + mt + ' ✓' };
+    return { ok: true, msg: window.t('ai_marker_changed') + ' ' + mt + ' ✓', chips: [_aiChip(window.t('chip_marker', {type: _aiMarkerLabel(mt)}))] };
   },
 
   get_map_info() {
@@ -539,9 +573,28 @@ const toolActions = {
   },
 
   export_map({ format }) {
-    const fmt = (format || 'geojson').toLowerCase();
-    exportAs(fmt.includes('csv') ? 'csv' : fmt.includes('kml') ? 'kml' : fmt.includes('shp') ? 'shapefile' : 'geojson');
-    return { ok: true, msg: window.t('ai_exporting') + ' ' + fmt + '… ✓' };
+    const raw = String(format || 'geojson').toLowerCase();
+    const key = raw.includes('csv') ? 'csv' : raw.includes('kml') ? 'kml' : (raw.includes('shp') || raw.includes('shape')) ? 'shapefile' : 'geojson';
+    const label = key === 'geojson' ? 'GeoJSON' : key === 'shapefile' ? 'Shapefile' : key.toUpperCase();
+    if (typeof exportAs !== 'function') {
+      return { ok: false, reason: 'unavailable', msg: window.t('export_unavailable'), chips: [_aiChip(window.t('export_unavailable'), 'error')] };
+    }
+    const res = exportAs(key);
+    if (!res || res.ok === false) {
+      const reason = (res && res.reason) || 'failed';
+      const msg = (res && res.msg) || (reason === 'empty' ? window.t('export_no_elements') : window.t('export_unavailable'));
+      const chip = reason === 'empty' ? window.t('chip_export_empty') : window.t('export_unavailable');
+      return { ok: false, reason: reason, msg: msg, chips: [_aiChip(chip, 'error')] };
+    }
+    const count = typeof res.count === 'number' ? res.count : null;
+    const unit = count === 1 ? window.t('unit_element') : window.t('unit_elements');
+    const msg = count == null
+      ? window.t('ai_exporting') + ' ' + label + ' ✓'
+      : window.t('ai_export_done', {format: label, count: count, unit: unit});
+    const chipLabel = count == null
+      ? label + ' ✓'
+      : window.t('chip_exported', {format: label, count: count, unit: unit});
+    return { ok: true, msg: msg, format: key, count: count, chips: [_aiChip(chipLabel)] };
   },
 
   async add_multiple_points({ places, color }) {
@@ -556,6 +609,9 @@ const toolActions = {
         });
       }
     }
+    if (!found.length) {
+      return { ok: false, msg: window.t('ai_place_not_found'), chips: [_aiChip(window.t('chip_points_none'), 'error')] };
+    }
     return _aiMutate(() => {
       for (const item of found) {
         const icon = makeMarkerIcon(c, markerType);
@@ -565,14 +621,14 @@ const toolActions = {
         addDrawnLayerToGroup(m);
       }
       map.fitBounds(drawnItems.getBounds(), { padding: [30, 30], maxZoom: 12 });
-      return { ok: true, msg: found.length + ' ' + window.t('ai_points_added', {total: places.length}) };
+      return { ok: true, msg: found.length + ' ' + window.t('ai_points_added', {total: places.length}), chips: [_aiChip(window.t('chip_points_added', {count: found.length, unit: found.length === 1 ? window.t('unit_point') : window.t('unit_points')}))] };
     });
   },
 
   async draw_route({ from, to, color }) {
     // Use OSRM for routing
     const [r1, r2] = await Promise.all([geocode(from), geocode(to)]);
-    if (!r1.length || !r2.length) return { ok: false, msg: window.t('ai_place_not_found') };
+    if (!r1.length || !r2.length) return { ok: false, msg: window.t('ai_place_not_found'), chips: [_aiChip(window.t('chip_place_not_found'), 'error')] };
     const c1 = r1[0], c2 = r2[0];
     try {
       const url = 'https://router.project-osrm.org/route/v1/driving/' +
@@ -589,7 +645,7 @@ const toolActions = {
           line._manaName = from + ' → ' + to + ' (ruta)';
           addDrawnLayerToGroup(line);
           map.fitBounds(line.getBounds(), { padding: [40, 40] });
-          return { ok: true, msg: window.t('ai_route_drawn', {from: from, to: to}) + '\n📏 ' + dist + ' km · ⏱ ' + dur + ' min ✓' };
+          return { ok: true, msg: window.t('ai_route_drawn', {from: from, to: to}) + '\n📏 ' + dist + ' km · ⏱ ' + _aiFormatDuration(dur) + ' ✓', chips: [_aiChip(window.t('chip_route_drawn', {distance: dist, duration: _aiFormatDuration(dur)}))] };
         });
       }
     } catch (e) {}
@@ -667,6 +723,31 @@ function addMsg(text, isUser) {
   msgs.appendChild(wrap);
   msgs.scrollTop = msgs.scrollHeight;
   return el;
+}
+
+// AI-08: chips visibles con el resultado real de cada acción ejecutada.
+function addChatChips(chips) {
+  if (!Array.isArray(chips) || !chips.length) return null;
+  const msgs = document.getElementById('chat-messages');
+  if (!msgs) return null;
+  const row = document.createElement('div');
+  row.className = 'chat-chips';
+  row.setAttribute('role', 'list');
+  chips.forEach(function (chip) {
+    if (!chip) return;
+    const label = typeof chip === 'string' ? chip : chip.label;
+    if (!label) return;
+    const el = document.createElement('span');
+    const tone = typeof chip === 'object' && chip.tone ? chip.tone : 'ok';
+    el.className = 'chat-chip is-' + tone;
+    el.setAttribute('role', 'listitem');
+    el.textContent = String(label);
+    row.appendChild(el);
+  });
+  if (!row.children.length) return null;
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+  return row;
 }
 
 function escapeHtml(value) {
@@ -837,8 +918,14 @@ async function processRegex(cmd) {
 
   const result = await processRegexIntent(workCmd);
   if (viewResult) {
-    if (!result.ok) return viewResult;
+    if (!result.ok) {
+      if (result.chips && result.chips.length) {
+        viewResult.chips = (viewResult.chips || []).concat(result.chips);
+      }
+      return viewResult;
+    }
     result.msg = result.msg ? result.msg + '\n' + viewResult.msg : viewResult.msg;
+    result.chips = (result.chips || []).concat(viewResult.chips || []);
   }
   return result;
 }
@@ -1122,6 +1209,7 @@ function _aiDynamicSystemPrompt() {
   try { mapContext = JSON.stringify(buildCompactMapContext()); } catch (e) {}
   var expandHint = window.t('ai_map_context_expand') || '';
   return SYSTEM_PROMPT + '\n\n' + window.t('ai_tone_persona') + '\n\n' +
+    window.t('ai_truth_hint') + '\n\n' +
     window.t('ai_map_context') + mapContext + (expandHint ? ' ' + expandHint : '');
 }
 
@@ -1158,6 +1246,8 @@ async function processAI(userText) {
 
     // Handle tool calls (may be multiple rounds)
     let rounds = 0;
+    const toolChips = [];
+    const toolResults = [];
     while (msg.tool_calls && msg.tool_calls.length && rounds < 5) {
       rounds++;
       chatHistory.push(msg);
@@ -1167,16 +1257,20 @@ async function processAI(userText) {
         const parsed = _parseToolArgs(tc.function && tc.function.arguments);
         let result;
         if (!parsed.ok) {
-          result = { ok: false, msg: window.t('ai_invalid_args') + (fn || '') };
+          result = { ok: false, msg: window.t('ai_invalid_args') + (fn || ''), chips: [_aiChip(window.t('chip_tool_error', {tool: fn || ''}), 'error')] };
         } else if (toolActions[fn]) {
           result = await toolActions[fn](parsed.args);
         } else {
-          result = { ok: false, msg: window.t('ai_func_unknown') + fn };
+          result = { ok: false, msg: window.t('ai_func_unknown') + fn, chips: [_aiChip(window.t('chip_tool_error', {tool: fn || ''}), 'error')] };
         }
+        toolResults.push(result);
+        if (result && Array.isArray(result.chips)) toolChips.push(...result.chips);
+        const forModel = Object.assign({}, result);
+        delete forModel.chips;
         chatHistory.push({
           role: 'tool',
           tool_call_id: tc.id,
-          content: JSON.stringify(result)
+          content: JSON.stringify(forModel)
         });
       }
 
@@ -1186,9 +1280,13 @@ async function processAI(userText) {
       msg = response.choices[0].message;
     }
 
-    const reply = msg.content || window.t('ai_done');
+    let reply = msg.content;
+    if (!reply) {
+      const lastFail = toolResults.slice().reverse().find(r => r && r.ok === false);
+      reply = (lastFail && lastFail.msg) || window.t('ai_done');
+    }
     chatHistory.push({ role: 'assistant', content: reply });
-    return { ok: true, msg: reply };
+    return { ok: true, msg: reply, chips: toolChips };
 
   } catch (err) {
     console.error('AI Error:', err);
@@ -1406,6 +1504,7 @@ async function sendMsg() {
   const localResult = await parseLocalCommand(text);
   if (localResult) {
     addMsg(localResult.msg, false);
+    addChatChips(localResult.chips);
     chatBusy = false;
     return;
   }
@@ -1423,6 +1522,7 @@ async function sendMsg() {
   removeTyping();
   chatBusy = false;
   addMsg(result.msg, false);
+  addChatChips(result && result.chips);
 }
 
 document.getElementById('chat-send').onclick = sendMsg;

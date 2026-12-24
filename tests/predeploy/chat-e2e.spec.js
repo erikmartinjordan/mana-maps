@@ -61,7 +61,7 @@ async function boot(page, opts) {
     window.makeMarkerIcon = function (color, type) { return { color: color, type: type }; };
     window.setBaseLayer = function (type) { window.__base = type; };
     window.setTool = function (tool) { window.__tool = tool; };
-    window.exportAs = function (fmt) { window.__exported = fmt; };
+    window.exportAs = function (fmt) { window.__exported = fmt; return { ok: true, format: fmt, count: 1 }; };
     window.clearAll = function () {};
     window.pushUndo = function () { window.__undo++; window.__events.push('undo'); };
     window.stats = function () { window.__stats++; window.__events.push('stats'); };
@@ -890,4 +890,215 @@ test('AI-07: get_map_features expands map detail on demand with filters and limi
   expect(r.limited.truncated).toBe(true);
 
   expect(r.withGeometry.features[0].geometry.type).toBe('Point');
+});
+
+test('AI-08: empty export reports no elements and shows an error chip instead of success', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    for (const id of ['map-wrap', 'drop-overlay']) {
+      if (!document.getElementById(id)) {
+        const el = document.createElement('div');
+        el.id = id;
+        document.body.appendChild(el);
+      }
+    }
+    window.__alerts = [];
+    window.manaAlert = function (msg, type) { window.__alerts.push({ msg: msg, type: type }); };
+    window.getEnrichedGeoJSON = function () { return { type: 'FeatureCollection', features: [] }; };
+  });
+  await page.addScriptTag({ url: '/js/import-export.js' });
+
+  const r = await page.evaluate(async () => {
+    window.__dl = [];
+    window.dl = function (content, filename, mime) { window.__dl.push({ filename: filename, mime: mime }); };
+    const direct = exportAs('geojson');
+    const local = await parseLocalCommand('exporta como GeoJSON');
+    const viaRegex = await processRegex('exporta como csv');
+    document.getElementById('chat-input').value = 'exporta como GeoJSON';
+    await sendMsg();
+    const chips = Array.from(document.querySelectorAll('#chat-messages .chat-chip')).map((el) => ({ text: el.textContent, cls: el.className }));
+    const botMsgs = Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent);
+    LANG = 'en';
+    const en = await parseLocalCommand('exporta como KML');
+    return { direct, local, viaRegex, chips, botMsgs, en, dl: window.__dl, alerts: window.__alerts };
+  });
+
+  expect(r.direct).toMatchObject({ ok: false, reason: 'empty', count: 0 });
+  expect(r.local.ok).toBe(false);
+  expect(r.local.msg).toContain('No hay elementos para exportar.');
+  expect(r.local.chips).toEqual([{ label: 'Sin elementos para exportar', tone: 'error' }]);
+  expect(r.viaRegex.ok).toBe(false);
+  expect(r.dl).toEqual([]);
+  expect(r.alerts.length).toBeGreaterThanOrEqual(2);
+  expect(r.alerts.every((a) => a.type === 'warning')).toBe(true);
+  expect(r.chips.some((c) => c.text === 'Sin elementos para exportar' && c.cls.includes('is-error'))).toBe(true);
+  expect(r.botMsgs[r.botMsgs.length - 1]).toContain('No hay elementos para exportar.');
+  expect(r.en.ok).toBe(false);
+  expect(r.en.msg).toContain('No elements to export.');
+  expect(r.en.chips).toEqual([{ label: 'Nothing to export', tone: 'error' }]);
+});
+
+test('AI-08: export with features downloads the file and reports the real count', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    for (const id of ['map-wrap', 'drop-overlay']) {
+      if (!document.getElementById(id)) {
+        const el = document.createElement('div');
+        el.id = id;
+        document.body.appendChild(el);
+      }
+    }
+    window.manaAlert = function () {};
+    window.getEnrichedGeoJSON = function () {
+      return {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', properties: { name: 'A' }, geometry: { type: 'Point', coordinates: [0, 0] } },
+          { type: 'Feature', properties: { name: 'B' }, geometry: { type: 'Point', coordinates: [1, 1] } },
+        ],
+      };
+    };
+    window.getProjectName = function () { return 'Mi mapa'; };
+  });
+  await page.addScriptTag({ url: '/js/import-export.js' });
+
+  const r = await page.evaluate(async () => {
+    window.__dl = [];
+    window.dl = function (content, filename, mime) { window.__dl.push({ filename: filename, mime: mime }); };
+    const res = await parseLocalCommand('exporta como CSV');
+    const dlFirst = window.__dl.slice();
+    window.__dl = [];
+    document.getElementById('chat-input').value = 'exporta como CSV';
+    await sendMsg();
+    const chips = Array.from(document.querySelectorAll('#chat-messages .chat-chip')).map((el) => el.textContent);
+    return { res, chips, dl: dlFirst, dlViaUi: window.__dl };
+  });
+
+  expect(r.res.ok).toBe(true);
+  expect(r.res.count).toBe(2);
+  expect(r.res.msg).toBe('Exportado como CSV (2 elementos) ✓');
+  expect(r.res.chips).toEqual([{ label: 'CSV · 2 elementos', tone: 'ok' }]);
+  expect(r.dl).toHaveLength(1);
+  expect(r.dl[0].filename).toBe('Mi mapa.csv');
+  expect(r.dlViaUi).toHaveLength(1);
+  expect(r.chips).toContain('CSV · 2 elementos');
+});
+
+test('AI-08: each executed tool renders its real result as an action chip (ES/EN)', async ({ page }) => {
+  await boot(page);
+  const r = await page.evaluate(async () => {
+    document.getElementById('chat-input').value = 'añade un punto en Madrid';
+    await sendMsg();
+    const pointChips = Array.from(document.querySelectorAll('#chat-messages .chat-chip')).map((el) => el.textContent);
+
+    window.fetch = async function (url) {
+      if (String(url).indexOf('router.project-osrm.org') !== -1) {
+        return {
+          ok: true,
+          json: async () => ({
+            routes: [{ distance: 530000, duration: 18000, geometry: { coordinates: [[-3.7, 40.4], [2.1, 41.4]] } }],
+          }),
+        };
+      }
+      throw new Error('unexpected ' + url);
+    };
+    const route = await processRegex('ruta de Madrid a Barcelona');
+    document.getElementById('chat-input').value = 'ruta de Madrid a Barcelona';
+    await sendMsg();
+    const allChips = Array.from(document.querySelectorAll('#chat-messages .chat-chip')).map((el) => el.textContent);
+
+    LANG = 'en';
+    const enPoint = await toolActions.add_point({ place: 'Madrid' });
+    const enRoute = await toolActions.draw_route({ from: 'Madrid', to: 'Barcelona' });
+    return { pointChips, route, allChips, enPoint, enRoute };
+  });
+
+  expect(r.pointChips).toContain('+ Punto Madrid');
+  expect(r.route.ok).toBe(true);
+  expect(r.route.chips).toEqual([{ label: 'Ruta 530 km · 5 h', tone: 'ok' }]);
+  expect(r.allChips).toContain('Ruta 530 km · 5 h');
+  expect(r.enPoint.chips).toEqual([{ label: '+ Point Madrid', tone: 'ok' }]);
+  expect(r.enRoute.chips).toEqual([{ label: 'Route 530 km · 5 h', tone: 'ok' }]);
+});
+
+test('AI-08: failed tools never report success and AI turns surface their chips', async ({ page }) => {
+  await boot(page);
+  const r = await page.evaluate(async () => {
+    window.__events = []; window.__undo = 0; window.__stats = 0; window.__saves = 0;
+    const none = await toolActions.add_multiple_points({ places: ['Nope', 'Nada'] });
+    const statsAfterNone = { events: window.__events.slice(), undo: window.__undo, stats: window.__stats, saves: window.__saves };
+    const notFound = await toolActions.add_point({ place: 'Nope' });
+
+    window.exportAs = function () { return { ok: false, reason: 'empty', msg: 'No hay elementos para exportar.' }; };
+    const emptyExport = await parseLocalCommand('exporta como GeoJSON');
+
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'openai',
+      apiKey: btoa('test-key'),
+      model: 'gpt-4o-mini',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+    }));
+
+    let call = 0;
+    window.fetch = async function () {
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            choices: [{
+              message: {
+                role: 'assistant',
+                content: null,
+                tool_calls: [{ id: 'c1', type: 'function', function: { name: 'add_point', arguments: '{"place":"Madrid"}' } }],
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Punto listo' } }] }) };
+    };
+    const aiOk = await processAI('añade un punto en Madrid');
+
+    call = 0;
+    window.fetch = async function () {
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          json: async () => ({
+            choices: [{
+              message: {
+                role: 'assistant',
+                content: null,
+                tool_calls: [{ id: 'c2', type: 'function', function: { name: 'export_map', arguments: '{"format":"geojson"}' } }],
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ choices: [{ message: { role: 'assistant', content: null } }] }) };
+    };
+    const aiFail = await processAI('exporta el mapa');
+
+    return { none, statsAfterNone, notFound, emptyExport, aiOk, aiFail, added: window.__added.length };
+  });
+
+  expect(r.none.ok).toBe(false);
+  expect(r.none.chips).toEqual([{ label: 'Ningún punto añadido', tone: 'error' }]);
+  expect(r.statsAfterNone).toEqual({ events: [], undo: 0, stats: 0, saves: 0 });
+  expect(r.notFound.ok).toBe(false);
+  expect(r.notFound.chips).toEqual([{ label: 'No encontrado · Nope', tone: 'error' }]);
+  expect(r.emptyExport.ok).toBe(false);
+  expect(r.emptyExport.msg).toBe('No hay elementos para exportar.');
+  expect(r.emptyExport.chips).toEqual([{ label: 'Sin elementos para exportar', tone: 'error' }]);
+
+  expect(r.aiOk.ok).toBe(true);
+  expect(r.aiOk.msg).toBe('Punto listo');
+  expect(r.aiOk.chips).toEqual([{ label: '+ Punto Madrid', tone: 'ok' }]);
+  expect(r.aiFail.ok).toBe(true);
+  expect(r.aiFail.msg).toBe('No hay elementos para exportar.');
+  expect(r.aiFail.msg).not.toContain('Hecho');
+  expect(r.aiFail.chips).toEqual([{ label: 'Sin elementos para exportar', tone: 'error' }]);
+  expect(r.added).toBe(1);
 });
