@@ -723,7 +723,7 @@
   se abre y se cierra el chat; sin scroll horizontal ni solapamientos. (05-12) —
   `site/css/main.css`, `site/js/responsive.js`, `site/map/index.html`.
 
-- [ ] **AI-07 · Contexto de mapa acotado (alta)**.
+- [x] **AI-07 · Contexto de mapa acotado (alta)**. (24-12)
   `processAI` inyecta el GeoJSON completo en el system prompt en cada mensaje:
   medido 43.904 caracteres (~11k tokens) con 300 features, y se reenvía por cada
   ronda de tools. Construir un resumen compacto (capas, tipos, conteos, capa
