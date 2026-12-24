@@ -739,7 +739,7 @@
   elementos; cada acción ejecutada deja constancia visible. (05-12) —
   `site/js/chat.js`, `site/js/import-export.js`.
 
-- [ ] **AI-09 · Errores amigables, reintento, cancelar y streaming (media)**.
+- [x] **AI-09 · Errores amigables, reintento, cancelar y streaming (media)**. (24-12)
   Los fallos muestran el texto crudo del proveedor o del parser («API 500: …»,
   «Expected property name…») y no hay forma de cancelar. Traducir a mensajes
   accionables con reintento y backoff 429/5xx, añadir AbortController (botón
