@@ -731,7 +731,7 @@
   con 300 features el system prompt queda por debajo de ~2k tokens y las
   respuestas siguen citando el estado del mapa. (05-12) — `site/js/chat.js`.
 
-- [ ] **AI-08 · Feedback veraz y chips de acción (media)**.
+- [x] **AI-08 · Feedback veraz y chips de acción (media)**. (24-12)
   Con el mapa vacío, «exporta como GeoJSON» responde «Mapa exportado» aunque
   `exportAs` avisa de que no hay elementos y no descarga nada. Mostrar los
   resultados reales de cada tool (chips: «+ Punto Madrid», «Ruta 530 km · 5 h») y
