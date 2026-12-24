@@ -6,11 +6,11 @@
 (function () {
   var POINTER_VEL_MIN = 2.2;  // px/ms medios del puntero para disparar (fuerza)
   var COOLDOWN = 2600;        // ms between hand cameos
-  var SPIN_GAIN = 0.3;        // giro inicial base (deg/ms; se escala con la fuerza)
+  var SPIN_GAIN = 0.5;        // giro inicial base (deg/ms; se escala con la fuerza)
   var SPIN_DECAY = 0.994;      // decaimiento suave por 16.7 ms de giro
   var SPIN_FRICTION = 0.00005; // fricción constante (deg/ms²)
   var SPIN_BRAKE = 0.00045;    // brake extra al final (deg/ms²) para parada limpia
-  var SPIN_MAX = 0.65;         // tope deg/ms: por encima estroboscopia a 60 Hz
+  var SPIN_MAX = 0.9;          // tope deg/ms: muy rápido pero legible a 60 Hz
   var SPIN_STOP = 0.012;       // umbral deg/ms para detener el impulso
   var LIFT_ZOOM = 1.05;       // globe shrinks to at most this zoom during the cameo
   var LIFT_PAD_FRAC = 0.30;   // bottom padding added to make room for the hand
@@ -498,6 +498,7 @@
   function previewHand(dir) {
     hideGlobeHand();
     cooldownUntil = 0;
+    flickSpeed = POINTER_VEL_MIN * 3; // los previews/demos giran a tope
     trigger(dir || 1);
   }
 
