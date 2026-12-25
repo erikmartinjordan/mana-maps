@@ -52,6 +52,11 @@ async function processFile(file) {
   const name = file.name.toLowerCase();
   const layerName = layerNameFromFile(file.name);
   try {
+    if (name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) {
+      const res = await importDataFromInput(await file.text(), { name: layerName, format: 'csv' });
+      if (!res.ok) manaAlert(res.msg || t('import_error'), 'error');
+      return;
+    }
     if (name.endsWith('.geojson') || name.endsWith('.json')) {
       const geo = JSON.parse(await file.text());
       if (geo && Array.isArray(geo.features) && geo.features.length) {
@@ -254,6 +259,398 @@ function loadGeoJSON(geo, groupName) {
     };
     addChunk();
   });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// AI-10: PASTE DATA → MAP (CSV with lat/lng, GeoJSON or URL)
+// Reused by the file picker (processFile), the chat (toolActions.import_data)
+// and the paste-data modal. Returns explained errors instead of failing raw.
+// ═══════════════════════════════════════════════════════════════════════
+function _importT(key, params) {
+  if (typeof t === 'function') return t(key, params);
+  return key;
+}
+
+function _importError(code, params) {
+  const err = new Error(_importT(code, params));
+  err.code = code;
+  err.params = params || null;
+  return err;
+}
+
+function _stripBOM(text) {
+  return String(text == null ? '' : text).replace(/^\uFEFF/, '');
+}
+
+function _normalizeCsvHeader(value) {
+  return String(value == null ? '' : value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function _detectCsvDelimiter(firstLine) {
+  const candidates = [',', ';', '\t', '|'];
+  let best = null, bestCount = 0;
+  candidates.forEach(function (delim) {
+    let count = 0, inQuotes = false;
+    for (let i = 0; i < firstLine.length; i++) {
+      const ch = firstLine[i];
+      if (ch === '"') { inQuotes = !inQuotes; continue; }
+      if (!inQuotes && ch === delim) count++;
+    }
+    if (count > bestCount) { bestCount = count; best = delim; }
+  });
+  return bestCount > 0 ? best : null;
+}
+
+function _splitCsvRows(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const src = String(text || '');
+  const pushRow = function () {
+    row.push(field);
+    field = '';
+    if (row.some(function (cell) { return String(cell).trim() !== ''; })) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      pushRow();
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length) pushRow();
+  return rows.map(function (cells) {
+    return cells.map(function (cell) { return String(cell == null ? '' : cell).trim(); });
+  });
+}
+
+const _CSV_LAT_ALIASES = ['lat', 'latitude', 'latitud', 'latdeg', 'latdd', 'y'];
+const _CSV_LNG_ALIASES = ['lng', 'lon', 'long', 'longitude', 'longitud', 'lngdeg', 'londeg', 'longituddeg', 'x'];
+const _CSV_NAME_ALIASES = ['name', 'nombre', 'title', 'titulo', 'label', 'etiqueta', 'place', 'lugar', 'city', 'ciudad'];
+
+function _matchCsvColumn(headers, aliases, regex) {
+  const normalized = headers.map(_normalizeCsvHeader);
+  for (let i = 0; i < normalized.length; i++) {
+    if (aliases.indexOf(normalized[i]) !== -1) return i;
+  }
+  if (regex) {
+    for (let i = 0; i < normalized.length; i++) {
+      if (regex.test(normalized[i])) return i;
+    }
+  }
+  return -1;
+}
+
+function _parseCsvNumber(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return null;
+  const normalized = /^-?\d+,\d+$/.test(raw) ? raw.replace(',', '.') : raw;
+  const num = Number(normalized);
+  return isFinite(num) ? num : null;
+}
+
+function parseCSVToGeoJSON(text) {
+  const raw = _stripBOM(text).trim();
+  if (!raw) throw _importError('import_paste_empty');
+  const firstLine = raw.split(/\r?\n/).find(function (line) { return line.trim() !== ''; }) || '';
+  const delimiter = _detectCsvDelimiter(firstLine);
+  if (!delimiter) throw _importError('import_csv_no_delimiter');
+  const rows = _splitCsvRows(raw, delimiter);
+  if (rows.length < 2) throw _importError('import_csv_no_rows');
+
+  const rawHeaders = rows[0].map(function (h, i) { return String(h || '').trim() || ('col' + (i + 1)); });
+  const used = {};
+  const headers = rawHeaders.map(function (h) {
+    let key = h;
+    if (used[key]) {
+      let n = used[key] + 1;
+      while (used[key + '_' + n]) n++;
+      used[key] = n;
+      key = key + '_' + n;
+    } else {
+      used[key] = 1;
+    }
+    return key;
+  });
+
+  let latCol = _matchCsvColumn(headers, _CSV_LAT_ALIASES, /^(?:lat|latitude|latitud)(?:deg|dd|wgs84)?$/);
+  let lngCol = _matchCsvColumn(headers, _CSV_LNG_ALIASES, /^(?:lng|lon|long|longitude|longitud)(?:deg|dd|wgs84)?$/);
+  if (latCol === -1 || lngCol === -1) throw _importError('import_csv_missing_coords');
+  if (latCol === lngCol) throw _importError('import_csv_missing_coords');
+  const nameCol = _matchCsvColumn(headers, _CSV_NAME_ALIASES, null);
+
+  const features = [];
+  for (let r = 1; r < rows.length; r++) {
+    const cells = rows[r];
+    if (!cells || !cells.some(function (c) { return c !== ''; })) continue;
+    const rowNumber = r + 1;
+    const latRaw = cells[latCol];
+    const lngRaw = cells[lngCol];
+    if ((latRaw == null || latRaw === '') && (lngRaw == null || lngRaw === '')) {
+      continue; // empty trailing row
+    }
+    const lat = _parseCsvNumber(latRaw);
+    if (lat == null) throw _importError('import_csv_bad_coord', { row: rowNumber, value: latRaw || '' });
+    const lng = _parseCsvNumber(lngRaw);
+    if (lng == null) throw _importError('import_csv_bad_coord', { row: rowNumber, value: lngRaw || '' });
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      throw _importError('import_csv_out_of_range', { row: rowNumber, lat: lat, lng: lng });
+    }
+    const props = {};
+    headers.forEach(function (key, i) {
+      props[key] = cells[i] == null ? '' : cells[i];
+    });
+    const label = (nameCol >= 0 && props[headers[nameCol]]) || _importT('import_csv_row_default', { n: features.length + 1 });
+    props._manaName = String(label);
+    features.push({
+      type: 'Feature',
+      properties: props,
+      geometry: { type: 'Point', coordinates: [lng, lat] },
+    });
+  }
+  if (!features.length) throw _importError('import_csv_no_rows');
+  return { type: 'FeatureCollection', features: features };
+}
+
+function _validGeoCoords(coords) {
+  if (!Array.isArray(coords)) return false;
+  if (coords.length && typeof coords[0] === 'number') {
+    const lng = Number(coords[0]);
+    const lat = Number(coords[1]);
+    return isFinite(lng) && isFinite(lat) && lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90;
+  }
+  return coords.every(_validGeoCoords);
+}
+
+const _GEO_GEOM_TYPES = /^(?:Point|MultiPoint|LineString|MultiLineString|Polygon|MultiPolygon|GeometryCollection)$/;
+
+function _validateGeoGeometry(geometry) {
+  if (!geometry || typeof geometry !== 'object') return false;
+  if (!_GEO_GEOM_TYPES.test(String(geometry.type || ''))) return false;
+  if (geometry.type === 'GeometryCollection') {
+    return Array.isArray(geometry.geometries) && geometry.geometries.every(_validateGeoGeometry);
+  }
+  if (!_validGeoCoords(geometry.coordinates)) throw _importError('import_geojson_bad_coords');
+  return true;
+}
+
+function _geoNameValue(props) {
+  if (!props || typeof props !== 'object') return '';
+  if (props._manaName != null && String(props._manaName).trim() !== '') return String(props._manaName);
+  const keys = Object.keys(props);
+  for (let i = 0; i < keys.length; i++) {
+    const norm = _normalizeCsvHeader(keys[i]);
+    if (_CSV_NAME_ALIASES.indexOf(norm) !== -1 || norm === 'pais' || norm === 'country') {
+      const v = props[keys[i]];
+      if (v != null && String(v).trim() !== '') return String(v);
+    }
+  }
+  return '';
+}
+
+function normalizeGeoJSONData(geo) {
+  if (!geo || typeof geo !== 'object' || Array.isArray(geo)) throw _importError('geojson_invalid');
+  let collection;
+  if (geo.type === 'Feature') {
+    collection = { type: 'FeatureCollection', features: [geo] };
+  } else if (geo.type === 'FeatureCollection') {
+    collection = geo;
+  } else if (_GEO_GEOM_TYPES.test(String(geo.type || ''))) {
+    collection = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: geo }] };
+  } else {
+    throw _importError('geojson_invalid');
+  }
+  if (!Array.isArray(collection.features) || !collection.features.length) {
+    throw _importError('import_geojson_no_features');
+  }
+  const features = [];
+  collection.features.forEach(function (feature, index) {
+    if (!feature || feature.type !== 'Feature') return;
+    if (!feature.geometry) return;
+    if (!_validateGeoGeometry(feature.geometry)) return;
+    const props = (feature.properties && typeof feature.properties === 'object' && !Array.isArray(feature.properties))
+      ? Object.assign({}, feature.properties)
+      : {};
+    const geoLabel = _geoNameValue(props);
+    if (geoLabel) {
+      if (!props._manaName) props._manaName = geoLabel;
+    } else if (!props._manaName) {
+      props._manaName = _importT('import_csv_row_default', { n: features.length + 1 });
+    }
+    features.push({ type: 'Feature', properties: props, geometry: feature.geometry });
+  });
+  if (!features.length) throw _importError('import_geojson_no_features');
+  return { type: 'FeatureCollection', features: features };
+}
+
+function parseGeoJSONData(text) {
+  let geo;
+  try {
+    geo = JSON.parse(_stripBOM(text));
+  } catch (e) {
+    throw _importError('import_geojson_invalid_json');
+  }
+  return normalizeGeoJSONData(geo);
+}
+
+function _detectImportFormat(text, hint) {
+  const h = String(hint || '').trim().toLowerCase();
+  if (h === 'csv' || h === 'tsv') return 'csv';
+  if (h === 'geojson' || h === 'json' || h === 'geo+json') return 'geojson';
+  const raw = _stripBOM(text).trim();
+  if (/^[\[{]/.test(raw)) return 'geojson';
+  return 'csv';
+}
+
+function parseImportText(text, opts) {
+  const raw = _stripBOM(text).trim();
+  if (!raw) throw _importError('import_paste_empty');
+  const format = _detectImportFormat(raw, opts && opts.format);
+  if (format === 'geojson') return { geo: parseGeoJSONData(raw), format: 'geojson' };
+  return { geo: parseCSVToGeoJSON(raw), format: 'csv' };
+}
+
+// True when a pasted/typed blob is clearly CSV-like or GeoJSON, so the chat can
+// import it locally without an API key (and without geocoding it as a place).
+function looksLikeImportData(text) {
+  const raw = _stripBOM(text).trim();
+  if (!raw) return false;
+  if (/^[\[{]/.test(raw)) return true;
+  if (/^https?:\/\/\S+$/i.test(raw)) return true;
+  // URL preceded by nothing else or an import verb is handled by the caller.
+  const lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  if (lines.length < 2) return false;
+  const delimiter = _detectCsvDelimiter(lines[0]);
+  if (!delimiter) return false;
+  const rows = lines.slice(0, 3).map(function (line) {
+    return _splitCsvRows(line, delimiter)[0] || [];
+  });
+  const width = rows[0].length;
+  if (width < 2) return false;
+  // A CSV table keeps a consistent column count; free text does not.
+  if (!rows.every(function (row) { return row.length === width; })) return false;
+  const headerCells = rows[0];
+  const hasLat = _matchCsvColumn(headerCells, _CSV_LAT_ALIASES, /^(?:lat|latitude|latitud)(?:deg|dd|wgs84)?$/) !== -1;
+  const hasLng = _matchCsvColumn(headerCells, _CSV_LNG_ALIASES, /^(?:lng|lon|long|longitude|longitud)(?:deg|dd|wgs84)?$/) !== -1;
+  if (hasLat && hasLng) return true;
+  // A real table missing lat/lng should still get the explained format error
+  // (instead of being geocoded); require ≥2 lines with the same delimiter count.
+  return rows.every(function (row) { return row.length >= 2; });
+}
+
+function _formatFromUrl(url) {
+  try {
+    const pathname = new URL(url, (typeof location !== 'undefined' ? location.href : 'https://example.invalid/')).pathname.toLowerCase();
+    if (/\.csv$/.test(pathname) || /\.tsv$/.test(pathname)) return 'csv';
+    if (/\.geojson$/.test(pathname) || /\.json$/.test(pathname)) return 'geojson';
+  } catch (e) {}
+  return undefined;
+}
+
+function _layerNameFromUrl(url) {
+  let base = 'datos';
+  try {
+    const pathname = new URL(url, (typeof location !== 'undefined' ? location.href : 'https://example.invalid/')).pathname;
+    const last = pathname.split('/').filter(Boolean).pop() || '';
+    if (last) {
+      try { base = decodeURIComponent(last); } catch (e) { base = last; }
+    }
+  } catch (e) {}
+  return layerNameFromFile(base);
+}
+
+async function _commitImportedGeo(geo, format, opts) {
+  if (typeof loadGeoJSON !== 'function') {
+    return { ok: false, error: 'unavailable', msg: _importT('export_unavailable') };
+  }
+  const layerName = (opts && opts.name) || _importT('import_pasted_layer');
+  let layer = null;
+  try {
+    layer = await loadGeoJSON(geo, layerName);
+  } catch (err) {
+    return { ok: false, error: 'failed', msg: (err && err.message) || _importT('geojson_invalid') };
+  }
+  if (!layer) return { ok: false, error: 'failed', msg: _importT('geojson_invalid') };
+  return { ok: true, count: geo.features.length, format: format, layerName: layerName, layer: layer };
+}
+
+async function importDataFromText(text, opts) {
+  opts = opts || {};
+  const raw = _stripBOM(text).trim();
+  if (!raw) return { ok: false, error: 'empty', msg: _importT('import_paste_empty') };
+  if (/^https?:\/\/\S+$/i.test(raw)) return importDataFromURL(raw, opts);
+  if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(raw)) return importDataFromURL(raw, opts);
+  try {
+    const parsed = parseImportText(raw, opts);
+    return await _commitImportedGeo(parsed.geo, parsed.format, opts);
+  } catch (err) {
+    return {
+      ok: false,
+      error: (err && err.code) || 'format',
+      msg: (err && err.message) || _importT('import_error'),
+    };
+  }
+}
+
+async function importDataFromURL(url, opts) {
+  opts = opts || {};
+  const raw = String(url == null ? '' : url).trim();
+  if (!/^https?:\/\/[^\s]+$/i.test(raw)) {
+    return { ok: false, error: 'url', msg: _importT('import_url_invalid') };
+  }
+  let resp;
+  try {
+    resp = await fetch(raw, { credentials: 'omit' });
+  } catch (e) {
+    return { ok: false, error: 'network', msg: _importT('import_url_unreachable') };
+  }
+  if (!resp || !resp.ok) {
+    return { ok: false, error: 'http', msg: _importT('import_url_error', { status: resp ? resp.status : 0, url: raw }) };
+  }
+  let text;
+  try {
+    text = await resp.text();
+  } catch (e) {
+    return { ok: false, error: 'network', msg: _importT('import_url_unreachable') };
+  }
+  let contentType = '';
+  try { contentType = String((resp.headers && resp.headers.get && resp.headers.get('content-type')) || '').toLowerCase(); } catch (e) {}
+  let format = opts.format || _formatFromUrl(raw);
+  if (!format) {
+    if (contentType.indexOf('csv') !== -1) format = 'csv';
+    else if (contentType.indexOf('json') !== -1) format = 'geojson';
+  }
+  const layerName = opts.name || _layerNameFromUrl(raw);
+  return importDataFromText(text, Object.assign({}, opts, { name: layerName, format: format }));
+}
+
+async function importDataFromInput(input, opts) {
+  opts = opts || {};
+  const raw = _stripBOM(input).trim();
+  if (!raw) return { ok: false, error: 'empty', msg: _importT('import_paste_empty') };
+  if (/^https?:\/\/\S+$/i.test(raw)) return importDataFromURL(raw, opts);
+  if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(raw)) return importDataFromURL(raw, opts);
+  return importDataFromText(raw, opts);
 }
 
 // ── KML PARSER ──

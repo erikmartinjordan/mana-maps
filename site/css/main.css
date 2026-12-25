@@ -800,6 +800,17 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   transition:background .15s,color .15s;}
 #chat-stop.is-visible{display:inline-flex;}
 #chat-stop:hover{background:var(--surface-2);color:var(--text);}
+.chat-paste-btn{width:34px;height:34px;border-radius:10px;border:0.5px solid var(--border);
+  background:none;color:var(--third);cursor:pointer;display:grid;place-items:center;flex-shrink:0;
+  transition:background .15s,color .15s,border-color .15s;}
+.chat-paste-btn:hover{background:var(--surface-2);color:var(--primary);border-color:var(--blue);}
+.chat-paste-btn svg{width:16px;height:16px;}
+#paste-data-input{min-height:150px;resize:vertical;line-height:1.5;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre;}
+.paste-data-error{margin-top:4px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.45;
+  color:#b91c1c;background:color-mix(in srgb,#dc2626 8%,transparent);
+  border:0.5px solid color-mix(in srgb,#dc2626 30%,transparent);}
+.paste-data-error[hidden]{display:none;}
 .chat-retry-row{display:flex;padding:0 2px;}
 .chat-retry-btn{padding:5px 12px;border-radius:50px;border:0.5px solid var(--border);
   background:var(--surface);color:var(--text);font-size:12px;font-weight:600;
@@ -1008,6 +1019,7 @@ html,body{height:100%;background:var(--bg);color:var(--primary);overflow:hidden;
   .draw-btn{min-height:44px;}
   #chat-send{width:44px;height:44px;}
   .chat-settings-btn{width:44px;height:44px;}
+  .chat-paste-btn{width:44px;height:44px;}
   .stat-pill{min-height:44px;display:inline-flex;align-items:center;}
   .modal-btn{min-height:44px;padding:10px 20px;}
   .upsell-close,

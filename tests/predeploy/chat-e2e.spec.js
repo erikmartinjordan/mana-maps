@@ -1421,3 +1421,312 @@ test('AI-09: Anthropic streaming parses text deltas and sends stream: true', asy
   expect(r.result.msg).toBe('Hola desde Claude');
   expect(r.deltas).toEqual(['Hola', 'Hola desde Claude']);
 });
+
+// ═══════════════════════════════════════════════════════════════
+// AI-10: pegar datos (CSV / GeoJSON / URL) y convertirlos en mapa
+// ═══════════════════════════════════════════════════════════════
+async function bootImport(page) {
+  await boot(page);
+  await page.evaluate(() => {
+    for (const id of ['map-wrap', 'drop-overlay']) {
+      if (!document.getElementById(id)) {
+        const el = document.createElement('div');
+        el.id = id;
+        document.body.appendChild(el);
+      }
+    }
+    window.__alerts = [];
+    window.manaAlert = function (msg, type) { window.__alerts.push({ msg: msg, type: type }); };
+    window._manaGroupMeta = {};
+    window._manaGroupCounter = 0;
+    window.registerGroupMeta = function (gid, name, color) {
+      window._manaGroupMeta[gid] = { name: name, color: color, allLayers: [], attrs: {}, labelStyle: null, visible: true };
+    };
+    window.addLayerToGroupMeta = function (gid, layer) {
+      if (window._manaGroupMeta[gid]) window._manaGroupMeta[gid].allLayers.push(layer);
+    };
+    window.refreshLabelsForLayer = function () {};
+    window._normalizeLabelStyle = function (s) { return s || {}; };
+    window.manaReadableColor = function (c) { return c; };
+    window.manaReadableLineColor = function (c) { return c; };
+    window.makeMarkerIcon = function (c, t) { return { color: c, type: t }; };
+    window._parseArea = function () { return 0; };
+    window._emojiSizeFromArea = function () { return null; };
+    window.L.geoJSON = function (data, opts) {
+      const obj = {
+        _layers: [],
+        addData: function (geo) {
+          (geo.features || []).forEach(function (f) {
+            let layer;
+            const coords = f.geometry && f.geometry.coordinates;
+            if (f.geometry && f.geometry.type === 'Point') {
+              layer = opts.pointToLayer
+                ? opts.pointToLayer(f, [coords[1], coords[0]])
+                : new L.Marker([coords[1], coords[0]]);
+            } else {
+              layer = {
+                geometry: f.geometry,
+                properties: f.properties,
+                bindPopup: function () { return this; },
+                toGeoJSON: function () { return f; },
+                getBounds: function () { return { isValid: function () { return true; } }; },
+              };
+            }
+            if (opts.style) { try { opts.style(f); } catch (e) {} }
+            if (opts.onEachFeature) opts.onEachFeature(f, layer);
+            obj._layers.push(layer);
+          });
+        },
+        eachLayer: function (cb) { obj._layers.forEach(cb); },
+        getBounds: function () { return { isValid: function () { return true; } }; },
+      };
+      if (data) obj.addData(data);
+      return obj;
+    };
+  });
+  await page.addScriptTag({ url: '/js/import-export.js' });
+}
+
+test('AI-10: pegar un CSV con lat/lng crea features con atributos sin clave API', async ({ page }) => {
+  await bootImport(page);
+
+  const r = await page.evaluate(async () => {
+    const csv = 'nombre;lat;lng;poblacion\nMadrid;40,4168;-3,7038;3300000\nBarcelona;41.3874;2.1686;1600000';
+    document.getElementById('chat-input').value = csv;
+    await sendMsg();
+    const groups = Object.keys(window._manaGroupMeta).map((gid) => ({
+      id: gid,
+      name: window._manaGroupMeta[gid].name,
+      layers: window._manaGroupMeta[gid].allLayers.map((l) => ({
+        name: l._manaName,
+        props: l._manaProperties,
+        latlng: l.latlng,
+      })),
+    }));
+    return {
+      hasKey: hasAIKey(),
+      groups: groups,
+      queries: window.__queries.slice(),
+      alerts: window.__alerts,
+      bot: Array.from(document.querySelectorAll('#chat-messages .msg.bot')).map((el) => el.textContent),
+      chips: Array.from(document.querySelectorAll('#chat-messages .chat-chip')).map((el) => el.textContent),
+      userMsgs: Array.from(document.querySelectorAll('#chat-messages .msg.user')).map((el) => el.textContent),
+    };
+  });
+
+  expect(r.hasKey).toBe(false);
+  expect(r.queries).toEqual([]);
+  expect(r.alerts).toEqual([]);
+  expect(r.groups).toHaveLength(1);
+  expect(r.groups[0].name).toBe('Datos pegados');
+  expect(r.groups[0].layers).toHaveLength(2);
+  expect(r.groups[0].layers[0].name).toBe('Madrid');
+  expect(r.groups[0].layers[0].props).toMatchObject({
+    nombre: 'Madrid', lat: '40,4168', lng: '-3,7038', poblacion: '3300000',
+  });
+  expect(r.groups[0].layers[0].latlng).toEqual([40.4168, -3.7038]);
+  expect(r.groups[0].layers[1].latlng).toEqual([41.3874, 2.1686]);
+  expect(r.bot.some((m) => m.includes('Importados 2 elementos'))).toBe(true);
+  expect(r.chips).toContain('CSV · 2 elementos');
+  expect(r.userMsgs[r.userMsgs.length - 1]).toBe('Datos pegados');
+});
+
+test('AI-10: pegar un GeoJSON conserva atributos y geometrías', async ({ page }) => {
+  await bootImport(page);
+
+  const r = await page.evaluate(async () => {
+    const geo = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { name: 'Pico Almanzor', altura: 2592 },
+          geometry: { type: 'Point', coordinates: [-5.0368, 40.2575] },
+        },
+        {
+          type: 'Feature',
+          properties: { Nombre: 'Parque Natural', superficie: '1200' },
+          geometry: { type: 'Polygon', coordinates: [[[-5.2, 40.1], [-5.0, 40.1], [-5.0, 40.3], [-5.2, 40.1]]] },
+        },
+      ],
+    };
+    const res = await processRegex(JSON.stringify(geo));
+    const group = Object.keys(window._manaGroupMeta).map((gid) => window._manaGroupMeta[gid])[0];
+    const layers = (group ? group.allLayers : []).map((l) => ({
+      name: l._manaName,
+      props: l._manaProperties,
+      geom: l.geometry ? l.geometry.type : 'Point',
+      latlng: l.latlng || null,
+    }));
+    return { res, layers, alerts: window.__alerts, queries: window.__queries.slice() };
+  });
+
+  expect(r.res.ok).toBe(true);
+  expect(r.res.count).toBe(2);
+  expect(r.queries).toEqual([]);
+  expect(r.alerts).toEqual([]);
+  expect(r.layers).toHaveLength(2);
+  expect(r.layers[0].name).toBe('Pico Almanzor');
+  expect(r.layers[0].props).toMatchObject({ name: 'Pico Almanzor', altura: 2592 });
+  expect(r.layers[0].latlng).toEqual([40.2575, -5.0368]);
+  expect(r.layers[1].name).toBe('Parque Natural');
+  expect(r.layers[1].geom).toBe('Polygon');
+  expect(r.res.chips).toEqual([{ label: 'GeoJSON · 2 elementos', tone: 'ok' }]);
+});
+
+test('AI-10: los errores de formato se explican sin caer en el geocoder', async ({ page }) => {
+  await bootImport(page);
+
+  const r = await page.evaluate(async () => {
+    const jsonErr = await processRegex('{"type":"FeatureCollection","features":[');
+    const noFeatures = await processRegex('{"type":"FeatureCollection","features":[]}');
+    const outOfRange = await processRegex('{"type":"Feature","properties":{"name":"X"},"geometry":{"type":"Point","coordinates":[200,10]}}');
+    const csvNoCoords = await processRegex('nombre,ciudad\nMadrid,España');
+    const csvRange = await processRegex('nombre,lat,lng\nMal,95,-3.7');
+    const csvBad = await processRegex('nombre,lat,lng\nMal,abc,-3.7');
+    const sideEffects = {
+      queries: window.__queries.slice(),
+      alerts: window.__alerts.slice(),
+      groups: Object.keys(window._manaGroupMeta).length,
+    };
+    LANG = 'en';
+    const enErr = await processRegex('nombre,lat,lng\nMal,abc,-3.7');
+    return { jsonErr, noFeatures, outOfRange, csvNoCoords, csvRange, csvBad, sideEffects, enErr };
+  });
+
+  expect(r.jsonErr.ok).toBe(false);
+  expect(r.jsonErr.msg).toContain('no es un JSON válido');
+  expect(r.jsonErr.chips).toEqual([{ label: 'Importación · error', tone: 'error' }]);
+  expect(r.noFeatures.ok).toBe(false);
+  expect(r.noFeatures.msg).toContain('no contiene features');
+  expect(r.outOfRange.ok).toBe(false);
+  expect(r.outOfRange.msg).toContain('coordenadas no válidas');
+  expect(r.csvNoCoords.ok).toBe(false);
+  expect(r.csvNoCoords.msg).toContain('columnas de latitud y longitud');
+  expect(r.csvRange.ok).toBe(false);
+  expect(r.csvRange.msg).toContain('fila 2');
+  expect(r.csvRange.msg).toContain('95');
+  expect(r.csvBad.ok).toBe(false);
+  expect(r.csvBad.msg).toContain('«abc»');
+  expect(r.sideEffects.queries).toEqual([]);
+  expect(r.sideEffects.alerts).toEqual([]);
+  expect(r.sideEffects.groups).toBe(0);
+  expect(r.enErr.ok).toBe(false);
+  expect(r.enErr.msg).toContain('Invalid coordinate on row 2');
+});
+
+test('AI-10: importar una URL (GeoJSON/CSV) y explicar los fallos HTTP', async ({ page }) => {
+  await page.route('https://example.test/datos.csv', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/csv; charset=utf-8',
+    body: 'nombre,lat,lng\nQuito,-0.1807,-78.4678\nCuenca,-2.9001,-79.0059',
+  }));
+  await page.route('https://example.test/missing.geojson', (route) => route.fulfill({ status: 404, body: 'not found' }));
+  await page.route('https://down.test/**', (route) => route.abort());
+
+  await bootImport(page);
+
+  const r = await page.evaluate(async () => {
+    const ok = await processRegex('pega https://example.test/datos.csv');
+    const notFound = await processRegex('importa https://example.test/missing.geojson');
+    const down = await processRegex('https://down.test/datos.geojson');
+    const badScheme = await processRegex('ftp://example.test/datos.csv');
+    const group = Object.keys(window._manaGroupMeta).map((gid) => window._manaGroupMeta[gid])[0];
+    return {
+      ok,
+      notFound,
+      down,
+      badScheme,
+      groupName: group ? group.name : null,
+      layers: group ? group.allLayers.map((l) => ({ name: l._manaName, props: l._manaProperties, latlng: l.latlng })) : [],
+    };
+  });
+
+  expect(r.ok.ok).toBe(true);
+  expect(r.ok.count).toBe(2);
+  expect(r.ok.layer).toBe('Datos');
+  expect(r.groupName).toBe('Datos');
+  expect(r.layers).toHaveLength(2);
+  expect(r.layers[0].name).toBe('Quito');
+  expect(r.layers[0].props).toMatchObject({ nombre: 'Quito', lat: '-0.1807', lng: '-78.4678' });
+  expect(r.layers[0].latlng).toEqual([-0.1807, -78.4678]);
+  expect(r.notFound.ok).toBe(false);
+  expect(r.notFound.msg).toContain('HTTP 404');
+  expect(r.down.ok).toBe(false);
+  expect(r.down.msg).toContain('No se pudo descargar la URL');
+  expect(r.badScheme.ok).toBe(false);
+  expect(r.badScheme.msg).toContain('http:// o https://');
+});
+
+test('AI-10: la herramienta import_data existe para el chat con clave y acepta name/format', async ({ page }) => {
+  await bootImport(page);
+
+  const r = await page.evaluate(async () => {
+    const tool = AI_TOOLS.find((item) => item.function && item.function.name === 'import_data');
+    const res = await toolActions.import_data({
+      data: '{"type":"Feature","properties":{"name":"Sol"},"geometry":{"type":"Point","coordinates":[-3.7,40.4]}}',
+      name: 'Astros',
+      format: 'geojson',
+    });
+    const csv = await toolActions.import_data({ data: 'name,lat,lng\nLuna,10,20', name: 'Lugares' });
+    return { tool, res, csv, groups: Object.keys(window._manaGroupMeta).map((gid) => window._manaGroupMeta[gid].name) };
+  });
+
+  expect(r.tool).toBeTruthy();
+  expect(r.tool.function.parameters.properties.data).toBeTruthy();
+  expect(r.res.ok).toBe(true);
+  expect(r.res.count).toBe(1);
+  expect(r.res.layer).toBe('Astros');
+  expect(r.csv.ok).toBe(true);
+  expect(r.csv.layer).toBe('Lugares');
+  expect(r.groups).toEqual(['Astros', 'Lugares']);
+});
+
+test('AI-10: el modal Pegar datos convierte CSV en capa y muestra errores', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/map/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => typeof openPasteData === 'function' && typeof loadGeoJSON === 'function' && typeof map !== 'undefined',
+    null,
+    { timeout: 60000 }
+  );
+
+  // Error visible dentro del modal cuando no hay datos.
+  await page.evaluate(() => openPasteData());
+  await expect(page.locator('#paste-data-modal')).toHaveClass(/open/);
+  await page.evaluate(() => submitPasteData());
+  await expect(page.locator('#paste-data-error')).toBeVisible();
+  await expect(page.locator('#paste-data-error')).toContainText('Pega un CSV');
+
+  await page.fill('#paste-data-input', 'nombre,lat,lng\nMadrid,40.4168,-3.7038\nBarcelona,41.3874,2.1686');
+  await page.evaluate(() => submitPasteData());
+  await expect(page.locator('#paste-data-modal')).not.toHaveClass(/open/);
+  await page.waitForFunction(() => {
+    for (const id in _manaGroupMeta) {
+      const m = _manaGroupMeta[id];
+      if (m && m.name === 'Datos pegados' && m.allLayers && m.allLayers.length >= 2) return true;
+    }
+    return false;
+  }, null, { timeout: 15000 });
+
+  const r = await page.evaluate(() => {
+    let found = null;
+    for (const id in _manaGroupMeta) {
+      const m = _manaGroupMeta[id];
+      if (m && m.name === 'Datos pegados') {
+        found = { name: m.name, layers: m.allLayers.map((l) => ({ name: l._manaName, props: l._manaProperties })) };
+      }
+    }
+    return {
+      found,
+      chat: document.getElementById('chat-messages').textContent,
+      hasPasteBtn: !!document.getElementById('chat-paste-data'),
+    };
+  });
+  expect(r.hasPasteBtn).toBe(true);
+  expect(r.found).not.toBeNull();
+  expect(r.found.layers).toHaveLength(2);
+  expect(r.found.layers[0].name).toBe('Madrid');
+  expect(r.found.layers[0].props).toMatchObject({ nombre: 'Madrid', lat: '40.4168', lng: '-3.7038' });
+  expect(r.chat).toContain('Importados 2 elementos');
+});

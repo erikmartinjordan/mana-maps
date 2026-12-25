@@ -191,6 +191,69 @@ function splitCommandClauses(raw) {
   return String(raw || '').split(/\s+(?:y|and)\s+|[,;]\s*/i).map(s => s.trim()).filter(Boolean);
 }
 
+// AI-10: detecta datos pegados (CSV con lat/lng, GeoJSON, URL) o un comando de
+// importación explícito para resolverlos en local, sin clave API ni geocoder.
+function _aiDetectImportInput(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return null;
+
+  // Un GeoJSON pegado (aunque esté mal formado) debe explicar el error en vez
+  // de acabar geocodificado como si fuera un nombre de lugar.
+  if (/^[\[{]/.test(text)) return { data: text };
+
+  // URL sola
+  if (/^https?:\/\/\S+$/i.test(text)) return { data: text };
+  if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text)) return { data: text };
+
+  // Formato explícito: «csv: …», «geojson: …», «datos: …»
+  const directFmt = text.match(/^(csv|tsv|geojson|json|datos|tabla)\s*:\s*([\s\S]+)$/i);
+  if (directFmt) {
+    const kind = directFmt[1].toLowerCase();
+    const format = (kind === 'csv' || kind === 'tsv' || kind === 'tabla') ? 'csv'
+      : (kind === 'geojson' || kind === 'json') ? 'geojson' : undefined;
+    return { data: directFmt[2].trim(), format: format };
+  }
+
+  const importVerb = /^(?:por favor\s+)?(?:pega(?:me)?|peg(?:a|ar)|importa(?:r)?|carga(?:r)?|convierte(?:r)?|añade|agrega|abre|lee|paste|import|load|open|fetch|turn)\b/i;
+
+  // Verbo de importación + URL (sin confundirlo con «añade un punto en …»)
+  const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
+  if (urlMatch && importVerb.test(text)) {
+    const creationWord = /\b(?:punto|puntos|point|points|marcador|markers?|ruta|route|l[ií]nea|line|pol[ií]gono|polygon|[aá]rea|area)\b/i.test(text);
+    const dataWord = /\b(?:csv|geojson|json|datos|dato|url|enlace|archivo|file|tabla)\b/i.test(text);
+    if (!creationWord || dataWord) {
+      return { data: urlMatch[0].replace(/[),.;]+$/, '') };
+    }
+  }
+
+  // «pega estos datos: …» / «importa csv: …»
+  const colonPayload = text.match(/^(?:por favor\s+)?(?:pega(?:me)?|peg(?:a|ar)|importa(?:r)?|carga(?:r)?|convierte(?:r)?|paste|import|load|turn)\b[^\n:]{0,60}:\s*([\s\S]+)$/i);
+  if (colonPayload) {
+    const prefix = text.slice(0, text.indexOf(':')).toLowerCase();
+    const format = /\bcsv\b|\btsv\b|\btabla\b/.test(prefix) ? 'csv'
+      : /\bgeojson\b|\bjson\b/.test(prefix) ? 'geojson' : undefined;
+    return { data: colonPayload[1].trim(), format: format };
+  }
+
+  // «Pega estos datos\nnombre,lat,lng…»
+  const firstBreak = text.indexOf('\n');
+  if (firstBreak > 0) {
+    const first = text.slice(0, firstBreak).trim();
+    const rest = text.slice(firstBreak + 1).trim();
+    if (rest && importVerb.test(first)) {
+      const format = /\bcsv\b|\btsv\b|\btabla\b/i.test(first) ? 'csv'
+        : /\bgeojson\b|\bjson\b/i.test(first) ? 'geojson' : undefined;
+      return { data: rest, format: format };
+    }
+  }
+
+  // Tabla CSV o GeoJSON pegados directamente
+  if (typeof looksLikeImportData === 'function' && looksLikeImportData(text)) {
+    return { data: text };
+  }
+  return null;
+}
+
 // «añade un punto en Tokio y pon el globo 3d» → view clause «pon el globo 3d»
 // is pulled out so the creation clause still runs as an intent.
 function extractViewClauses(raw) {
@@ -210,6 +273,10 @@ function extractViewClauses(raw) {
 function parseLocalCommand(text) {
   const c = text.trim();
   const cl = c.toLowerCase();
+
+  // ── PEGAR DATOS (CSV/GeoJSON/URL): local, sin clave API ni geocoder ──
+  const importReq = _aiDetectImportInput(c);
+  if (importReq) return toolActions.import_data(importReq);
 
   // ── COLOR COMMANDS ──
   const localColor = matchLocalColorCommand(cl);
@@ -572,6 +639,58 @@ const toolActions = {
     };
   },
 
+  async import_data(args) {
+    args = args || {};
+    const payloadRaw = args.data != null ? args.data : args.url;
+    const payload = payloadRaw == null ? '' : String(payloadRaw).trim();
+    if (!payload) {
+      return {
+        ok: false,
+        error: 'empty',
+        msg: window.t('import_paste_empty'),
+        chips: [_aiChip(window.t('chip_import_error'), 'error')],
+      };
+    }
+    const hasImporter = typeof importDataFromInput === 'function' || typeof importDataFromText === 'function';
+    if (!hasImporter) {
+      return {
+        ok: false,
+        error: 'unavailable',
+        msg: window.t('export_unavailable'),
+        chips: [_aiChip(window.t('chip_import_error'), 'error')],
+      };
+    }
+    let res;
+    try {
+      const opts = { name: args.name, format: args.format };
+      if (typeof importDataFromInput === 'function') res = await importDataFromInput(payload, opts);
+      else res = await importDataFromText(payload, opts);
+    } catch (err) {
+      res = { ok: false, error: 'format', msg: (err && err.message) || window.t('import_error') };
+    }
+    if (!res || res.ok === false) {
+      const msg = (res && res.msg) || window.t('import_error');
+      return {
+        ok: false,
+        error: (res && res.error) || 'format',
+        msg: msg,
+        chips: [_aiChip(window.t('chip_import_error'), 'error')],
+      };
+    }
+    const count = typeof res.count === 'number' ? res.count : 0;
+    const unit = count === 1 ? window.t('unit_element') : window.t('unit_elements');
+    const formatLabel = res.format === 'geojson' ? 'GeoJSON' : 'CSV';
+    const layerName = res.layerName || window.t('import_pasted_layer');
+    return {
+      ok: true,
+      count: count,
+      format: res.format || 'csv',
+      layer: layerName,
+      msg: window.t('import_data_done', { count: count, unit: unit, layer: layerName }),
+      chips: [_aiChip(window.t('chip_exported', { format: formatLabel, count: count, unit: unit }))],
+    };
+  },
+
   export_map({ format }) {
     const raw = String(format || 'geojson').toLowerCase();
     const key = raw.includes('csv') ? 'csv' : raw.includes('kml') ? 'kml' : (raw.includes('shp') || raw.includes('shape')) ? 'shapefile' : 'geojson';
@@ -695,6 +814,7 @@ const AI_TOOLS = [
   { type:'function', function:{ name:'get_map_features', description:'Amplía bajo demanda el contexto del mapa: devuelve features con propiedades (y geometría si se pide), filtrables por capa, tipo o texto', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa'}, geometry_type:{type:'string',enum:['Point','LineString','Polygon'],description:'Tipo de geometría'}, query:{type:'string',description:'Texto a buscar'}, limit:{type:'number',description:'Máximo de features (1-50)'}, include_geometry:{type:'boolean',description:'Incluir geometría completa'}}, required:[]}}},
   { type:'function', function:{ name:'export_map', description:'Exporta el mapa en un formato', parameters:{ type:'object', properties:{ format:{type:'string',enum:['geojson','csv','kml','shapefile']}}, required:['format']}}},
   { type:'function', function:{ name:'add_multiple_points', description:'Añade varios puntos a la vez', parameters:{ type:'object', properties:{ places:{type:'array',items:{type:'string'},description:'Lista de lugares'}, color:{type:'string'}}, required:['places']}}},
+  { type:'function', function:{ name:'import_data', description:'Importa datos al mapa: CSV con columnas lat/lng, GeoJSON o una URL de datos (GeoJSON/CSV). Úsala cuando el usuario pegue datos o una URL; no requiere clave API.', parameters:{ type:'object', properties:{ data:{type:'string',description:'Contenido CSV/GeoJSON o URL pegada'}, url:{type:'string',description:'URL a un GeoJSON o CSV'}, name:{type:'string',description:'Nombre opcional de la capa'}, format:{type:'string',enum:['csv','geojson'],description:'Formato si se conoce'}}, required:[]}}},
 ];
 
 const SYSTEM_PROMPT = t('ai_system_prompt');
@@ -894,6 +1014,10 @@ function matchSmallTalk(raw) {
 async function processRegex(cmd) {
   const raw = String(cmd || '').trim();
   const c0 = raw.toLowerCase();
+
+  // Datos pegados (CSV/GeoJSON/URL): se resuelven en local, sin clave API.
+  const importReq = _aiDetectImportInput(raw);
+  if (importReq) return toolActions.import_data(importReq);
 
   // Conversational intents first: never geocode a greeting like "hola"
   const smallTalk = matchSmallTalk(raw);
@@ -1918,14 +2042,16 @@ async function sendMsg(textOverride) {
   }
   if (!text) return;
 
+  const looksBulk = /^[\[{]/.test(text) || (typeof looksLikeImportData === 'function' && looksLikeImportData(text));
   if (typeof textOverride !== 'string') {
-    _pushChatHistory(text);
+    // No guardamos en el historial del chat volcados grandes de datos.
+    if (!looksBulk) _pushChatHistory(text);
     if (input) {
       input.value = '';
       input.style.height = 'auto';
     }
   }
-  addMsg(text, true);
+  addMsg(looksBulk ? t('import_paste_user_msg') : text, true);
 
   // ── Try local command first (zero network calls) ──
   const localResult = await parseLocalCommand(text);
@@ -2035,6 +2161,61 @@ document.getElementById('chat-input').addEventListener('input', function() {
   // Reset history navigation when user types
   _historyIdx = -1;
 });
+
+// ═══════════════════════════════════════════════════════════════
+// AI-10: PASTE DATA MODAL (CSV / GeoJSON / URL, works without API key)
+// ═══════════════════════════════════════════════════════════════
+function _showPasteDataError(msg) {
+  const el = document.getElementById('paste-data-error');
+  if (!el) return;
+  if (!msg) {
+    el.hidden = true;
+    el.textContent = '';
+    return;
+  }
+  el.hidden = false;
+  el.textContent = msg;
+}
+
+function openPasteData() {
+  const modal = document.getElementById('paste-data-modal');
+  if (!modal) return;
+  _showPasteDataError('');
+  modal.classList.add('open');
+  const input = document.getElementById('paste-data-input');
+  if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 40);
+}
+
+function closePasteData() {
+  const modal = document.getElementById('paste-data-modal');
+  if (modal) modal.classList.remove('open');
+  _showPasteDataError('');
+}
+
+async function submitPasteData() {
+  const input = document.getElementById('paste-data-input');
+  const text = input ? String(input.value || '').trim() : '';
+  if (!text) {
+    _showPasteDataError(t('import_paste_empty'));
+    return;
+  }
+  if (chatBusy) return;
+  _showPasteDataError('');
+  closePasteData();
+  if (input) {
+    input.value = '';
+    input.style.height = 'auto';
+  }
+  addMsg(t('import_paste_user_msg'), true);
+  let result;
+  try {
+    result = await toolActions.import_data({ data: text });
+  } catch (err) {
+    result = { ok: false, msg: (err && err.message) || t('import_error'), chips: [_aiChip(t('chip_import_error'), 'error')] };
+  }
+  addMsg((result && result.msg) || '', false);
+  addChatChips(result && result.chips);
+}
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS MODAL

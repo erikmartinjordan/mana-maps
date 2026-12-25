@@ -575,8 +575,31 @@ try {
     </div>
     <div id="chat-input-area">
       <textarea id="chat-input" rows="1" data-i18n-placeholder="chat_placeholder" placeholder="Escribe un comando..."></textarea>
+      <button id="chat-paste-data" class="chat-paste-btn" type="button" onclick="openPasteData()" title="Pegar datos (CSV/GeoJSON)" data-i18n-title="import_paste_title" aria-label="Pegar datos" data-i18n-aria-label="import_paste_title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><path d="M8 12h8M8 16h5"/></svg>
+      </button>
       <button id="chat-stop" class="chat-stop" type="button" hidden data-i18n="ai_stop" data-i18n-aria-label="ai_stop" aria-label="Detener">Detener</button>
       <button id="chat-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Modal pegar datos (CSV / GeoJSON / URL) ═══ -->
+<div id="paste-data-modal" class="ai-modal" role="dialog" aria-modal="true" aria-labelledby="paste-data-title" onclick="if(event.target===this) closePasteData()">
+  <div class="ai-modal-content">
+    <div class="ai-modal-header">
+      <h4 id="paste-data-title" data-i18n="import_paste_title">Pegar datos</h4>
+      <button class="ai-modal-close modal-close-btn" type="button" onclick="closePasteData()" data-i18n-aria-label="modal_close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="ai-modal-body">
+      <label class="ai-label" for="paste-data-input" data-i18n="import_paste_label">CSV con lat/lng, GeoJSON o URL</label>
+      <textarea id="paste-data-input" class="ai-input" rows="7" spellcheck="false" data-i18n-placeholder="import_paste_placeholder" placeholder="nombre,lat,lng&#10;Madrid,40.4168,-3.7038"></textarea>
+      <div class="ai-hint" data-i18n="import_paste_hint">Acepta CSV con columnas de latitud y longitud, GeoJSON (FeatureCollection) o una URL accesible (con CORS). No necesita clave API.</div>
+      <div id="paste-data-error" class="paste-data-error" role="alert" hidden></div>
+    </div>
+    <div class="ai-modal-footer">
+      <button class="modal-btn modal-btn-cancel" type="button" onclick="closePasteData()" data-i18n="modal_cancel">Cancelar</button>
+      <button class="modal-btn modal-btn-ok" type="button" onclick="submitPasteData()" data-i18n="import_paste_submit">Convertir en mapa</button>
     </div>
   </div>
 </div>
@@ -924,11 +947,11 @@ try {
 <script defer src="/js/globe-hand.js?v=17"></script>         <!-- easter egg: mano girando el globo -->
 <script defer src="/js/tools.js?v=20261218"></script>        <!-- herramientas de dibujo -->
 <script defer src="/js/context-menu.js?v=20261218"></script> <!-- menú contextual -->
-<script defer src="/js/import-export.js?v=20261215"></script><!-- importar y exportar -->
+<script defer src="/js/import-export.js?v=20261225"></script><!-- importar y exportar -->
 <script defer src="/js/vendor/jspdf.umd.min.js?v=4.2.1"></script><!-- PDF vectorial: jsPDF -->
 <script defer src="/js/vendor/svg2pdf.umd.min.js?v=2.9.0"></script><!-- PDF vectorial: SVG a PDF -->
 <script defer src="/js/pdf-export.js?v=20261219d"></script><!-- descarga en PDF con plantillas -->
-<script defer src="/js/chat.js?v=20261108"></script>         <!-- chat y geocodificación -->
+<script defer src="/js/chat.js?v=20261225"></script>         <!-- chat y geocodificación -->
 <script defer src="/js/undo-redo.js?v=1776927827"></script>    <!-- deshacer/rehacer -->
 <script defer src="/js/persistence.js?v=20261215"></script>  <!-- persistencia y compartir -->
 
