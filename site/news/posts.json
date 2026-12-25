@@ -1,5 +1,37 @@
 [
   {
+    "date": "2026-12-25",
+    "event": "Explicador de actualidad (formato explicador, tema ia) sobre las declaraciones de Arthur Mensch, consejero delegado de Mistral AI, en el pódcast In Good Company de Norges Bank Investment Management (publicado por Dealroom el 18-12-2026; recogido por Crypto Briefing el 24-12-2026 21:28 EST y Global Eye 24 el 25-12-2026 04:37 UTC): Mistral habría logrado resultados «muy similares» a sus rivales de EE. UU. usando el 2-3% de su cómputo, afirmación no verificada de forma independiente; los modelos de pesos abiertos van 4-6 meses por detrás de los cerrados; entrenamiento de los últimos modelos en torno a 2×10^25 FLOPs y plan de acercarse al rango de 10^26; ~50 MW operativos en Francia y Suecia, previsión de superar 200 MW en 2027 y búsqueda de emplazamientos >100 MW (Noruega entre candidatos); modelos abiertos ~25% más baratos a escala; ronda de 3.000 M€ con valoración posterior >21.000 M€ en septiembre de 2026 (Mistral AI, 08-09-2026). Contexto de mercado: Anthropic, fundada en 2021 en San Francisco, subió 10,9% el 23-12-2026, sumó >200.000 M$ y cerró de nuevo por encima de 2 billones de capitalización (Global Eye 24, 24-12-2026; EFE 21-12-2026: entró en el Nasdaq-100 el 21-12 y llegó a 2 billones por primera vez el 18-12 a 155,07 $). Cálculo propio sobre el GeoJSON de ai-labs-headquarters (sedes corporativas y Wikipedia, 2026-11-20; 20 features Point): 20 laboratorios en 9 países y 14 ciudades; América 9 (EE. UU. 8 = 40%, Canadá 1), Europa 4 (Londres 2: Google DeepMind y Stability AI; París 1: Mistral; Heidelberg 1: Aleph Alpha; solo 2 en la UE y 0 en España), Asia 7 (China 4: DeepSeek y Alibaba en Hangzhou, Baidu y Moonshot en Pekín; Israel 1; Japón 1; Corea del Sur 1); 16 de 20 fuera de Europa; San Francisco 3, Palo Alto 2, Hangzhou 2, Pekín 2, Londres 2. Ilustración pixel art propia (chip dorado con el 2-3% en pantalla, patas y contorno blanco tipo pegatina). Sin pista editorial para el 25-12; rotación: últimas dos piezas noticia (24-12) y comparativa (23-12), se elige explicador; último tema economia (24-12), se elige ia; mapa ai-labs-headquarters no usado en los últimos 14 días (último 02-12-2026).",
+    "type": "news",
+    "format": "explicador",
+    "topic": "ia",
+    "mapSlug": "ai-labs-headquarters",
+    "sourceUrls": [
+      "https://cryptobriefing.com/mistral-ceo-matched-us-rivals-fraction-compute",
+      "https://dealroom.co/news/183216-mensch-in-oslo-open-weights-trail-the-frontier-by-months-cost-25-less-an",
+      "https://www.youtube.com/watch?v=GJPP6OCKa4U",
+      "https://globaleye24.com/es/news/mistral-ceo-says-it-matched-us-rivals-with-23-pct-of-their-compute-6955",
+      "https://mistral.ai/news/mistral-makes-sovereign-open-weight-ai-to-frontier/",
+      "https://efe.com/economia/2026-12-21/anthropic-wall-street-debut-indice-nasdaq100-inteligencia-artificial",
+      "https://globaleye24.com/es/news/anthropic-rebounds-10-9-pct-after-nasdaq-100-debut-6779",
+      "https://maña.com/gallery/ai-labs-headquarters/"
+    ],
+    "translations": {
+      "es": {
+        "slug": "mistral-2-3-computo-europa-cuatro-laboratorios",
+        "url": "/news/mistral-2-3-computo-europa-cuatro-laboratorios/",
+        "title": "Mistral iguala a EE. UU. con el 2-3% del cómputo",
+        "description": "Arthur Mensch, consejero delegado de Mistral, dice que iguala a EE. UU. con el 2-3% del cómputo. El mapa sitúa 4 de los 20 laboratorios de IA en Europa."
+      },
+      "en": {
+        "slug": "mistral-2-3-compute-europe-four-ai-labs",
+        "url": "/en/news/mistral-2-3-compute-europe-four-ai-labs/",
+        "title": "Mistral matches US rivals on 2-3% of their compute",
+        "description": "Mistral's chief executive says it matches US rivals using 2-3% of their compute. A map of 20 AI labs places four of them in Europe and only two in the EU."
+      }
+    }
+  },
+  {
     "date": "2026-12-24",
     "event": "Noticia de actualidad (formato noticia, tema economia) con mapa existente unemployment-world. Fuente primaria: INE, Contabilidad Nacional Trimestral del tercer trimestre de 2026 (23-12-2026): PIB +0,7% intertrimestral (misma tasa que T2 2026) y +2,7% interanual (frente a 2,6% en T2); demanda nacional 2,7 puntos y externa casi nula; consumo de los hogares +0,8% trimestral (+3,3% interanual, dos décimas menos); Administraciones Públicas +1,1% (+2,9% anual); formación bruta de capital -0,3% (+1,5% anual, 2,7 puntos menos); exportaciones +1,4% (+3,8% anual) e importaciones +1,2% (+4,1%); horas trabajadas +2,2% interanual; puestos equivalentes a tiempo completo +1,6%; productividad por puesto +1,2% y por hora trabajada +0,5%; remuneración de los asalariados +6,2% y remuneración media +3,8%. Revision al alza desde el avance del 0,6% publicado el 30-10-2026. Democrata (23-12-2026): Banco de Espana preve 2,6% en 2026 y 2,2% en 2027. El Mundo (24-12-2026): inflacion de noviembre bajo casi un punto pero por encima del 4%; BBVA Research (Situacion Espana, diciembre) avisa de que la inversion en maquinaria y equipo caera del 6,4% (2025) al 3,6% (2026) y 2,6% (2027) y cita sobre productividad y costes. Mapa unemployment-world (ILO Modelled estimates / ILOSTAT 2026 via World Bank SL.UEM.TOTL.ZS, dato 2025; 205 features, 181 paises con valor numerico): Espana 10,4% (puesto 35 de 181, primera de la UE), Finlandia 9,5%, Suecia 8,7%, Grecia 8,5%, Francia 7,5%, Italia 6,4%, Portugal 6,2%, Paises Bajos 3,9%, Alemania 3,7%, Estados Unidos 4,2%; maximos Suazilandia 34,2%, Sudafrica 32,4%, Yibuti 26,0%; minimos Catar 0,1%, Camboya 0,3%, Niger 0,4%; ratio propio Espana/Alemania 2,8x y +2,9 puntos sobre Francia. Ilustracion pixel art propia (barras + moneda). Sin pista editorial vigente para el 24-12; rotacion: ultimas dos piezas comparativa (23-12) y analisis (22-12), se elige noticia; ultimo tema tech, se elige economia.",
     "type": "news",
