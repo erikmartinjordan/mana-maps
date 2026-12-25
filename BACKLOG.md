@@ -755,7 +755,7 @@
   formato se explican; funciona sin clave. (05-12) — `site/js/chat.js`,
   `site/js/import-export.js`, `site/map/index.html`.
 
-- [ ] **AI-11 · Features por coordenadas y edición por nombre (alta)**.
+- [x] **AI-11 · Features por coordenadas y edición por nombre (alta)**. (25-12)
   Añadir features por lat/lng (sin geocodificar) y renombrar, mover, borrar o
   reestilizar una feature existente por su nombre. Criterio: «pon un punto en
   41.38, 2.17 llamado Port» crea el punto exacto; «borra Port» elimina solo esa
