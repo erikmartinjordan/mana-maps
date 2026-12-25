@@ -75,6 +75,9 @@ async function boot(page, opts) {
     FakeMarker.prototype.bindPopup = function (content) { this.popupContent = content; return this; };
     FakeMarker.prototype.getBounds = function () { return {}; };
     FakeMarker.prototype.addTo = function (group) { group.addLayer(this); return this; };
+    FakeMarker.prototype.setLatLng = function (ll) { this.latlng = ll; return this; };
+    FakeMarker.prototype.setIcon = function (icon) { this.opts.icon = icon; this.options.icon = icon; return this; };
+    FakeMarker.prototype.setOpacity = function (op) { this.opts.opacity = op; return this; };
     FakeMarker.prototype.toGeoJSON = function () {
       return { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [this.latlng[1], this.latlng[0]] } };
     };
@@ -86,6 +89,7 @@ async function boot(page, opts) {
     }
     FakePolyline.prototype.getBounds = function () { return {}; };
     FakePolyline.prototype.addTo = function (group) { group.addLayer(this); return this; };
+    FakePolyline.prototype.setStyle = function (style) { Object.assign(this.opts, style); Object.assign(this.options, style); return this; };
     FakePolyline.prototype.toGeoJSON = function () {
       const coords = (this.coords || []).map(c => [c[1], c[0]]);
       const type = this.geometryType || 'LineString';
@@ -155,6 +159,7 @@ async function boot(page, opts) {
     window.drawnItems = {
       layers: [],
       addLayer: function (l) { this.layers.push(l); },
+      removeLayer: function (l) { this.layers = this.layers.filter((x) => x !== l); },
       clearLayers: function () { this.layers = []; },
       getBounds: function () { return {}; },
       eachLayer: function (cb) { this.layers.forEach(cb); },
@@ -1729,4 +1734,168 @@ test('AI-10: el modal Pegar datos convierte CSV en capa y muestra errores', asyn
   expect(r.found.layers[0].name).toBe('Madrid');
   expect(r.found.layers[0].props).toMatchObject({ nombre: 'Madrid', lat: '40.4168', lng: '-3.7038' });
   expect(r.chat).toContain('Importados 2 elementos');
+});
+
+test('AI-11: «pon un punto en 41.38, 2.17 llamado Port» creates the exact point without geocoding', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    window.__events = []; window.__undo = 0; window.__stats = 0; window.__saves = 0;
+    const local = await parseLocalCommand('pon un punto en 41.38, 2.17 llamado Port');
+    const afterLocal = {
+      added: window.__added.map((l) => ({ name: l._manaName, latlng: l.latlng, popup: l.popupContent })),
+      queries: window.__queries.slice(),
+      undo: window.__undo,
+      stats: window.__stats,
+      saves: window.__saves,
+      events: window.__events.slice(),
+    };
+    const en = await processRegex('add a red point at 48.8566, 2.3522 named Paris');
+    const direct = await toolActions.add_point({ lat: 35.6762, lng: 139.6503, name: 'Tokio' });
+    const bad = await toolActions.add_point({ lat: 120, lng: 10, name: 'Nope' });
+    return {
+      local,
+      afterLocal,
+      en,
+      direct,
+      bad,
+      added: window.__added.map((l) => ({ name: l._manaName, latlng: l.latlng, color: l._manaColor, popup: l.popupContent })),
+      queries: window.__queries.slice(),
+    };
+  });
+
+  expect(r.local.ok).toBe(true);
+  expect(r.local.msg).toContain('Port');
+  expect(r.afterLocal.added).toHaveLength(1);
+  expect(r.afterLocal.added[0].latlng).toEqual([41.38, 2.17]);
+  expect(r.afterLocal.added[0].name).toBe('Port');
+  expect(r.afterLocal.added[0].popup).toContain('Port');
+  expect(r.afterLocal.queries).toEqual([]);
+  expect(r.afterLocal.undo).toBe(1);
+  expect(r.afterLocal.stats).toBeGreaterThanOrEqual(1);
+  expect(r.afterLocal.saves).toBeGreaterThanOrEqual(1);
+
+  expect(r.en.ok).toBe(true);
+  expect(r.direct.ok).toBe(true);
+  expect(r.direct.coords).toEqual([35.6762, 139.6503]);
+  expect(r.bad.ok).toBe(false);
+  expect(r.bad.chips[0].tone).toBe('error');
+  expect(r.added).toHaveLength(3);
+  expect(r.added[1]).toMatchObject({ name: 'Paris', color: '#ef4444', latlng: [48.8566, 2.3522] });
+  expect(r.added[2]).toMatchObject({ name: 'Tokio', latlng: [35.6762, 139.6503] });
+  expect(r.queries).toEqual([]);
+});
+
+test('AI-11: rename, move, restyle and delete only the feature named in ES/EN', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    await processRegex('añade un punto en Madrid');
+    await processRegex('pon un punto en 41.38, 2.17 llamado Port');
+    const start = drawnItems.layers.map((l) => ({ name: l._manaName, latlng: l.latlng }));
+    window.__events = []; window.__undo = 0; window.__stats = 0; window.__saves = 0;
+
+    const renamed = await processRegex('renombra Port a Puerto');
+    const afterRename = drawnItems.layers.map((l) => l._manaName);
+    const styled = await processRegex('pinta Puerto de rojo');
+    const styledLayer = drawnItems.layers.find((l) => l._manaName === 'Puerto');
+    const afterStyleColor = styledLayer._manaColor;
+    const afterStyleIcon = styledLayer.opts && styledLayer.opts.icon;
+    const moved = await processRegex('mueve Puerto a 41.9, 2.9');
+    const afterMove = drawnItems.layers.map((l) => ({ name: l._manaName, latlng: l.latlng }));
+    const enStyled = await processRegex('paint Madrid blue');
+    const madrid = drawnItems.layers.find((l) => l._manaName === 'Madrid');
+    const enMoved = await processRegex('move Madrid to 40.5, -3.6');
+    const deleted = await processRegex('borra Puerto');
+    const afterDelete = drawnItems.layers.map((l) => ({ name: l._manaName, latlng: l.latlng }));
+    const undos = window.__undo;
+    const missing = await processRegex('borra Nope');
+    return {
+      start, renamed, afterRename, styled, afterStyleColor, afterStyleIcon,
+      moved, afterMove, enStyled, enMoved, madridColor: madrid && madrid._manaColor,
+      deleted, afterDelete, undos, missing,
+      undoAfterMissing: window.__undo,
+      events: window.__events.slice(),
+    };
+  });
+
+  expect(r.start).toHaveLength(2);
+  expect(r.renamed.ok).toBe(true);
+  expect(r.afterRename).toEqual(['Madrid', 'Puerto']);
+  expect(r.styled.ok).toBe(true);
+  expect(r.afterStyleColor).toBe('#ef4444');
+  expect(r.afterStyleIcon).toMatchObject({ color: '#ef4444', type: 'circle' });
+  expect(r.moved.ok).toBe(true);
+  expect(r.afterMove.find((l) => l.name === 'Puerto').latlng).toEqual([41.9, 2.9]);
+  expect(r.afterMove.find((l) => l.name === 'Madrid').latlng).toEqual([40.4168, -3.7038]);
+  expect(r.enStyled.ok).toBe(true);
+  expect(r.madridColor).toBe('#0ea5e9');
+  expect(r.enMoved.ok).toBe(true);
+  expect(r.afterDelete).toHaveLength(1);
+  expect(r.afterDelete[0].name).toBe('Madrid');
+  expect(r.afterDelete[0].latlng).toEqual([40.5, -3.6]);
+  expect(r.deleted.ok).toBe(true);
+  expect(r.missing.ok).toBe(false);
+  expect(r.missing.msg).toContain('Nope');
+  expect(r.undoAfterMissing).toBe(r.undos);
+  expect(r.undos).toBeGreaterThanOrEqual(6);
+  expect(r.events.filter((e) => e === 'undo').length).toBeGreaterThanOrEqual(6);
+  expect(r.events.indexOf('undo')).toBeLessThan(r.events.indexOf('save'));
+});
+
+test('AI-11: deleting a named feature is reversible with Ctrl+Z (AI-02)', async ({ page }) => {
+  await boot(page, { undo: true });
+
+  const r = await page.evaluate(async () => {
+    await processRegex('pon un punto en 41.38, 2.17 llamado Port');
+    await processRegex('pon un punto en 40.42, -3.71 llamado Madrid');
+    const before = drawnItems.layers.map((l) => l._manaName);
+    await processRegex('borra Port');
+    const afterDelete = drawnItems.layers.map((l) => l._manaName);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    const afterUndo = drawnItems.layers.map((l) => l._manaName);
+    return { before, afterDelete, afterUndo };
+  });
+
+  expect(r.before).toEqual(['Port', 'Madrid']);
+  expect(r.afterDelete).toEqual(['Madrid']);
+  expect(r.afterUndo).toEqual(['Port', 'Madrid']);
+});
+
+test('AI-11: edit tools are exposed to the AI and style/move work on polygons', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    const names = AI_TOOLS.map((t) => t.function && t.function.name);
+    const addTool = AI_TOOLS.find((t) => t.function && t.function.name === 'add_point');
+    const polygon = L.polygon([[0, 0], [1, 0], [1, 1], [0, 1]], { color: '#111111' });
+    polygon._manaName = 'Zona norte';
+    polygon._manaColor = '#111111';
+    window.__added.push(polygon);
+    drawnItems.addLayer(polygon);
+    const styled = await processRegex('pinta Zona norte de azul');
+    const moved = await processRegex('mueve Zona norte a 10, 20');
+    const beforeDirect = { color: polygon._manaColor, fill: polygon.opts.fillColor, border: polygon.opts.color };
+    const direct = await toolActions.style_feature({ name: 'Zona norte', fill: '#10b981', border: '#ffffff', weight: 3, fill_opacity: 0.5 });
+    const afterDirect = { color: polygon._manaColor, fill: polygon.opts.fillColor, border: polygon.opts.color, weight: polygon.opts.weight, fillOpacity: polygon.opts.fillOpacity };
+    return {
+      names,
+      addProps: Object.keys(addTool.function.parameters.properties),
+      styled,
+      moved,
+      beforeDirect,
+      afterDirect,
+      coords: polygon.coords,
+      direct,
+    };
+  });
+
+  expect(r.names).toEqual(expect.arrayContaining(['rename_feature', 'move_feature', 'delete_feature', 'style_feature']));
+  expect(r.addProps).toEqual(expect.arrayContaining(['lat', 'lng', 'name']));
+  expect(r.styled.ok).toBe(true);
+  expect(r.moved.ok).toBe(true);
+  expect(r.beforeDirect).toEqual({ color: '#0ea5e9', fill: '#0ea5e9', border: '#0ea5e9' });
+  expect(r.direct.ok).toBe(true);
+  expect(r.afterDirect).toEqual({ color: '#10b981', fill: '#10b981', border: '#ffffff', weight: 3, fillOpacity: 0.5 });
+  expect(r.coords[0]).toEqual([10, 20]);
 });

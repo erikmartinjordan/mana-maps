@@ -158,6 +158,369 @@ function extractColorFromText(text) {
   return { color: null, cleaned: src, name: null };
 }
 
+// AI-11: coordenadas «lat, lng», nombre «llamado X / named X» y edición de
+// features existentes por su nombre (sin geocodificar).
+function _aiCleanQuoted(value) {
+  let v = String(value == null ? '' : value).trim();
+  v = v.replace(/^["'`«“”]+/, '').replace(/["'`»“”]+$/, '').trim();
+  v = v.replace(/[.!?]+$/, '').trim();
+  return v;
+}
+
+function _aiCleanFeatureNameRef(value) {
+  let v = _aiCleanQuoted(value);
+  v = v.replace(/^(?:el|la|los|las|the)\s+(?:punto|puntos|marcador|marcadores|l[ií]nea|l[ií]neas|pol[ií]gono|pol[ií]gonos|feature|features|elemento|elementos|element)\s+/i, '');
+  v = v.replace(/^(?:punto|marcador|l[ií]nea|pol[ií]gono|elemento)\s+/i, '');
+  return v.trim();
+}
+
+function _aiParseCoordinates(text) {
+  const src = String(text == null ? '' : text);
+  function pair(latRaw, latSide, lngRaw, lngSide) {
+    let lat = Number(latRaw);
+    let lng = Number(lngRaw);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (latSide) lat = Math.abs(lat) * (latSide.toLowerCase() === 's' ? -1 : 1);
+    if (lngSide) lng = Math.abs(lng) * (lngSide.toLowerCase() === 'w' ? -1 : 1);
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat: lat, lng: lng };
+  }
+  let m = src.match(/(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([NSns])?\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EWew])?/);
+  if (m) {
+    const res = pair(m[1], m[2], m[3], m[4]);
+    if (res) return res;
+  }
+  m = src.match(/(?:lat(?:itud)?\s*[:=]?\s*)?(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([NSns])?\s+(?:lon(?:g(?:itud)?)?\s*[:=]?\s*)?(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EWew])?/i);
+  if (m) {
+    const res = pair(m[1], m[2], m[3], m[4]);
+    if (res) return res;
+  }
+  return null;
+}
+
+function _aiFormatCoordinateLabel(lat, lng) {
+  function fmt(n) {
+    const s = Number(n).toFixed(5).replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+  }
+  return fmt(lat) + ', ' + fmt(lng);
+}
+
+function _aiExtractNamePhrase(text) {
+  const src = String(text == null ? '' : text);
+  const m = src.match(/(?:^|\s)(?:llamad[oa](?:\s+como)?|denominad[oa]|de\s+nombre|con\s+nombre|named|called|with\s+name)\s+([\s\S]+)$/i);
+  if (!m) return { name: null, cleaned: src };
+  const before = src.slice(0, m.index).replace(/[,;]?\s*$/, '').trim();
+  let tail = m[1].trim();
+  let extra = '';
+  const conn = tail.match(/^(.+?)\s+(?:en|in|at|on|sobre)\s+(.+)$/i);
+  if (conn) { tail = conn[1]; extra = conn[2]; }
+  const name = _aiCleanQuoted(tail);
+  let cleaned = before;
+  if (extra) cleaned = (before ? before + ' ' : '') + 'en ' + extra.trim();
+  return { name: name || null, cleaned: cleaned.trim() };
+}
+
+function _aiMatchCoordinatePointCommand(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return null;
+  const nameInfo = _aiExtractNamePhrase(text);
+  const colorReq = extractColorFromText(nameInfo.cleaned);
+  const coords = _aiParseCoordinates(colorReq.cleaned);
+  if (!coords) return null;
+  const lower = colorReq.cleaned.toLowerCase();
+  const editVerb = /\b(?:mueve|mover|move|renombra|renombrar|rename|borra|borrar|delete|elimina|eliminar|remove|quita|pinta|pintar|colorea|color|reestiliza|estiliza|style|restyle)\b/i.test(lower);
+  if (editVerb) return null;
+  const otherGeom = /\b(?:[aá]rea|area|zona|pol[ií]gono|polygon|l[ií]nea|linea|line|ruta|route|c[ií]rculo|circle|radio|radius|tri[aá]ngulo|triangulo)\b/i.test(lower);
+  if (otherGeom) return null;
+  const creationWords = /\b(?:punto|puntos|point|points|marcador|marcadores|marker|markers|pin|ubicaci[oó]n|location|coordenadas?|coordinates?)\b/i.test(lower);
+  const createVerb = /\b(?:pon(?:er)?|a[ñn]ade?(?:r)?|agrega(?:r)?|dibuja(?:r)?|marca(?:r)?|crea(?:r)?|add|put|place|create|mark|set)\b/i.test(lower);
+  if (!creationWords && !createVerb) return null;
+  return { lat: coords.lat, lng: coords.lng, name: nameInfo.name, color: colorReq.color };
+}
+
+function _aiMatchFeatureStyleCommand(text) {
+  const tok = LOCAL_COLOR_TOKEN;
+  const patterns = [
+    new RegExp('^(?:por favor\\s+|please\\s+)?(?:pinta(?:r)?|colorea(?:r)?|reestiliza(?:r)?|estiliza(?:r)?|paint|recolor(?:ize)?|restyle|style)\\s+(.+?)\\s+(?:de|en|con|a|to|in)\\s+(?:color\\s+)?' + tok + '$', 'i'),
+    new RegExp('^(?:por favor\\s+|please\\s+)?(?:cambia(?:r)?|change|pon(?:er)?|set)\\s+(?:el\\s+|the\\s+)?color\\s+(?:de|of)\\s+(.+?)\\s+(?:a|to)\\s+(?:color\\s+)?' + tok + '$', 'i'),
+    new RegExp('^(?:por favor\\s+|please\\s+)?(?:cambia(?:r)?|pon(?:er)?|change|set)\\s+(.+?)\\s+(?:de\\s+)?(?:color|colour)\\s+' + tok + '$', 'i'),
+    new RegExp('^(?:por favor\\s+|please\\s+)?(?:pinta(?:r)?|colorea(?:r)?|reestiliza(?:r)?|estiliza(?:r)?|paint|recolor(?:ize)?|restyle|style|color|colour)\\s+(.+?)\\s+' + tok + '$', 'i'),
+  ];
+  for (const rx of patterns) {
+    const m = String(text || '').match(rx);
+    if (!m) continue;
+    const info = localColorInfo(m[2]);
+    const name = _aiCleanFeatureNameRef(m[1]);
+    if (info && name) return { type: 'style', name: name, color: info.hex, colorName: info.name };
+  }
+  return null;
+}
+
+function _aiMatchFeatureEditCommand(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return null;
+
+  const style = _aiMatchFeatureStyleCommand(text);
+  if (style) return style;
+
+  let m = text.match(/^(?:por favor\s+|please\s+)?renombra(?:r)?\s+(.+?)\s+(?:a|as|to)\s+(.+)$/i);
+  if (!m) m = text.match(/^(?:por favor\s+|please\s+)?(?:cambia(?:r)?|pon(?:er)?|ponle|dale)\s+(?:el\s+)?nombre\s+(?:de\s+)?(.+?)\s+(?:a|to)\s+(.+)$/i);
+  if (!m) m = text.match(/^(?:por favor\s+|please\s+)?(?:cambia(?:r)?|change)\s+(?:el\s+|the\s+)?name\s+(?:de\s+|of\s+)?(.+?)\s+(?:a|to)\s+(.+)$/i);
+  if (!m) m = text.match(/^(?:por favor\s+|please\s+)?rename\s+(.+?)\s+to\s+(.+)$/i);
+  if (m) {
+    const name = _aiCleanFeatureNameRef(m[1]);
+    const newName = _aiCleanQuoted(m[2]);
+    if (name && newName) return { type: 'rename', name: name, new_name: newName };
+  }
+
+  m = text.match(/^(?:por favor\s+|please\s+)?(?:mueve|mover|desplaza(?:r)?|traslada(?:r)?|move)\s+(.+?)\s+(?:a|hasta|to)\s+(.+)$/i);
+  if (m) {
+    const name = _aiCleanFeatureNameRef(m[1]);
+    const dest = m[2].trim();
+    if (name && dest) {
+      const coords = _aiParseCoordinates(dest);
+      if (coords) return { type: 'move', name: name, lat: coords.lat, lng: coords.lng };
+      return { type: 'move', name: name, place: _aiCleanQuoted(dest) };
+    }
+  }
+
+  m = text.match(/^(?:por favor\s+|please\s+)?(?:borra(?:r)?|elimina(?:r)?|quita(?:r)?|suprime|suprimir|delete|remove|erase)\s+(.+)$/i);
+  if (m) {
+    const rawName = m[1].trim();
+    if (/^(?:(?:todo|todos|todas)(?:\s+(?:el\s+mapa|los\s+(?:puntos|elementos|features)))?|el\s+mapa|todo\s+el\s+mapa|el\s+mapa\s+entero|all|everything|the\s+map|the\s+whole\s+map|all\s+(?:the\s+)?(?:points|elements|features))\b/i.test(rawName)) return null;
+    const name = _aiCleanFeatureNameRef(rawName);
+    if (name) return { type: 'delete', name: name };
+  }
+
+  return null;
+}
+
+function _aiResolveLocalFeatureCommand(raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  if (!text) return null;
+  const pointCmd = _aiMatchCoordinatePointCommand(text);
+  if (pointCmd) return toolActions.add_point(pointCmd);
+  const edit = _aiMatchFeatureEditCommand(text);
+  if (!edit) return null;
+  if (edit.type === 'delete') return toolActions.delete_feature({ name: edit.name });
+  if (edit.type === 'rename') return toolActions.rename_feature({ name: edit.name, new_name: edit.new_name });
+  if (edit.type === 'move') return toolActions.move_feature(edit);
+  if (edit.type === 'style') return toolActions.style_feature({ name: edit.name, color: edit.color });
+  return null;
+}
+
+// AI-11: utilidades para localizar y editar capas existentes por su `_manaName`.
+function _aiNormalizeFeatureName(value) {
+  return String(value == null ? '' : value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function _aiCollectFeatureLayers() {
+  const out = [];
+  function add(layer) {
+    if (!layer || out.indexOf(layer) !== -1) return;
+    out.push(layer);
+  }
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+      drawnItems.eachLayer(add);
+    }
+  } catch (e) {}
+  try {
+    if (typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta) {
+      Object.keys(_manaGroupMeta).forEach(function (gid) {
+        const meta = _manaGroupMeta[gid];
+        if (meta && Array.isArray(meta.allLayers)) meta.allLayers.forEach(add);
+      });
+    }
+  } catch (e) {}
+  return out;
+}
+
+function _aiLayerFeatureName(layer) {
+  if (!layer) return '';
+  if (layer._manaName != null && layer._manaName !== '') return String(layer._manaName);
+  if (layer.feature && layer.feature.properties) {
+    const p = layer.feature.properties;
+    if (p._manaName) return String(p._manaName);
+    if (p.name) return String(p.name);
+  }
+  if (layer._manaProperties && layer._manaProperties.name) return String(layer._manaProperties.name);
+  return '';
+}
+
+function _aiFindFeatureLayersByName(name) {
+  const wanted = _aiNormalizeFeatureName(name);
+  if (!wanted) return [];
+  return _aiCollectFeatureLayers().filter(function (layer) {
+    return _aiNormalizeFeatureName(_aiLayerFeatureName(layer)) === wanted;
+  });
+}
+
+function _aiDeleteFeatureLayer(layer) {
+  if (typeof manaDeleteFeatureLayer === 'function') return manaDeleteFeatureLayer(layer);
+  if (!layer) return false;
+  const gid = layer._manaGroupId;
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems) {
+      if (typeof drawnItems.removeLayer === 'function') drawnItems.removeLayer(layer);
+      else if (Array.isArray(drawnItems.layers)) drawnItems.layers = drawnItems.layers.filter(function (l) { return l !== layer; });
+    }
+  } catch (e) {}
+  try {
+    if (gid != null && typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta[gid]) {
+      const meta = _manaGroupMeta[gid];
+      if (Array.isArray(meta.allLayers)) meta.allLayers = meta.allLayers.filter(function (l) { return l !== layer; });
+      if (meta.hiddenLayers && typeof meta.hiddenLayers.delete === 'function') meta.hiddenLayers.delete(layer);
+      if (typeof refreshLabelsForLayer === 'function') refreshLabelsForLayer(gid);
+    }
+  } catch (e) {}
+  return true;
+}
+
+function _aiRenameFeatureLayer(layer, newName) {
+  if (typeof manaRenameFeatureLayer === 'function') return manaRenameFeatureLayer(layer, newName);
+  if (!layer) return false;
+  layer._manaName = newName;
+  const html = '<strong>' + escapeHtml(newName) + '</strong>';
+  if (typeof layer.setPopupContent === 'function' && typeof layer.getPopup === 'function' && layer.getPopup()) {
+    layer.setPopupContent(html);
+  } else if ('popupContent' in layer) {
+    layer.popupContent = html;
+  }
+  if (layer._manaGroupId != null && typeof refreshLabelsForLayer === 'function') refreshLabelsForLayer(layer._manaGroupId);
+  return true;
+}
+
+function _aiMoveFeatureLayer(layer, lat, lng) {
+  if (typeof manaMoveFeatureLayer === 'function') return manaMoveFeatureLayer(layer, lat, lng);
+  if (!layer) return false;
+  if (typeof layer.setLatLng === 'function') {
+    layer.setLatLng([lat, lng]);
+    return true;
+  }
+  if (Array.isArray(layer.latlng)) {
+    layer.latlng = [lat, lng];
+    return true;
+  }
+  if (layer.latlng && typeof layer.latlng === 'object') {
+    layer.latlng = { lat: lat, lng: lng };
+    return true;
+  }
+  if (Array.isArray(layer.coords) && layer.coords.length) {
+    function first(arr) {
+      for (let i = 0; i < arr.length; i++) {
+        if (Array.isArray(arr[i]) && typeof arr[i][0] === 'number') return arr[i];
+        if (Array.isArray(arr[i])) { const f = first(arr[i]); if (f) return f; }
+      }
+      return null;
+    }
+    const ref = first(layer.coords);
+    if (!ref) return false;
+    const dLat = lat - ref[0], dLng = lng - ref[1];
+    function shift(arr) {
+      return arr.map(function (item) {
+        if (Array.isArray(item) && typeof item[0] === 'number') return [item[0] + dLat, item[1] + dLng];
+        if (Array.isArray(item)) return shift(item);
+        return item;
+      });
+    }
+    layer.coords = shift(layer.coords);
+    if (layer.opts && layer.opts.coords) layer.opts.coords = layer.coords;
+    return true;
+  }
+  if (typeof layer.getLatLngs === 'function' && typeof layer.setLatLngs === 'function') {
+    const latlngs = layer.getLatLngs();
+    let ref = null;
+    function findFirst(arr) {
+      for (let i = 0; i < arr.length && !ref; i++) {
+        const item = arr[i];
+        if (Array.isArray(item)) findFirst(item);
+        else if (item && typeof item.lat === 'number' && typeof item.lng === 'number') ref = item;
+      }
+    }
+    findFirst(latlngs);
+    if (!ref) return false;
+    const dLat = lat - ref.lat, dLng = lng - ref.lng;
+    function shiftLL(item) {
+      if (Array.isArray(item)) return item.map(shiftLL);
+      if (item && typeof item.lat === 'number' && typeof item.lng === 'number') {
+        return (typeof L !== 'undefined' && L.latLng) ? L.latLng(item.lat + dLat, item.lng + dLng) : { lat: item.lat + dLat, lng: item.lng + dLng };
+      }
+      return item;
+    }
+    layer.setLatLngs(shiftLL(latlngs));
+    return true;
+  }
+  return false;
+}
+
+function _aiRestyleFeatureLayer(layer, style) {
+  if (typeof manaStyleFeatureLayer === 'function') return manaStyleFeatureLayer(layer, style);
+  if (!layer || !style) return false;
+  const isMarker = !!(typeof L !== 'undefined' && L.Marker && layer instanceof L.Marker);
+  const isPolygon = !!(typeof L !== 'undefined' && L.Polygon && layer instanceof L.Polygon);
+  if (isMarker) {
+    if (style.color) layer._manaColor = style.color;
+    if (style.marker_type) layer._manaMarkerType = style.marker_type;
+    if ((style.color || style.marker_type) && typeof layer.setIcon === 'function' && typeof makeMarkerIcon === 'function') {
+      layer.setIcon(makeMarkerIcon(layer._manaColor || drawColor, layer._manaMarkerType || markerType));
+    }
+    if (typeof style.opacity === 'number' && typeof layer.setOpacity === 'function') layer.setOpacity(style.opacity);
+    return true;
+  }
+  const opts = {};
+  if (style.color) {
+    if (isPolygon) {
+      opts.fillColor = style.color;
+      opts.color = style.border || style.color;
+      layer._manaColor = style.color;
+    } else {
+      opts.color = style.color;
+      layer._manaColor = style.color;
+    }
+  }
+  if (style.fill && isPolygon) {
+    opts.fillColor = style.fill;
+    opts.fill = true;
+    layer._manaColor = style.fill;
+  }
+  if (style.border) opts.color = style.border;
+  if (typeof style.fill_opacity === 'number' && isPolygon) {
+    opts.fillOpacity = style.fill_opacity;
+    opts.fill = true;
+  }
+  if (typeof style.weight === 'number') opts.weight = style.weight;
+  if (typeof style.opacity === 'number') opts.opacity = style.opacity;
+  if (Object.keys(opts).length && typeof layer.setStyle === 'function') layer.setStyle(opts);
+  return true;
+}
+
+function _aiStyleColor(value) {
+  if (value == null || value === '') return null;
+  const raw = String(value).trim();
+  if (isSafeHexColor(raw)) return raw;
+  const info = localColorInfo(raw);
+  if (info) return info.hex;
+  const key = raw.toLowerCase();
+  if (COLOR_MAP[key]) return COLOR_MAP[key];
+  return null;
+}
+
+function _aiNormalizeMarkerTypeArg(value) {
+  const key = String(value == null ? '' : value).toLowerCase();
+  if (key.includes('círc') || key.includes('circ')) return 'circle';
+  if (key.includes('cuad') || key.includes('square')) return 'square';
+  if (key.includes('estre') || key.includes('star')) return 'star';
+  if (key.includes('pin') || key.includes('chincheta')) return 'pin';
+  return null;
+}
+
 // AI-08: resumen visible y objetivo de cada acción ejecutada por el chat.
 function _aiChip(label, tone) {
   return { label: String(label == null ? '' : label), tone: tone || 'ok' };
@@ -188,7 +551,7 @@ function _aiFormatDuration(minutes) {
 }
 
 function splitCommandClauses(raw) {
-  return String(raw || '').split(/\s+(?:y|and)\s+|[,;]\s*/i).map(s => s.trim()).filter(Boolean);
+  return String(raw || '').split(/\s+(?:y|and)\s+|;\s*|,\s*(?!-?\d)/i).map(s => s.trim()).filter(Boolean);
 }
 
 // AI-10: detecta datos pegados (CSV con lat/lng, GeoJSON, URL) o un comando de
@@ -313,6 +676,12 @@ function parseLocalCommand(text) {
     // clearAll() pide confirmación: devuelve la promesa para que sendMsg la espere.
     return toolActions.clear_map();
   }
+
+  // ── FEATURES POR COORDENADAS Y EDICIÓN POR NOMBRE (AI-11) ──
+  // Resolución local, sin clave API ni geocoder cuando hay coordenadas.
+  const featureCmd = _aiResolveLocalFeatureCommand(c);
+  if (featureCmd) return featureCmd;
+
   if (/zoom.*(in|acercar|\+)|acercar zoom/i.test(cl)) { map.zoomIn(); return { ok: true, msg: t('local_zoom_in'), chips: [_aiChip(t('chip_zoom', { value: '+' }))] }; }
   if (/zoom.*(out|alejar|-)|alejar zoom/i.test(cl)) { map.zoomOut(); return { ok: true, msg: t('local_zoom_out'), chips: [_aiChip(t('chip_zoom', { value: '−' }))] }; }
   if (/^(centrar|ajustar|fit bounds)$/i.test(cl)) {
@@ -396,20 +765,43 @@ function _aiMutate(mutate) {
 }
 
 const toolActions = {
-  async add_point({ place, color, name }) {
-    const res = await geocode(place);
-    if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
-    const ll = [+res[0].lat, +res[0].lon];
+  async add_point({ place, color, name, lat, lng }) {
+    let coords = null;
+    const hasLat = lat != null && lat !== '';
+    const hasLng = lng != null && lng !== '';
+    if (hasLat || hasLng) {
+      const la = Number(lat), ln = Number(lng);
+      if (!hasLat || !hasLng || !isFinite(la) || !isFinite(ln) || la < -90 || la > 90 || ln < -180 || ln > 180) {
+        return { ok: false, msg: window.t('ai_coords_invalid'), chips: [_aiChip(window.t('chip_coords_invalid'), 'error')] };
+      }
+      coords = [la, ln];
+    } else if (place) {
+      const parsed = _aiParseCoordinates(place);
+      if (parsed) coords = [parsed.lat, parsed.lng];
+    }
+
+    let label = name != null ? _aiCleanQuoted(name) : '';
+    if (!coords) {
+      if (!place) {
+        return { ok: false, msg: window.t('ai_coords_invalid'), chips: [_aiChip(window.t('chip_coords_invalid'), 'error')] };
+      }
+      const res = await geocode(place);
+      if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
+      coords = [+res[0].lat, +res[0].lon];
+      if (!label) label = res[0].display_name.split(',')[0];
+    } else if (!label) {
+      label = _aiFormatCoordinateLabel(coords[0], coords[1]);
+    }
+
     const c = resolveColor(color);
-    const label = name || res[0].display_name.split(',')[0];
     return _aiMutate(() => {
       const icon = makeMarkerIcon(c, markerType);
-      const m = L.marker(ll, { icon });
+      const m = L.marker(coords, { icon });
       m._manaName = label; m._manaColor = c; m._manaMarkerType = markerType;
       m.bindPopup('<strong>' + escapeHtml(label) + '</strong>');
       addDrawnLayerToGroup(m);
-      map.setView(ll, 13);
-      return { ok: true, msg: t('ai_point_added', {label: label}), coords: ll, chips: [_aiChip(t('chip_point_added', {label: label}))] };
+      map.setView(coords, 13);
+      return { ok: true, msg: t('ai_point_added', {label: label}), coords: coords, chips: [_aiChip(t('chip_point_added', {label: label}))] };
     });
   },
 
@@ -639,6 +1031,117 @@ const toolActions = {
     };
   },
 
+  delete_feature({ name }) {
+    const target = _aiCleanQuoted(name);
+    if (!target) return { ok: false, msg: window.t('ai_feature_not_found', { name: String(name || '') }), chips: [_aiChip(window.t('chip_feature_not_found', { name: String(name || '') }), 'error')] };
+    const layers = _aiFindFeatureLayersByName(target);
+    if (!layers.length) {
+      return { ok: false, msg: window.t('ai_feature_not_found', { name: target }), chips: [_aiChip(window.t('chip_feature_not_found', { name: target }), 'error')] };
+    }
+    return _aiMutate(() => {
+      layers.forEach(function (layer) { _aiDeleteFeatureLayer(layer); });
+      return { ok: true, count: layers.length, msg: window.t('ai_feature_deleted', { name: target }), chips: [_aiChip(window.t('chip_feature_deleted', { name: target }))] };
+    });
+  },
+
+  rename_feature({ name, new_name, newName }) {
+    const target = _aiCleanQuoted(name);
+    const next = _aiCleanQuoted(new_name != null ? new_name : newName);
+    if (!target) return { ok: false, msg: window.t('ai_feature_not_found', { name: String(name || '') }), chips: [_aiChip(window.t('chip_feature_not_found', { name: String(name || '') }), 'error')] };
+    if (!next) return { ok: false, msg: window.t('ai_name_empty'), chips: [_aiChip(window.t('ai_name_empty'), 'error')] };
+    const layers = _aiFindFeatureLayersByName(target);
+    if (!layers.length) {
+      return { ok: false, msg: window.t('ai_feature_not_found', { name: target }), chips: [_aiChip(window.t('chip_feature_not_found', { name: target }), 'error')] };
+    }
+    return _aiMutate(() => {
+      layers.forEach(function (layer) { _aiRenameFeatureLayer(layer, next); });
+      return { ok: true, count: layers.length, name: next, msg: window.t('ai_feature_renamed', { name: next }), chips: [_aiChip(window.t('chip_feature_renamed', { name: next }))] };
+    });
+  },
+
+  async move_feature({ name, lat, lng, place, to }) {
+    const target = _aiCleanQuoted(name);
+    if (!target) return { ok: false, msg: window.t('ai_feature_not_found', { name: String(name || '') }), chips: [_aiChip(window.t('chip_feature_not_found', { name: String(name || '') }), 'error')] };
+    const layers = _aiFindFeatureLayersByName(target);
+    if (!layers.length) {
+      return { ok: false, msg: window.t('ai_feature_not_found', { name: target }), chips: [_aiChip(window.t('chip_feature_not_found', { name: target }), 'error')] };
+    }
+    let coords = null;
+    if (lat != null && lat !== '' && lng != null && lng !== '') {
+      const la = Number(lat), ln = Number(lng);
+      if (!isFinite(la) || !isFinite(ln) || la < -90 || la > 90 || ln < -180 || ln > 180) {
+        return { ok: false, msg: window.t('ai_coords_invalid'), chips: [_aiChip(window.t('chip_coords_invalid'), 'error')] };
+      }
+      coords = [la, ln];
+    } else {
+      const ref = String(to != null ? to : (place != null ? place : '')).trim();
+      if (!ref) return { ok: false, msg: window.t('ai_coords_invalid'), chips: [_aiChip(window.t('chip_coords_invalid'), 'error')] };
+      const parsed = _aiParseCoordinates(ref);
+      if (parsed) {
+        coords = [parsed.lat, parsed.lng];
+      } else {
+        const res = await geocode(ref);
+        if (!res.length) {
+          return { ok: false, msg: window.t('ai_not_found', { place: ref }), chips: [_aiChip(window.t('chip_not_found', { place: ref }), 'error')] };
+        }
+        coords = [+res[0].lat, +res[0].lon];
+      }
+    }
+    return _aiMutate(() => {
+      layers.forEach(function (layer) { _aiMoveFeatureLayer(layer, coords[0], coords[1]); });
+      try { if (typeof map !== 'undefined' && map && typeof map.setView === 'function') map.setView(coords, typeof map.getZoom === 'function' ? map.getZoom() : 13); } catch (e) {}
+      return {
+        ok: true,
+        count: layers.length,
+        coords: coords,
+        msg: window.t('ai_feature_moved', { name: target, lat: _aiFormatCoordinateLabel(coords[0], coords[1]).split(', ')[0], lng: _aiFormatCoordinateLabel(coords[0], coords[1]).split(', ')[1] }),
+        chips: [_aiChip(window.t('chip_feature_moved', { name: target }))],
+      };
+    });
+  },
+
+  style_feature({ name, color, fill, border, fill_opacity, weight, opacity, marker_type, markerType }) {
+    const target = _aiCleanQuoted(name);
+    if (!target) return { ok: false, msg: window.t('ai_feature_not_found', { name: String(name || '') }), chips: [_aiChip(window.t('chip_feature_not_found', { name: String(name || '') }), 'error')] };
+    const layers = _aiFindFeatureLayersByName(target);
+    if (!layers.length) {
+      return { ok: false, msg: window.t('ai_feature_not_found', { name: target }), chips: [_aiChip(window.t('chip_feature_not_found', { name: target }), 'error')] };
+    }
+    const style = {};
+    let badColor = false;
+    [['color', color], ['fill', fill], ['border', border]].forEach(function (pair) {
+      if (pair[1] == null || pair[1] === '') return;
+      const hex = _aiStyleColor(pair[1]);
+      if (!hex) badColor = true;
+      else style[pair[0]] = hex;
+    });
+    if (badColor) return { ok: false, msg: window.t('ai_color_invalid'), chips: [_aiChip(window.t('ai_color_invalid'), 'error')] };
+    const mtRaw = marker_type != null ? marker_type : markerType;
+    if (mtRaw != null && mtRaw !== '') {
+      const mt = _aiNormalizeMarkerTypeArg(mtRaw);
+      if (mt) style.marker_type = mt;
+    }
+    if (fill_opacity != null && fill_opacity !== '') {
+      const n = Number(fill_opacity);
+      if (isFinite(n)) style.fill_opacity = Math.max(0, Math.min(1, n > 1 ? n / 100 : n));
+    }
+    if (weight != null && weight !== '') {
+      const n = Number(weight);
+      if (isFinite(n)) style.weight = Math.max(0, n);
+    }
+    if (opacity != null && opacity !== '') {
+      const n = Number(opacity);
+      if (isFinite(n)) style.opacity = Math.max(0, Math.min(1, n > 1 ? n / 100 : n));
+    }
+    if (!Object.keys(style).length) {
+      return { ok: false, msg: window.t('ai_style_empty'), chips: [_aiChip(window.t('ai_style_empty'), 'error')] };
+    }
+    return _aiMutate(() => {
+      layers.forEach(function (layer) { _aiRestyleFeatureLayer(layer, style); });
+      return { ok: true, count: layers.length, style: style, msg: window.t('ai_feature_styled', { name: target }), chips: [_aiChip(window.t('chip_feature_styled', { name: target }))] };
+    });
+  },
+
   async import_data(args) {
     args = args || {};
     const payloadRaw = args.data != null ? args.data : args.url;
@@ -796,7 +1299,7 @@ const toolActions = {
 // AI FUNCTION DEFINITIONS (OpenAI tool format)
 // ═══════════════════════════════════════════════════════════════
 const AI_TOOLS = [
-  { type:'function', function:{ name:'add_point', description:'Añade un marcador/punto en un lugar del mapa', parameters:{ type:'object', properties:{ place:{type:'string',description:'Nombre del lugar'}, color:{type:'string',description:'Color (nombre o hex)'}, name:{type:'string',description:'Etiqueta opcional'}}, required:['place']}}},
+  { type:'function', function:{ name:'add_point', description:'Añade un marcador/punto en un lugar o en unas coordenadas (lat/lng). Si se dan coordenadas no se geocodifica.', parameters:{ type:'object', properties:{ place:{type:'string',description:'Nombre del lugar (opcional si se dan lat/lng)'}, lat:{type:'number',description:'Latitud exacta (-90 a 90)'}, lng:{type:'number',description:'Longitud exacta (-180 a 180)'}, color:{type:'string',description:'Color (nombre o hex)'}, name:{type:'string',description:'Nombre o etiqueta opcional'}}, required:[]}}},
   { type:'function', function:{ name:'draw_line', description:'Dibuja una línea recta entre dos lugares', parameters:{ type:'object', properties:{ from:{type:'string'}, to:{type:'string'}, color:{type:'string'}}, required:['from','to']}}},
   { type:'function', function:{ name:'draw_route', description:'Calcula y dibuja la ruta por carretera entre dos lugares, mostrando distancia y tiempo', parameters:{ type:'object', properties:{ from:{type:'string'}, to:{type:'string'}, color:{type:'string'}}, required:['from','to']}}},
   { type:'function', function:{ name:'draw_polygon', description:'Dibuja un área circular alrededor de un lugar', parameters:{ type:'object', properties:{ place:{type:'string'}, color:{type:'string'}, radius_km:{type:'number',description:'Radio en kilómetros'}}, required:['place']}}},
@@ -815,6 +1318,10 @@ const AI_TOOLS = [
   { type:'function', function:{ name:'export_map', description:'Exporta el mapa en un formato', parameters:{ type:'object', properties:{ format:{type:'string',enum:['geojson','csv','kml','shapefile']}}, required:['format']}}},
   { type:'function', function:{ name:'add_multiple_points', description:'Añade varios puntos a la vez', parameters:{ type:'object', properties:{ places:{type:'array',items:{type:'string'},description:'Lista de lugares'}, color:{type:'string'}}, required:['places']}}},
   { type:'function', function:{ name:'import_data', description:'Importa datos al mapa: CSV con columnas lat/lng, GeoJSON o una URL de datos (GeoJSON/CSV). Úsala cuando el usuario pegue datos o una URL; no requiere clave API.', parameters:{ type:'object', properties:{ data:{type:'string',description:'Contenido CSV/GeoJSON o URL pegada'}, url:{type:'string',description:'URL a un GeoJSON o CSV'}, name:{type:'string',description:'Nombre opcional de la capa'}, format:{type:'string',enum:['csv','geojson'],description:'Formato si se conoce'}}, required:[]}}},
+  { type:'function', function:{ name:'rename_feature', description:'Renombra un elemento existente del mapa identificado por su nombre', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, new_name:{type:'string',description:'Nombre nuevo'}}, required:['name','new_name']}}},
+  { type:'function', function:{ name:'move_feature', description:'Mueve un elemento existente por su nombre a unas coordenadas o a un lugar', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, lat:{type:'number',description:'Latitud destino'}, lng:{type:'number',description:'Longitud destino'}, place:{type:'string',description:'Lugar destino si no se dan coordenadas'}}, required:['name']}}},
+  { type:'function', function:{ name:'delete_feature', description:'Elimina solo el elemento del mapa identificado por su nombre', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre del elemento a eliminar'}}, required:['name']}}},
+  { type:'function', function:{ name:'style_feature', description:'Reestiliza un elemento existente por su nombre (color, relleno, borde, opacidad, grosor o marcador)', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, color:{type:'string',description:'Color principal (nombre o hex)'}, fill:{type:'string',description:'Color de relleno en polígonos'}, border:{type:'string',description:'Color de borde'}, fill_opacity:{type:'number',description:'Opacidad de relleno (0-1)'}, weight:{type:'number',description:'Grosor de línea o borde'}, opacity:{type:'number',description:'Opacidad (0-1)'}, marker_type:{type:'string',enum:['pin','circle','square','star'],description:'Tipo de marcador'}}, required:['name']}}},
 ];
 
 const SYSTEM_PROMPT = t('ai_system_prompt');
@@ -1069,6 +1576,10 @@ async function processRegexIntent(cmd) {
   // Clear
   if (/borra(r)? (todo|el mapa|todo el mapa)/.test(c) || c === 'limpiar' || c === 'clear' || /clear (all|the map|everything)/.test(c)) return toolActions.clear_map();
 
+  // AI-11: punto por coordenadas y edición de features por nombre
+  const featureCmd = _aiResolveLocalFeatureCommand(cmd);
+  if (featureCmd) return featureCmd;
+
   // Map info
   if (/estado|info del mapa|status|resumen|map info|summary/.test(c)) return toolActions.get_map_info();
 
@@ -1102,7 +1613,8 @@ async function processRegexIntent(cmd) {
   // extract it before matching so it colours the new feature instead of
   // being swallowed as part of the place name.
   const colorReq = extractColorFromText(cmd);
-  const creationCmd = colorReq.cleaned;
+  const nameReq = _aiExtractNamePhrase(colorReq.cleaned);
+  const creationCmd = nameReq.cleaned;
   const creationLower = creationCmd.toLowerCase();
 
   // Route
@@ -1132,7 +1644,7 @@ async function processRegexIntent(cmd) {
 
   // Add point
   const ptM = creationCmd.match(/(?:dibuja|añade|pon|marca|agrega|punto|add|place|put)\s+(?:un\s+|a\s+)?(?:punto|point|marker)?\s*(?:en|sobre|de|in|at|on)\s+(.+)/i);
-  if (ptM) return toolActions.add_point({ place: ptM[1], color: colorReq.color });
+  if (ptM) return toolActions.add_point({ place: ptM[1], name: nameReq.name, color: colorReq.color });
 
   // Search places
   const searchM = c.match(/(?:busca|encuentra|search)\s+(.+)/i);

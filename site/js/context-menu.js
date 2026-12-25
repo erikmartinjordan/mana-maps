@@ -716,14 +716,19 @@ function ctxDeleteLayer() {
   if (!ctxTargetLayer) return;
   closeCtx();
   if (typeof pushUndo === 'function') pushUndo();
-  var gid = ctxTargetLayer._manaGroupId;
-  drawnItems.removeLayer(ctxTargetLayer);
-  if (gid && _manaGroupMeta[gid]) {
-    _manaGroupMeta[gid].allLayers = _manaGroupMeta[gid].allLayers.filter(function(l) { return l !== ctxTargetLayer; });
-    _manaGroupMeta[gid].hiddenLayers.delete(ctxTargetLayer);
-    refreshLabelsForLayer(gid);
-  }
+  var target = ctxTargetLayer;
   ctxTargetLayer = null;
+  if (typeof manaDeleteFeatureLayer === 'function') {
+    manaDeleteFeatureLayer(target);
+  } else {
+    var gid = target._manaGroupId;
+    drawnItems.removeLayer(target);
+    if (gid && _manaGroupMeta[gid]) {
+      _manaGroupMeta[gid].allLayers = _manaGroupMeta[gid].allLayers.filter(function(l) { return l !== target; });
+      _manaGroupMeta[gid].hiddenLayers.delete(target);
+      refreshLabelsForLayer(gid);
+    }
+  }
   stats();
   if (typeof saveState === 'function') saveState();
 }
@@ -950,11 +955,15 @@ async function ctxRename() {
   const oldName = ctxTargetLayer._manaName || t('geom_element');
   const name = await askName(t('rename_element'), oldName);
   if (name === null) return;
-  ctxTargetLayer._manaName = name;
-  if (ctxTargetLayer.getPopup()) {
-    ctxTargetLayer.setPopupContent('<strong>' + name + '</strong>');
+  if (typeof manaRenameFeatureLayer === 'function') {
+    manaRenameFeatureLayer(ctxTargetLayer, name);
+  } else {
+    ctxTargetLayer._manaName = name;
+    if (ctxTargetLayer.getPopup && ctxTargetLayer.getPopup()) {
+      ctxTargetLayer.setPopupContent('<strong>' + name + '</strong>');
+    }
+    if (ctxTargetLayer._manaGroupId) refreshLabelsForLayer(ctxTargetLayer._manaGroupId);
   }
-  if (ctxTargetLayer._manaGroupId) refreshLabelsForLayer(ctxTargetLayer._manaGroupId);
   stats(); showToast(t('toast_renamed'));
   if (typeof saveState === 'function') saveState();
 }
@@ -1660,11 +1669,15 @@ async function lctxRename() {
   renamedLayer = layer;
   const name = await askName(t('ctx_rename_element'), layer._manaName || t('generic_element'));
   if (name === null) return;
-  layer._manaName = name;
-  if (layer.getPopup && layer.getPopup()) {
-    layer.setPopupContent('<strong>' + name + '</strong>');
+  if (typeof manaRenameFeatureLayer === 'function') {
+    manaRenameFeatureLayer(layer, name);
+  } else {
+    layer._manaName = name;
+    if (layer.getPopup && layer.getPopup()) {
+      layer.setPopupContent('<strong>' + name + '</strong>');
+    }
+    if (renamedLayer && renamedLayer._manaGroupId) refreshLabelsForLayer(renamedLayer._manaGroupId);
   }
-  if (renamedLayer && renamedLayer._manaGroupId) refreshLabelsForLayer(renamedLayer._manaGroupId);
   stats(); showToast('Renombrado');
   if (typeof saveState === 'function') saveState();
 }
@@ -1690,12 +1703,16 @@ async function lctxDelete() {
     drawnItems.eachLayer(l => layers.push(l));
     const layer = layers[_lctxId];
     if (!layer) return;
-    drawnItems.removeLayer(layer);
-    var gid = layer._manaGroupId;
-    if (gid && _manaGroupMeta[gid]) {
-      _manaGroupMeta[gid].allLayers = _manaGroupMeta[gid].allLayers.filter(function(l) { return l !== layer; });
-      _manaGroupMeta[gid].hiddenLayers.delete(layer);
-      refreshLabelsForLayer(gid);
+    if (typeof manaDeleteFeatureLayer === 'function') {
+      manaDeleteFeatureLayer(layer);
+    } else {
+      drawnItems.removeLayer(layer);
+      var gid = layer._manaGroupId;
+      if (gid && _manaGroupMeta[gid]) {
+        _manaGroupMeta[gid].allLayers = _manaGroupMeta[gid].allLayers.filter(function(l) { return l !== layer; });
+        _manaGroupMeta[gid].hiddenLayers.delete(layer);
+        refreshLabelsForLayer(gid);
+      }
     }
     stats();
     showToast('Elemento eliminado');

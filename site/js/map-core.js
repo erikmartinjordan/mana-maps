@@ -323,6 +323,169 @@ function addLayerToGroupMeta(gid, layer) {
   _refreshGroupAttributeSchema(gid);
 }
 
+// ── Feature helpers by name (AI-11 / context menus) ──
+function _manaFeatureNorm(value) {
+  return String(value == null ? '' : value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function _manaFeatureEscape(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _manaFeatureLayerName(layer) {
+  if (!layer) return '';
+  if (layer._manaName != null && layer._manaName !== '') return String(layer._manaName);
+  if (layer.feature && layer.feature.properties) {
+    const p = layer.feature.properties;
+    if (p._manaName) return String(p._manaName);
+    if (p.name) return String(p.name);
+  }
+  if (layer._manaProperties && layer._manaProperties.name) return String(layer._manaProperties.name);
+  return '';
+}
+
+function manaFindFeatureLayersByName(name) {
+  const wanted = _manaFeatureNorm(name);
+  if (!wanted) return [];
+  const out = [];
+  const seen = new Set();
+  function add(layer) {
+    if (!layer || seen.has(layer)) return;
+    seen.add(layer);
+    if (_manaFeatureNorm(_manaFeatureLayerName(layer)) === wanted) out.push(layer);
+  }
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+      drawnItems.eachLayer(add);
+    }
+  } catch (e) {}
+  try {
+    for (const gid in _manaGroupMeta) {
+      const meta = _manaGroupMeta[gid];
+      if (meta && Array.isArray(meta.allLayers)) meta.allLayers.forEach(add);
+    }
+  } catch (e) {}
+  return out;
+}
+
+function manaDeleteFeatureLayer(layer) {
+  if (!layer) return false;
+  const gid = layer._manaGroupId;
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.removeLayer === 'function') {
+      drawnItems.removeLayer(layer);
+    }
+  } catch (e) {}
+  if (gid != null && _manaGroupMeta[gid]) {
+    _manaGroupMeta[gid].allLayers = _manaGroupMeta[gid].allLayers.filter(function (l) { return l !== layer; });
+    if (_manaGroupMeta[gid].hiddenLayers && typeof _manaGroupMeta[gid].hiddenLayers.delete === 'function') {
+      _manaGroupMeta[gid].hiddenLayers.delete(layer);
+    }
+    if (typeof refreshLabelsForLayer === 'function') refreshLabelsForLayer(gid);
+  }
+  return true;
+}
+
+function manaRenameFeatureLayer(layer, newName) {
+  if (!layer) return false;
+  layer._manaName = newName;
+  const html = '<strong>' + _manaFeatureEscape(newName) + '</strong>';
+  if (typeof layer.setPopupContent === 'function' && typeof layer.getPopup === 'function' && layer.getPopup()) {
+    layer.setPopupContent(html);
+  }
+  if (layer._manaGroupId != null && typeof refreshLabelsForLayer === 'function') refreshLabelsForLayer(layer._manaGroupId);
+  return true;
+}
+
+function manaMoveFeatureLayer(layer, lat, lng) {
+  if (!layer) return false;
+  if (typeof layer.setLatLng === 'function') {
+    layer.setLatLng([lat, lng]);
+    return true;
+  }
+  if (Array.isArray(layer.latlng)) {
+    layer.latlng = [lat, lng];
+    return true;
+  }
+  if (typeof layer.getLatLngs === 'function' && typeof layer.setLatLngs === 'function') {
+    const latlngs = layer.getLatLngs();
+    let ref = null;
+    function findFirst(arr) {
+      for (let i = 0; i < arr.length && !ref; i++) {
+        const item = arr[i];
+        if (Array.isArray(item)) findFirst(item);
+        else if (item && typeof item.lat === 'number' && typeof item.lng === 'number') ref = item;
+      }
+    }
+    findFirst(latlngs);
+    if (!ref) return false;
+    const dLat = lat - ref.lat, dLng = lng - ref.lng;
+    function shift(item) {
+      if (Array.isArray(item)) return item.map(shift);
+      if (item && typeof item.lat === 'number' && typeof item.lng === 'number') {
+        return (typeof L !== 'undefined' && L.latLng) ? L.latLng(item.lat + dLat, item.lng + dLng) : { lat: item.lat + dLat, lng: item.lng + dLng };
+      }
+      return item;
+    }
+    layer.setLatLngs(shift(latlngs));
+    return true;
+  }
+  return false;
+}
+
+function manaStyleFeatureLayer(layer, style) {
+  if (!layer || !style) return false;
+  const isMarker = !!(typeof L !== 'undefined' && L.Marker && layer instanceof L.Marker);
+  const isPolygon = !!(typeof L !== 'undefined' && L.Polygon && layer instanceof L.Polygon);
+  if (isMarker) {
+    if (style.color) layer._manaColor = style.color;
+    if (style.marker_type) layer._manaMarkerType = style.marker_type;
+    if ((style.color || style.marker_type) && typeof layer.setIcon === 'function' && typeof makeMarkerIcon === 'function') {
+      layer.setIcon(makeMarkerIcon(layer._manaColor || drawColor, layer._manaMarkerType || markerType));
+    }
+    if (typeof style.opacity === 'number') {
+      if (typeof layer.setOpacity === 'function') layer.setOpacity(style.opacity);
+      else if (layer.options) layer.options.opacity = style.opacity;
+    }
+    return true;
+  }
+  const opts = {};
+  if (style.color) {
+    if (isPolygon) {
+      opts.fillColor = style.color;
+      opts.color = style.border || style.color;
+      layer._manaColor = style.color;
+    } else {
+      opts.color = style.color;
+      layer._manaColor = style.color;
+    }
+  }
+  if (style.fill && isPolygon) {
+    opts.fillColor = style.fill;
+    opts.fill = true;
+    layer._manaColor = style.fill;
+  }
+  if (style.border) opts.color = style.border;
+  if (typeof style.fill_opacity === 'number' && isPolygon) {
+    opts.fillOpacity = style.fill_opacity;
+    opts.fill = true;
+  }
+  if (typeof style.weight === 'number') opts.weight = style.weight;
+  if (typeof style.opacity === 'number') opts.opacity = style.opacity;
+  if (Object.keys(opts).length && typeof layer.setStyle === 'function') layer.setStyle(opts);
+  return true;
+}
+
 function _refreshGroupAttributeSchema(gid) {
   const meta = _manaGroupMeta[gid];
   if (!meta) return {};
