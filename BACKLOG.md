@@ -747,7 +747,7 @@
   un mensaje claro con «Reintentar»; se puede cancelar una respuesta en curso; no
   se filtran trazas internas. (05-12) — `site/js/chat.js`.
 
-- [ ] **AI-10 · Pegar datos y convertirlos en mapa (CSV/GeoJSON, alta)**.
+- [x] **AI-10 · Pegar datos y convertirlos en mapa (CSV/GeoJSON, alta)**. (25-12)
   El chat solo geocodifica nombres; falta el flujo de mayor valor: pegar una
   tabla CSV, un GeoJSON o una URL y verlo en el mapa. Reutilizar
   `import-export.js` y ofrecer una vía sin clave API obligatoria. Criterio: pegar
