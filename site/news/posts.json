@@ -1,5 +1,36 @@
 [
   {
+    "date": "2026-12-26",
+    "event": "Análisis de actualidad (formato analisis, tema bolsa) sobre el 25 aniversario de la entrada en circulación del euro (1-1-2002) y la caída del euro frente al dólar en 2026. Fuentes: Euronews 26-12-2026 (Piero Cingari, 6:18 CET) y BGNES 26-12-2026 07:35 (recogida): euro abajo hasta 1,0662 $ el 16-12-2026 (mínimo desde marzo de 2025), 1,0704 $ el 22-12, caída anual del 9,1% (la mayor desde 2015, más del 10%, pese a tres subidas del BCE: junio, septiembre y 17-12, depósito del 2% al 2,75%, efectiva el 23-12; Fed dos subidas hasta 4,00-4,25%, última 9-12, y mercado espera dos más en 2027; bono alemán 2 años 3,09% vs EE. UU. 4,86% el 22-12, brecha de casi 1,8 pp). Crecimiento: EE. UU. +4,3% anualizado en 3T2026 vs eurozona +0,4% trimestral (~1,6% anualizado), 15 trimestres consecutivos de ventaja interanual; inversión en ordenadores, equipos y software ~1,5 pp del 4,3 (cerca de un tercio); Deutsche Bank acuña «AI dollar». Flujos del Tesoro de EE. UU.: 2025 compras netas extranjeras de 740.000 M$ en acciones vs 428.000 M$ en bonos; enero-octubre 2026, 314.000 M$ acciones vs 341.000 M$ deuda; tenencias de 24,8 billones $ en acciones (triple que bonos a largo plazo); abril-junio 427.000 M$ netos en acciones; julio-octubre solo 19.000 M$; noviembre, mayor ola de compras del año según Deutsche Bank. Previsiones 2027 citadas: JPMorgan 1,07 $ en marzo y 1,05 $ a cierre; Deutsche Bank y MUFG 1,08 $/1,15 $; ING 1,05-1,07 $ en enero y 1,16 $; UBS 1,16 $ (1,20 $ si estalla la IA); Ebury cautelosamente alcista; BofA riesgo electoral en Francia, crecimiento 2,3% EE. UU. vs 0,8% eurozona; técnicos BofA: ruptura al alza del índice del dólar abriría 110, 114,78 y 120 (cerró 106,18 el 21-12; última vez cerca de 114,78 en septiembre de 2022 con euro ~96 centavos; mínimo de paridad 0,9536 en 2022). La Vanguardia 25/26-12-2026 (Piergiorgio M. Sandri): 25 años de billetes y monedas; menú del día de 800 pesetas (4,81 €) en 2001 a 14,70 €; hipotecas al 17% en los 80-90 vs 5,2% en 2001; estudio Banco de España 2015 (Fernández y García Perea) sin salto permanente de PIB per cápita; Gómez-González y Rees (2018): +0,8 pp/año en 2008-2013 con moneda propia. Cálculo propio sobre el GeoJSON de gdp-per-capita-world (Banco Mundial NY.GDP.PCAP.CD vía Our World in Data, dato 2025, 205 features, 191 con valor numérico): 20 Estados de la eurozona; mediana sin ponderar 53.854,5 $ (media de Italia 53.606 y Chipre 54.103), media 59.798 $; EE. UU. 76.931 $ (puesto 9 de 191), +42,9% sobre la mediana y +28,7% sobre la media (media eurozona -22,3% respecto a EE. UU.); solo Irlanda (131.338) y Luxemburgo (127.421) superan a EE. UU.; EE. UU. supera a Alemania 62.824 (+22,5%), Francia 55.125 (+39,6%), Italia 53.606 (+43,5%) y España 49.318 (+56,0%). Ilustración pixel art propia (moneda de euro con € y etiqueta 25 + flecha ascendente con signo del dólar). Sin pista editorial para el 26-12; directiva mensual 2026-12 aplicada (News→mapa, sin .map-cta). Rotación: últimas dos piezas explicador (25-12) y noticia (24-12), se elige analisis; temas recientes ia (25-12) y economia (24-12), se elige bolsa; mapa gdp-per-capita-world no usado en los últimos 14 días (último 05-12-2026).",
+    "type": "news",
+    "format": "analisis",
+    "topic": "bolsa",
+    "mapSlug": "gdp-per-capita-world",
+    "sourceUrls": [
+      "https://www.euronews.com/2026/12/26/the-ai-dollar-is-crushing-the-euro-could-parity-be-next-in-2027",
+      "https://bgnes.com/economy/rise-of-the-ai-dollar-puts-euro-to-fresh-test-in-2027",
+      "https://www.euronews.com/2026/12/17/ecb-raises-interest-rates-for-third-time-in-2026-as-energy-shock-keeps-inflation-high",
+      "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.mp261217~97b834c192.en.html",
+      "https://www.lavanguardia.com/economia/20261226/11716717/euro-cumple-25-anos-asi-cambiado-economia-espanola-moneda-unica.html",
+      "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD",
+      "https://maña.com/gallery/gdp-per-capita-world/"
+    ],
+    "translations": {
+      "es": {
+        "slug": "euro-25-anos-dolar-ia-paridad",
+        "url": "/news/euro-25-anos-dolar-ia-paridad/",
+        "title": "El euro cumple 25 años y cae un 9% frente al dólar de la IA",
+        "description": "El euro cae un 9,1% en 2026, su peor año desde 2015, frente al dólar de la IA. El mapa de renta sitúa a EE. UU. un 43% por encima de la mediana del euro."
+      },
+      "en": {
+        "slug": "euro-25-years-ai-dollar-parity",
+        "url": "/en/news/euro-25-years-ai-dollar-parity/",
+        "title": "The euro turns 25 with a 9% fall against the AI dollar",
+        "description": "The euro falls 9.1% in 2026, its worst year since 2015, against the AI dollar. A GDP per capita map puts the US 43% above the median euro-area country."
+      }
+    }
+  },
+  {
     "date": "2026-12-25",
     "event": "Explicador de actualidad (formato explicador, tema ia) sobre las declaraciones de Arthur Mensch, consejero delegado de Mistral AI, en el pódcast In Good Company de Norges Bank Investment Management (publicado por Dealroom el 18-12-2026; recogido por Crypto Briefing el 24-12-2026 21:28 EST y Global Eye 24 el 25-12-2026 04:37 UTC): Mistral habría logrado resultados «muy similares» a sus rivales de EE. UU. usando el 2-3% de su cómputo, afirmación no verificada de forma independiente; los modelos de pesos abiertos van 4-6 meses por detrás de los cerrados; entrenamiento de los últimos modelos en torno a 2×10^25 FLOPs y plan de acercarse al rango de 10^26; ~50 MW operativos en Francia y Suecia, previsión de superar 200 MW en 2027 y búsqueda de emplazamientos >100 MW (Noruega entre candidatos); modelos abiertos ~25% más baratos a escala; ronda de 3.000 M€ con valoración posterior >21.000 M€ en septiembre de 2026 (Mistral AI, 08-09-2026). Contexto de mercado: Anthropic, fundada en 2021 en San Francisco, subió 10,9% el 23-12-2026, sumó >200.000 M$ y cerró de nuevo por encima de 2 billones de capitalización (Global Eye 24, 24-12-2026; EFE 21-12-2026: entró en el Nasdaq-100 el 21-12 y llegó a 2 billones por primera vez el 18-12 a 155,07 $). Cálculo propio sobre el GeoJSON de ai-labs-headquarters (sedes corporativas y Wikipedia, 2026-11-20; 20 features Point): 20 laboratorios en 9 países y 14 ciudades; América 9 (EE. UU. 8 = 40%, Canadá 1), Europa 4 (Londres 2: Google DeepMind y Stability AI; París 1: Mistral; Heidelberg 1: Aleph Alpha; solo 2 en la UE y 0 en España), Asia 7 (China 4: DeepSeek y Alibaba en Hangzhou, Baidu y Moonshot en Pekín; Israel 1; Japón 1; Corea del Sur 1); 16 de 20 fuera de Europa; San Francisco 3, Palo Alto 2, Hangzhou 2, Pekín 2, Londres 2. Ilustración pixel art propia (chip dorado con el 2-3% en pantalla, patas y contorno blanco tipo pegatina). Sin pista editorial para el 25-12; rotación: últimas dos piezas noticia (24-12) y comparativa (23-12), se elige explicador; último tema economia (24-12), se elige ia; mapa ai-labs-headquarters no usado en los últimos 14 días (último 02-12-2026).",
     "type": "news",
