@@ -36,6 +36,81 @@ function getMapNameForShare() {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// AI-13: MAP METADATA (título, descripción, fuente y fecha)
+// ═══════════════════════════════════════════════════════════════
+// El título vive en `#project-name-input`; descripción, dataSource y dataDate
+// comparten un único objeto en memoria que se guarda en el documento del mapa
+// y se exporta en `getEnrichedGeoJSON()`.
+window.MANA_MAP_META = window.MANA_MAP_META || { description: '', dataSource: '', dataDate: '' };
+
+function _manaMetaString(value, maxLength) {
+  if (value == null) return '';
+  var text = String(value).trim();
+  if (maxLength && text.length > maxLength) text = text.slice(0, maxLength).trim();
+  return text;
+}
+
+function getMapMetadata() {
+  var store = (window.MANA_MAP_META && typeof window.MANA_MAP_META === 'object') ? window.MANA_MAP_META : {};
+  var input = document.getElementById('project-name-input');
+  var rawTitle = (input && input.value ? input.value : '').trim();
+  var fallbackTitle = rawTitle || _manaMetaString(store.title, 160);
+  if (!fallbackTitle && typeof t === 'function') fallbackTitle = t('map_name_placeholder');
+  return {
+    title: fallbackTitle,
+    description: _manaMetaString(store.description, 2000),
+    dataSource: _manaMetaString(store.dataSource, 2000),
+    dataDate: _manaMetaString(store.dataDate, 120)
+  };
+}
+
+function setMapMetadata(patch, opts) {
+  opts = opts || {};
+  patch = patch || {};
+  var store = (window.MANA_MAP_META && typeof window.MANA_MAP_META === 'object') ? window.MANA_MAP_META : {};
+  var input = document.getElementById('project-name-input');
+  if (Object.prototype.hasOwnProperty.call(patch, 'title')) {
+    var title = _manaMetaString(patch.title, 160);
+    store.title = title;
+    if (input && input.value !== title) input.value = title;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'description')) {
+    store.description = _manaMetaString(patch.description, 2000);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'dataSource')) {
+    store.dataSource = _manaMetaString(patch.dataSource, 2000);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, 'dataDate')) {
+    store.dataDate = _manaMetaString(patch.dataDate, 120);
+  }
+  window.MANA_MAP_META = store;
+  if (!opts.silent && window.updatePrivateSaveIndicator) window.updatePrivateSaveIndicator();
+  if (!opts.skipSave) {
+    if (window.updatePrivateSaveIndicator) window.updatePrivateSaveIndicator();
+    if (typeof saveState === 'function') saveState();
+  }
+  return getMapMetadata();
+}
+
+function applyLoadedMapMetadata(source, geo) {
+  var src = (source && typeof source === 'object') ? source : {};
+  var g = (geo && typeof geo === 'object') ? geo : {};
+  function pick() {
+    for (var i = 0; i < arguments.length; i++) {
+      var value = arguments[i];
+      if (value != null && String(value).trim() !== '') return String(value);
+    }
+    return '';
+  }
+  return setMapMetadata({
+    title: pick(src.title, src.name, g.title, g.name),
+    description: pick(src.description, g.description),
+    dataSource: pick(src.dataSource, g.dataSource),
+    dataDate: pick(src.dataDate, g.dataDate)
+  }, { silent: true, skipSave: true });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // SAVE STATE
 // ═══════════════════════════════════════════════════════════════
 function saveState() {
@@ -468,6 +543,8 @@ async function restoreFromURL() {
     // Reset leyenda declarada; los flujos por gallery la vuelven a poblar si el
     // mapa declara legendKey (evita mostrar la rampa de un mapa anterior).
     window.MANA_LOADED_LEGEND = null;
+    // AI-13: los metadatos del documento cargado reemplazan a los anteriores.
+    window.MANA_MAP_META = { description: '', dataSource: '', dataDate: '' };
     // Configuración guardada del estudio PDF en el documento del mapa, si la
     // trae: sirve de respaldo cuando no hay nada local para ese mapa.
     window.MANA_LOADED_PDF_CONFIG = null;
@@ -489,6 +566,7 @@ async function restoreFromURL() {
               }
             : null;
           window.MANA_LOADED_LEGEND = savedLegend;
+          applyLoadedMapMetadata(personalMap, personalMap.geojson);
           await _importRestoredGeoJSON(personalMap.geojson);
           syncEditorRenderer();
           waitForMapLoaded();
@@ -524,6 +602,7 @@ async function restoreFromURL() {
           : null;
         const galleryGeo = await readPublishedGeo(db, gallerySlug, galleryPayload);
         if (galleryPayload && galleryPayload.isPublished && galleryGeo && galleryGeo.features && galleryGeo.features.length) {
+          applyLoadedMapMetadata(galleryPayload, galleryGeo);
           const accessMode = getRequestedShareMode(galleryPayload);
           setSharedMapAccess(accessMode, galleryPayload);
           // Vista de solo lectura con muchos puntos: alimentar directamente
@@ -587,6 +666,7 @@ async function restoreFromURL() {
         const legacyDoc = await db.collection(LEGACY_GALLERY_COLLECTION).doc(gallerySlug).get();
         const legacyPayload = legacyDoc && legacyDoc.exists ? legacyDoc.data() : null;
         if (legacyPayload && legacyPayload.geojson && legacyPayload.geojson.features && legacyPayload.geojson.features.length) {
+          applyLoadedMapMetadata(legacyPayload, legacyPayload.geojson);
           await _importRestoredGeoJSON(legacyPayload.geojson);
           syncEditorRenderer();
           waitForMapLoaded();
@@ -607,6 +687,7 @@ async function restoreFromURL() {
         const doc = await db.collection(SHARED_MAPS_COLLECTION).doc(mapId).get();
         const payload = doc && doc.exists ? doc.data() : null;
         if (payload && payload.geojson && payload.geojson.features && payload.geojson.features.length) {
+          applyLoadedMapMetadata(payload, payload.geojson);
           await _importRestoredGeoJSON(payload.geojson);
           syncEditorRenderer();
           waitForMapLoaded();
@@ -632,6 +713,7 @@ async function restoreFromURL() {
       if (encoded) {
         const geo = JSON.parse(decodeURIComponent(encoded));
         if (geo && geo.features && geo.features.length) {
+          applyLoadedMapMetadata({}, geo);
           await _importRestoredGeoJSON(geo);
           syncEditorRenderer();
           waitForMapLoaded();

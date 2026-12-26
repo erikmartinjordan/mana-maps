@@ -1332,6 +1332,27 @@ function getEnrichedGeoJSON() {
     out.legendTitle = legend.title || legend.legendTitle || key;
     out.legendFormat = legend.format || legend.legendFormat || 'number';
   }
+  // AI-13: metadatos del mapa (título, descripción, fuente y fecha) como
+  // miembros externos del GeoJSON para que viajen en exportaciones y guarden
+  // en el documento del mapa.
+  let meta = null;
+  if (typeof getMapMetadata === 'function') {
+    try { meta = getMapMetadata(); } catch (e) { meta = null; }
+  }
+  if (!meta) {
+    const store = (typeof window !== 'undefined' && window.MANA_MAP_META) ? window.MANA_MAP_META : {};
+    const projInput = (typeof document !== 'undefined') ? document.getElementById('project-name-input') : null;
+    meta = {
+      title: (projInput && projInput.value ? projInput.value.trim() : '') || store.title || '',
+      description: store.description || '',
+      dataSource: store.dataSource || '',
+      dataDate: store.dataDate || ''
+    };
+  }
+  if (meta.title) out.title = String(meta.title);
+  if (meta.description) out.description = String(meta.description);
+  if (meta.dataSource) out.dataSource = String(meta.dataSource);
+  if (meta.dataDate) out.dataDate = String(meta.dataDate);
   return out;
 }
 

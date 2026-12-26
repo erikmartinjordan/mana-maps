@@ -326,10 +326,18 @@ async function clearAll() {
     _wmsOverlays.forEach(item => { if (map.hasLayer(item.layer)) map.removeLayer(item.layer); });
     _wmsOverlays.length = 0;
   }
-  // Reset project name
+  if (typeof window.clearOgcServices === 'function') {
+    try { window.clearOgcServices(); } catch (e) {}
+  }
+  // Reset project name and document metadata
   var projInput = document.getElementById('project-name-input');
   if (projInput) projInput.value = '';
   if (typeof setProjectName === 'function') setProjectName('');
+  if (typeof window.setMapMetadata === 'function') {
+    window.setMapMetadata({ title: '', description: '', dataSource: '', dataDate: '' }, { silent: true, skipSave: true });
+  } else if (window.MANA_MAP_META && typeof window.MANA_MAP_META === 'object') {
+    window.MANA_MAP_META = { description: '', dataSource: '', dataDate: '' };
+  }
   stats();
   if (typeof saveState === 'function') saveState();
   if (typeof refreshGlobeLayers === 'function') refreshGlobeLayers();

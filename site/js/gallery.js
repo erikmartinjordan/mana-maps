@@ -79,7 +79,7 @@
       return coords.map(roundCoords);
     }
     try {
-      return {
+      var compacted = {
         type: 'FeatureCollection',
         features: (geo.features || []).map(function(feature) {
           var props = feature && feature.properties ? feature.properties : {};
@@ -94,6 +94,10 @@
           };
         })
       };
+      ['title', 'description', 'dataSource', 'dataDate', 'legendKey', 'legendTitle', 'legendFormat'].forEach(function(key) {
+        if (geo[key] != null && geo[key] !== '') compacted[key] = geo[key];
+      });
+      return compacted;
     } catch (e) {
       console.warn('compactGeoForPublish failed:', e);
       return geo;
@@ -182,8 +186,14 @@
   function getMapMeta() {
     const input = document.getElementById('project-name-input');
     const value = (input && input.value ? input.value : '').trim();
+    const meta = (typeof getMapMetadata === 'function')
+      ? getMapMetadata()
+      : (window.MANA_MAP_META || {});
     return {
       name: value || (typeof t === 'function' ? t('map_name_placeholder') : 'Mapa sin título'),
+      description: (meta && meta.description) || '',
+      dataSource: (meta && meta.dataSource) || '',
+      dataDate: (meta && meta.dataDate) || '',
       lang: (typeof LANG !== 'undefined' ? LANG : 'es')
     };
   }
@@ -547,6 +557,9 @@
     const payload = {
       id: slug, slug: slug,
       title: meta.name, name: meta.name,
+      description: meta.description || '',
+      dataSource: meta.dataSource || '',
+      dataDate: meta.dataDate || '',
       createdBy: userUid,
       ownerUid: userUid,
       authorHandle: authorHandle || '',
@@ -818,7 +831,9 @@
     const saved = await window.manaMaps.saveMap({
       mapId: mapId,
       title: meta.name,
-      description: '',
+      description: meta.description || '',
+      dataSource: meta.dataSource || '',
+      dataDate: meta.dataDate || '',
       geojson: geo,
       pdfConfig: pdfConfigSnapshot(),
       onUploadProgress: function(progress) { updateUploadStatus('private', progress); }

@@ -1081,6 +1081,18 @@ function splitCommandClauses(raw) {
   return String(raw || '').split(/\s+(?:y|and)\s+|;\s*|,\s*(?!-?\d)/i).map(s => s.trim()).filter(Boolean);
 }
 
+// AI-13: detección de servicios OGC (WMS/WFS/ArcGIS) para no confundirlos con
+// una URL de datos (GeoJSON/CSV).
+function _aiIsOgcUrl(url) {
+  const raw = String(url == null ? '' : url).trim().replace(/[),.;]+$/, '');
+  if (!/^https?:\/\/[^\s]+$/i.test(raw)) return false;
+  try {
+    const u = new URL(raw);
+    if (/\.(?:geojson|json|csv|tsv|kml|gpx|zip)$/i.test(u.pathname)) return false;
+  } catch (e) { return false; }
+  return /(?:[?&](?:service|request|layers)=|\/(?:wms|wfs|wmts|ows|mapserver|featureserver)(?:[/?]|$)|\/rest\/services\/|getcapabilities|getmap)/i.test(raw);
+}
+
 // AI-10: detecta datos pegados (CSV con lat/lng, GeoJSON, URL) o un comando de
 // importación explícito para resolverlos en local, sin clave API ni geocoder.
 function _aiDetectImportInput(raw) {
@@ -1109,10 +1121,11 @@ function _aiDetectImportInput(raw) {
   // Verbo de importación + URL (sin confundirlo con «añade un punto en …»)
   const urlMatch = text.match(/https?:\/\/[^\s"'<>]+/i);
   if (urlMatch && importVerb.test(text)) {
+    const candidateUrl = urlMatch[0].replace(/[),.;]+$/, '');
     const creationWord = /\b(?:punto|puntos|point|points|marcador|markers?|ruta|route|l[ií]nea|line|pol[ií]gono|polygon|[aá]rea|area)\b/i.test(text);
-    const dataWord = /\b(?:csv|geojson|json|datos|dato|url|enlace|archivo|file|tabla)\b/i.test(text);
-    if (!creationWord || dataWord) {
-      return { data: urlMatch[0].replace(/[),.;]+$/, '') };
+    const dataWord = /\b(?:csv|geojson|json|datos|dato|url|enlace|archivo|file|tabla|wms|wmts|wfs|ogc|arcgis|geoserver)\b/i.test(text);
+    if (!creationWord || dataWord || _aiIsOgcUrl(candidateUrl)) {
+      return { data: candidateUrl };
     }
   }
 
@@ -1326,6 +1339,174 @@ function _aiResolveLocalCartographyCommand(raw) {
   return null;
 }
 
+// ── AI-13: metadatos del mapa (título, descripción, dataSource, dataDate) ──
+function _aiMapMetaLimit(key) {
+  if (key === 'title') return 160;
+  if (key === 'dataDate') return 120;
+  return 2000;
+}
+
+function _aiMapMetaStore() {
+  if (typeof window === 'undefined') return {};
+  if (!window.MANA_MAP_META || typeof window.MANA_MAP_META !== 'object') {
+    window.MANA_MAP_META = { description: '', dataSource: '', dataDate: '' };
+  }
+  return window.MANA_MAP_META;
+}
+
+function _aiGetMapMetadata() {
+  if (typeof window !== 'undefined' && typeof window.getMapMetadata === 'function') {
+    try { return window.getMapMetadata(); } catch (e) {}
+  }
+  const store = _aiMapMetaStore();
+  const input = (typeof document !== 'undefined') ? document.getElementById('project-name-input') : null;
+  const title = (input && input.value ? input.value.trim() : '') || store.title || '';
+  return {
+    title: title,
+    description: store.description || '',
+    dataSource: store.dataSource || '',
+    dataDate: store.dataDate || ''
+  };
+}
+
+function _aiCleanMetadataValue(value, key) {
+  let s = String(value == null ? '' : value).trim();
+  if (!s) return '';
+  const pairs = [['"', '"'], ["'", "'"], ['«', '»'], ['“', '”'], ['`', '`']];
+  for (let i = 0; i < pairs.length; i++) {
+    if (s.length >= 2 && s.charAt(0) === pairs[i][0] && s.charAt(s.length - 1) === pairs[i][1]) {
+      s = s.slice(1, -1).trim();
+      break;
+    }
+  }
+  if (key === 'title' || key === 'dataDate') s = s.replace(/[.;,!?]+$/, '').trim();
+  else s = s.replace(/[;\s]+$/, '').trim();
+  const limit = _aiMapMetaLimit(key);
+  if (s.length > limit) s = s.slice(0, limit).trim();
+  return s;
+}
+
+function _aiApplyMapMetadata(patch, opts) {
+  patch = patch || {};
+  opts = opts || {};
+  const next = {};
+  ['title', 'description', 'dataSource', 'dataDate'].forEach(function (key) {
+    if (Object.prototype.hasOwnProperty.call(patch, key)) {
+      next[key] = _aiCleanMetadataValue(patch[key], key);
+    }
+  });
+  if (typeof window !== 'undefined' && typeof window.setMapMetadata === 'function') {
+    return window.setMapMetadata(next, { silent: true, skipSave: !!opts.skipSave });
+  }
+  const store = _aiMapMetaStore();
+  if (Object.prototype.hasOwnProperty.call(next, 'title')) {
+    store.title = next.title;
+    const input = typeof document !== 'undefined' ? document.getElementById('project-name-input') : null;
+    if (input) input.value = next.title;
+  }
+  if (Object.prototype.hasOwnProperty.call(next, 'description')) store.description = next.description;
+  if (Object.prototype.hasOwnProperty.call(next, 'dataSource')) store.dataSource = next.dataSource;
+  if (Object.prototype.hasOwnProperty.call(next, 'dataDate')) store.dataDate = next.dataDate;
+  window.MANA_MAP_META = store;
+  if (!opts.skipSave) {
+    if (typeof window.updatePrivateSaveIndicator === 'function') window.updatePrivateSaveIndicator();
+    if (typeof saveState === 'function') saveState();
+  }
+  return _aiGetMapMetadata();
+}
+
+function _aiNormalizeMetadataArgs(args) {
+  const src = args || {};
+  const out = {};
+  function pick() {
+    for (let i = 0; i < arguments.length; i++) {
+      const value = arguments[i];
+      if (value !== undefined && value !== null) return value;
+    }
+    return undefined;
+  }
+  const title = pick(src.title, src.titulo, src.map_title, src.mapTitle);
+  if (title !== undefined) out.title = title;
+  const description = pick(src.description, src.descripcion, src.desc, src.descripción);
+  if (description !== undefined) out.description = description;
+  const dataSource = pick(src.dataSource, src.data_source, src.source, src.fuente, src.dataSourceText);
+  if (dataSource !== undefined) out.dataSource = dataSource;
+  const dataDate = pick(src.dataDate, src.data_date, src.date, src.fecha, src.year);
+  if (dataDate !== undefined) out.dataDate = dataDate;
+  return out;
+}
+
+const AI_META_LABEL_SRC = '(t[ií]tulo|title|descripci[oó]n|description|fuente\\s+de\\s+(?:los\\s+)?datos|fuente|data[\\s_-]?source|source|fecha\\s+de\\s+(?:los\\s+)?datos|fecha|data[\\s_-]?date|date)';
+
+function _aiMetadataLabelKey(label) {
+  const norm = String(label || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s_-]+/g, ' ')
+    .trim();
+  if (norm === 'titulo' || norm === 'title') return 'title';
+  if (norm === 'descripcion' || norm === 'description') return 'description';
+  if (norm === 'fuente' || norm === 'fuente de datos' || norm === 'fuente de los datos' || norm === 'data source' || norm === 'datasource' || norm === 'source') return 'dataSource';
+  if (norm === 'fecha' || norm === 'fecha de datos' || norm === 'fecha de los datos' || norm === 'data date' || norm === 'datadate' || norm === 'date') return 'dataDate';
+  return null;
+}
+
+function _aiSplitMetadataSegments(raw) {
+  const cleaned = String(raw || '').trim().replace(/^(?:metadatos?(?:\s+del\s+mapa)?|map\s+metadata|metadata)\s*:\s*/i, '');
+  const parts = cleaned.split(/\r?\n|;/).map(function (s) { return s.trim(); }).filter(Boolean);
+  const splitRx = new RegExp('(?:\\s*,\\s*(?:(?:y|and)\\s+)?|\\s+(?:y|and)\\s+)(?=' + AI_META_LABEL_SRC + '\\b)', 'i');
+  const out = [];
+  parts.forEach(function (part) {
+    part.split(splitRx).forEach(function (piece) {
+      const trimmed = piece.trim();
+      if (trimmed) out.push(trimmed);
+    });
+  });
+  return out;
+}
+
+function _aiParseMetadataCommand(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return null;
+  if (/^[\[{]/.test(text) || /^https?:\/\//i.test(text)) return null;
+  const segments = _aiSplitMetadataSegments(text);
+  if (!segments.length) return null;
+  const leadRx = /^(?:(?:por\s+favor|please)[, ]+)?(?:(?:pon(?:er|me)?|cambia(?:r)?|fija(?:r)?|defin(?:e|ir)|define|actualiza(?:r)?|establece(?:r)?|set|update|change|add|añade|anade|agrega|edit|edita(?:r)?|put)\s+)+(?:(?:el|la|los|las|un|una|the|a|an)\s+)?/i;
+  const segRx = new RegExp(
+    '^' + AI_META_LABEL_SRC + '\\b' +
+    '(?:\\s+(?:del?\\s+mapa|de\\s+la\\s+capa|of\\s+the\\s+map))?' +
+    '\\s*(?:(?::|=|->)\\s*|(?:(?:a|to|as|como)\\s+))?' +
+    '([\\s\\S]*)$',
+    'i'
+  );
+  const args = {};
+  let matched = 0;
+  segments.forEach(function (segmentRaw) {
+    let seg = segmentRaw.replace(/^[,;]\s*/, '').trim();
+    const hadVerb = leadRx.test(seg);
+    if (hadVerb) seg = seg.replace(leadRx, '').trim();
+    // «pon el título …»: el verbo ya se consumió con el artículo.
+    seg = seg.replace(/^(?:el\s+|la\s+|los\s+|las\s+|the\s+)/i, '');
+    const m = seg.match(segRx);
+    if (!m) return;
+    const key = _aiMetadataLabelKey(m[1]);
+    if (!key) return;
+    const rawValue = m[2] == null ? '' : m[2];
+    const hasColon = /[:=]/.test(seg);
+    const value = _aiCleanMetadataValue(rawValue, key);
+    if (!value && !hasColon) return;
+    args[key] = value;
+    matched++;
+  });
+  return matched ? args : null;
+}
+
+function _aiResolveLocalMetadataCommand(raw) {
+  const args = _aiParseMetadataCommand(raw);
+  if (!args) return null;
+  return toolActions.set_map_metadata(args);
+}
+
 function parseLocalCommand(text) {
   const c = text.trim();
   const cl = c.toLowerCase();
@@ -1333,6 +1514,10 @@ function parseLocalCommand(text) {
   // ── PEGAR DATOS (CSV/GeoJSON/URL): local, sin clave API ni geocoder ──
   const importReq = _aiDetectImportInput(c);
   if (importReq) return toolActions.import_data(importReq);
+
+  // ── METADATOS DEL MAPA (AI-13): título, descripción, fuente y fecha ──
+  const metadataCmd = _aiResolveLocalMetadataCommand(c);
+  if (metadataCmd) return metadataCmd;
 
   // ── CAPAS, ETIQUETAS, RAMPAS Y LEYENDA (AI-12) ──
   const cartographyCmd = _aiResolveLocalCartographyCommand(c);
@@ -1462,6 +1647,102 @@ function _aiMutate(mutate) {
 }
 
 const toolActions = {
+  // ── AI-13: metadatos del mapa ──
+  set_map_metadata(args = {}) {
+    const normalized = _aiNormalizeMetadataArgs(args || {});
+    const fields = Object.keys(normalized);
+    if (!fields.length) {
+      return {
+        ok: false,
+        msg: window.t('ai_metadata_missing'),
+        chips: [_aiChip(window.t('ai_metadata_missing'), 'error')],
+      };
+    }
+    const meta = _aiApplyMapMetadata(normalized);
+    const labels = fields.map(function (key) { return window.t('meta_field_' + key); }).join(', ');
+    return {
+      ok: true,
+      metadata: meta,
+      fields: fields,
+      title: meta.title,
+      description: meta.description,
+      dataSource: meta.dataSource,
+      dataDate: meta.dataDate,
+      msg: window.t('ai_metadata_updated', { fields: labels }),
+      chips: [_aiChip(window.t('chip_map_metadata', { fields: labels }))],
+    };
+  },
+
+  update_map_metadata(args = {}) { return toolActions.set_map_metadata(args); },
+  set_metadata(args = {}) { return toolActions.set_map_metadata(args); },
+
+  // ── AI-13: capas WMS / WFS / ArcGIS remotas ──
+  async add_ogc_layer(args = {}) {
+    args = args || {};
+    const rawUrl = args.url != null ? args.url
+      : (args.service != null ? args.service : (args.endpoint != null ? args.endpoint : args.data));
+    const url = String(rawUrl == null ? '' : rawUrl).trim().replace(/[),.;]+$/, '');
+    if (!/^https?:\/\/[^\s]+$/i.test(url)) {
+      return {
+        ok: false,
+        error: 'url',
+        msg: window.t('ogc_error_url'),
+        chips: [_aiChip(window.t('chip_ogc_error'), 'error')],
+      };
+    }
+    const loader = (typeof window.loadOgcFromURL === 'function') ? window.loadOgcFromURL
+      : (typeof window.addOgcLayerFromURL === 'function' ? window.addOgcLayerFromURL : null);
+    if (!loader) {
+      return {
+        ok: false,
+        error: 'unavailable',
+        msg: window.t('export_unavailable'),
+        chips: [_aiChip(window.t('chip_ogc_error'), 'error')],
+      };
+    }
+    const res = await loader(url, {
+      layers: args.layers != null ? args.layers : args.layer,
+      layer: args.layer,
+      type: args.type || args.service_type,
+      name: args.name || args.title,
+      silent: true
+    });
+    if (!res || res.ok === false) {
+      return {
+        ok: false,
+        error: (res && res.error) || 'ogc',
+        msg: (res && res.msg) || window.t('ogc_error_generic'),
+        chips: [_aiChip(window.t('chip_ogc_error'), 'error')],
+      };
+    }
+    const typeLabel = String(res.type || 'ogc').toUpperCase();
+    const layerName = res.name || res.layer || res.hostname || url;
+    const count = typeof res.count === 'number' ? res.count : 1;
+    const isTile = res.type === 'wms';
+    const unit = isTile
+      ? (count === 1 ? window.t('unit_layer') : window.t('unit_layers'))
+      : (count === 1 ? window.t('unit_element') : window.t('unit_elements'));
+    if (typeof saveState === 'function') saveState();
+    if (!isTile && typeof renderLegend === 'function') {
+      try { renderLegend(); } catch (e) {}
+    }
+    return {
+      ok: true,
+      type: res.type,
+      serviceId: res.serviceId || null,
+      count: count,
+      layer: layerName,
+      layers: res.layers || null,
+      url: url,
+      msg: window.t('ai_ogc_added', { type: typeLabel, name: layerName, count: count, unit: unit }),
+      chips: [_aiChip(window.t('chip_ogc_added', { type: typeLabel, name: layerName }))],
+    };
+  },
+
+  add_wms_layer(args = {}) { return toolActions.add_ogc_layer(Object.assign({ type: 'wms' }, args || {})); },
+  import_ogc(args = {}) { return toolActions.add_ogc_layer(args); },
+  add_ogc(args = {}) { return toolActions.add_ogc_layer(args); },
+
   // ── AI-12: capas ──
   create_layer({ name, geometry_type, geometryType } = {}) {
     const cleanName = name != null ? _aiCleanQuoted(name) : '';
@@ -1915,9 +2196,13 @@ const toolActions = {
         _wmsOverlays.forEach(item => { if (map.hasLayer(item.layer)) map.removeLayer(item.layer); });
         _wmsOverlays.length = 0;
       }
+      if (typeof window.clearOgcServices === 'function') {
+        try { window.clearOgcServices(); } catch (e) {}
+      }
       const projInput = document.getElementById('project-name-input');
       if (projInput) projInput.value = '';
       if (typeof setProjectName === 'function') setProjectName('');
+      _aiApplyMapMetadata({ title: '', description: '', dataSource: '', dataDate: '' }, { skipSave: true });
       return { ok: true, msg: window.t('ai_map_cleared'), chips: [_aiChip(window.t('chip_map_cleared'))] };
     });
   },
@@ -1974,13 +2259,20 @@ const toolActions = {
       else if (l instanceof L.Polyline) lns++;
     });
     const c = map.getCenter();
+    const metadata = _aiGetMapMetadata();
+    let msg = window.t('ai_map_status') + '\n' +
+      '• ' + window.t('ai_center_label') + ': ' + c.lat.toFixed(4) + ', ' + c.lng.toFixed(4) + '\n' +
+      '• ' + window.t('ai_zoom_label') + ': ' + map.getZoom() + '\n' +
+      '• ' + window.t('ai_points_label') + ': ' + pts + ' | ' + window.t('ai_lines_label') + ': ' + lns + ' | ' + window.t('ai_polygons_label') + ': ' + pols + '\n' +
+      '• ' + window.t('ai_basemap_label') + ': ' + activeBase;
+    if (metadata.title) msg += '\n• ' + window.t('meta_field_title') + ': ' + metadata.title;
+    if (metadata.description) msg += '\n• ' + window.t('meta_field_description') + ': ' + metadata.description;
+    if (metadata.dataSource) msg += '\n• ' + window.t('meta_field_dataSource') + ': ' + metadata.dataSource;
+    if (metadata.dataDate) msg += '\n• ' + window.t('meta_field_dataDate') + ': ' + metadata.dataDate;
     return {
       ok: true,
-      msg: window.t('ai_map_status') + '\n' +
-        '• ' + window.t('ai_center_label') + ': ' + c.lat.toFixed(4) + ', ' + c.lng.toFixed(4) + '\n' +
-        '• ' + window.t('ai_zoom_label') + ': ' + map.getZoom() + '\n' +
-        '• ' + window.t('ai_points_label') + ': ' + pts + ' | ' + window.t('ai_lines_label') + ': ' + lns + ' | ' + window.t('ai_polygons_label') + ': ' + pols + '\n' +
-        '• ' + window.t('ai_basemap_label') + ': ' + activeBase
+      metadata: metadata,
+      msg: msg
     };
   },
 
@@ -2177,6 +2469,16 @@ const toolActions = {
         chips: [_aiChip(window.t('chip_import_error'), 'error')],
       };
     }
+    // AI-13: una URL de servicio WMS/WFS/ArcGIS se carga como capa OGC, no
+    // como GeoJSON/CSV.
+    if (_aiIsOgcUrl(payload) || (_aiIsOgcUrl(args.url) && args.url === payload)) {
+      return toolActions.add_ogc_layer({
+        url: payload,
+        name: args.name,
+        layers: args.layers != null ? args.layers : args.layer,
+        type: args.type
+      });
+    }
     const hasImporter = typeof importDataFromInput === 'function' || typeof importDataFromText === 'function';
     if (!hasImporter) {
       return {
@@ -2340,12 +2642,14 @@ const AI_TOOLS = [
   { type:'function', function:{ name:'get_map_features', description:'Amplía bajo demanda el contexto del mapa: devuelve features con propiedades (y geometría si se pide), filtrables por capa, tipo o texto', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa'}, geometry_type:{type:'string',enum:['Point','LineString','Polygon'],description:'Tipo de geometría'}, query:{type:'string',description:'Texto a buscar'}, limit:{type:'number',description:'Máximo de features (1-50)'}, include_geometry:{type:'boolean',description:'Incluir geometría completa'}}, required:[]}}},
   { type:'function', function:{ name:'export_map', description:'Exporta el mapa en un formato', parameters:{ type:'object', properties:{ format:{type:'string',enum:['geojson','csv','kml','shapefile']}}, required:['format']}}},
   { type:'function', function:{ name:'add_multiple_points', description:'Añade varios puntos a la vez', parameters:{ type:'object', properties:{ places:{type:'array',items:{type:'string'},description:'Lista de lugares'}, color:{type:'string'}}, required:['places']}}},
-  { type:'function', function:{ name:'import_data', description:'Importa datos al mapa: CSV con columnas lat/lng, GeoJSON o una URL de datos (GeoJSON/CSV). Úsala cuando el usuario pegue datos o una URL; no requiere clave API.', parameters:{ type:'object', properties:{ data:{type:'string',description:'Contenido CSV/GeoJSON o URL pegada'}, url:{type:'string',description:'URL a un GeoJSON o CSV'}, name:{type:'string',description:'Nombre opcional de la capa'}, format:{type:'string',enum:['csv','geojson'],description:'Formato si se conoce'}}, required:[]}}},
+  { type:'function', function:{ name:'import_data', description:'Importa datos al mapa: CSV con columnas lat/lng, GeoJSON, o una URL de datos (GeoJSON/CSV/WMS/WFS). Para URLs de servicios WMS/WFS/ArcGIS delega en add_ogc_layer. Úsala cuando el usuario pegue datos o una URL; no requiere clave API.', parameters:{ type:'object', properties:{ data:{type:'string',description:'Contenido CSV/GeoJSON o URL pegada'}, url:{type:'string',description:'URL a un GeoJSON, CSV o servicio OGC'}, name:{type:'string',description:'Nombre opcional de la capa'}, format:{type:'string',enum:['csv','geojson'],description:'Formato si se conoce'}, layers:{type:'string',description:'Capas WMS/WFS opcionales (separadas por comas)'}}, required:[]}}},
   { type:'function', function:{ name:'rename_feature', description:'Renombra un elemento existente del mapa identificado por su nombre', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, new_name:{type:'string',description:'Nombre nuevo'}}, required:['name','new_name']}}},
   { type:'function', function:{ name:'move_feature', description:'Mueve un elemento existente por su nombre a unas coordenadas o a un lugar', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, lat:{type:'number',description:'Latitud destino'}, lng:{type:'number',description:'Longitud destino'}, place:{type:'string',description:'Lugar destino si no se dan coordenadas'}}, required:['name']}}},
   { type:'function', function:{ name:'delete_feature', description:'Elimina solo el elemento del mapa identificado por su nombre', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre del elemento a eliminar'}}, required:['name']}}},
   { type:'function', function:{ name:'style_feature', description:'Reestiliza un elemento existente por su nombre (color, relleno, borde, opacidad, grosor o marcador)', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, color:{type:'string',description:'Color principal (nombre o hex)'}, fill:{type:'string',description:'Color de relleno en polígonos'}, border:{type:'string',description:'Color de borde'}, fill_opacity:{type:'number',description:'Opacidad de relleno (0-1)'}, weight:{type:'number',description:'Grosor de línea o borde'}, opacity:{type:'number',description:'Opacidad (0-1)'}, marker_type:{type:'string',enum:['pin','circle','square','star'],description:'Tipo de marcador'}}, required:['name']}}},
   { type:'function', function:{ name:'list_layers', description:'Lista las capas del mapa con su id, nombre, tipo, número de elementos, campos disponibles y capa activa', parameters:{ type:'object', properties:{} }}},
+  { type:'function', function:{ name:'set_map_metadata', description:'Fija los metadatos del mapa: título, descripción, fuente de datos (dataSource) y fecha de los datos (dataDate). Quedan guardados en el documento del mapa y se exportan con el GeoJSON.', parameters:{ type:'object', properties:{ title:{type:'string',description:'Título del mapa'}, description:{type:'string',description:'Descripción del mapa'}, dataSource:{type:'string',description:'Fuente y atribución de los datos (dataSource)'}, dataDate:{type:'string',description:'Fecha de los datos en ISO 8601 (dataDate)'} }, required:[] }}},
+  { type:'function', function:{ name:'add_ogc_layer', description:'Añade una capa remota OGC al mapa: servicio WMS (teselas), WFS (features GeoJSON) o ArcGIS REST. Usa la URL del servicio; si es WMS puede indicar capas.', parameters:{ type:'object', properties:{ url:{type:'string',description:'URL del servicio WMS/WFS/ArcGIS'}, layers:{type:'string',description:'Capas WMS/WFS (separadas por comas)'}, layer:{type:'string',description:'Alias de capas'}, type:{type:'string',enum:['wms','wfs','arcgis'],description:'Tipo de servicio si se conoce'}, name:{type:'string',description:'Nombre opcional de la capa'}}, required:['url'] }}},
   { type:'function', function:{ name:'create_layer', description:'Crea una nueva capa vacía y la deja activa. Puede indicarse el tipo de geometría (point/line/polygon)', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre de la nueva capa'}, geometry_type:{type:'string',enum:['point','line','polygon'],description:'Tipo de geometría de la capa'}}, required:[] }}},
   { type:'function', function:{ name:'select_layer', description:'Selecciona la capa activa por su nombre o id', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa'}, name:{type:'string',description:'Alias de layer'}}, required:[] }}},
   { type:'function', function:{ name:'set_layer_labels', description:'Activa o configura las etiquetas (_manaLabelStyle) de una capa: campo, tamaño, color, familia, peso, halo (haloWidth >= 2), opacidad, desplazamiento y colocación', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa (por defecto la activa)'}, enabled:{type:'boolean',description:'Mostrar u ocultar etiquetas'}, field:{type:'string',description:'Atributo a mostrar como etiqueta (p. ej. name, _manaName, Población)'}, font_family:{type:'string',description:'Familia tipográfica'}, font_size:{type:'number',description:'Tamaño en px (8-32)'}, color:{type:'string',description:'Color del texto (nombre o hex)'}, font_weight:{type:'string',enum:['normal','bold']}, font_style:{type:'string',enum:['normal','italic']}, halo_color:{type:'string',description:'Color del halo (nombre o hex)'}, halo_width:{type:'number',description:'Grosor del halo (mínimo 2)'}, opacity:{type:'number',description:'Opacidad 0-1'}, offset_x:{type:'number'}, offset_y:{type:'number'}, placement:{type:'string',enum:['auto','always']}}, required:[] }}},
@@ -2598,6 +2902,10 @@ async function processRegexIntent(cmd) {
     const places = extractLibraryBatchPlaces(cmd);
     if (places.length) return toolActions.add_multiple_points({ places });
   }
+
+  // AI-13: metadatos del mapa (título, descripción, fuente y fecha)
+  const metadataCmd = _aiResolveLocalMetadataCommand(cmd);
+  if (metadataCmd) return metadataCmd;
 
   // AI-12: capas, etiquetas, rampas y leyenda (ES/EN, también combinados)
   const cartographyCmd = _aiResolveLocalCartographyCommand(cmd);
@@ -2868,6 +3176,12 @@ function buildCompactMapContext() {
     sample: sample,
     expandTool: 'get_map_features',
   };
+  var meta = _aiGetMapMetadata();
+  var metaOut = {};
+  if (meta.description) metaOut.description = _aiTruncateText(meta.description, 220);
+  if (meta.dataSource) metaOut.dataSource = _aiTruncateText(meta.dataSource, 220);
+  if (meta.dataDate) metaOut.dataDate = _aiTruncateText(meta.dataDate, 60);
+  if (Object.keys(metaOut).length) summary.metadata = metaOut;
   if (layersTruncated) summary.layersTruncated = true;
   if (entries.length > sample.length) summary.sampleTruncated = true;
   return summary;

@@ -70,6 +70,8 @@
    * @param {string} options.mapId - existing ID to update, or null for new
    * @param {string} options.title - map title
    * @param {string} options.description - optional description
+   * @param {string} options.dataSource - optional data source / attribution
+   * @param {string} options.dataDate - optional data date
    * @param {object} options.geojson - full GeoJSON FeatureCollection
    * @returns {Promise<{mapId: string, isNew: boolean}>}
    */
@@ -80,7 +82,7 @@
     const db = getDb();
     if (!db) throw new Error('firestore-unavailable');
 
-    const { title, description, geojson, pdfConfig } = options;
+    const { title, description, dataSource, dataDate, geojson, pdfConfig } = options;
     let mapId = options.mapId;
     const isNew = !mapId;
 
@@ -89,7 +91,7 @@
     }
 
     if (isNew) {
-      mapId = _generateMapId(title);
+      mapId = _generateMapId(title || (geojson && geojson.title));
     }
 
     const sanitizedGeo = _sanitizePlainObject(geojson);
@@ -99,9 +101,15 @@
     const geoString = JSON.stringify(sanitizedGeo);
     const geoSize = _byteSize(geoString);
 
+    const cleanMeta = function (value) {
+      if (value == null) return '';
+      return String(value).trim();
+    };
     const payload = {
-      title: title || txt('Mapa sin título', 'Untitled map'),
-      description: description || '',
+      title: cleanMeta(title || (sanitizedGeo && sanitizedGeo.title)) || txt('Mapa sin título', 'Untitled map'),
+      description: cleanMeta(description != null ? description : sanitizedGeo.description),
+      dataSource: cleanMeta(dataSource != null ? dataSource : sanitizedGeo.dataSource),
+      dataDate: cleanMeta(dataDate != null ? dataDate : sanitizedGeo.dataDate),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       featureCount: sanitizedGeo.features.length,
       mapPreview: _buildMapPreview(sanitizedGeo)
@@ -356,9 +364,12 @@
     await userDocRef.update({ public: true });
 
     // Write denormalized public mirror
+    const publishGeoMeta = publishGeo || {};
     const publicPayload = {
-      title: data.title || '',
-      description: data.description || '',
+      title: data.title || publishGeoMeta.title || '',
+      description: data.description || publishGeoMeta.description || '',
+      dataSource: data.dataSource || publishGeoMeta.dataSource || '',
+      dataDate: data.dataDate || publishGeoMeta.dataDate || '',
       authorHandle: handle,
       thumbnailUrl: data.thumbnailUrl || '',
       mapPreview: _buildMapPreview(publishGeo) || data.mapPreview,
