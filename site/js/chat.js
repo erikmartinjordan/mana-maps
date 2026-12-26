@@ -521,6 +521,530 @@ function _aiNormalizeMarkerTypeArg(value) {
   return null;
 }
 
+// ═══════════════════════════════════════════════════════════════
+// AI-12: capas, etiquetas, rampas monocromáticas y leyenda
+// ═══════════════════════════════════════════════════════════════
+const AI_MONO_RAMP_STEPS = 9;
+const AI_FIELD_ALIASES = {
+  population: 'poblacion',
+  poblacion: 'poblacion',
+  area: 'superficie',
+  surface: 'superficie',
+  superficie: 'superficie',
+  density: 'densidad',
+  densidad: 'densidad',
+  altitude: 'altitud',
+  height: 'altura',
+  altura: 'altura',
+  depth: 'profundidad',
+  profundidad: 'profundidad',
+  temperature: 'temperatura',
+  temperatura: 'temperatura',
+  gdp: 'pib',
+  pib: 'pib',
+  income: 'renta',
+  renta: 'renta',
+  year: 'ano',
+  ano: 'ano',
+  'año': 'ano',
+};
+let _aiLastRamp = null;
+
+function _aiNormText(value) {
+  return String(value == null ? '' : value)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function _aiGroupLayers(gid) {
+  const meta = (typeof _manaGroupMeta !== 'undefined' && _manaGroupMeta) ? _manaGroupMeta[gid] : null;
+  if (!meta) return [];
+  const declared = Array.isArray(meta.allLayers) ? meta.allLayers.slice() : [];
+  if (declared.length) return declared;
+  const out = [];
+  try {
+    if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+      drawnItems.eachLayer(function (l) {
+        if (l && (String(l._manaGroupId) === String(gid))) out.push(l);
+      });
+    }
+  } catch (e) {}
+  return out.length ? out : declared;
+}
+
+function _aiLayerProps(layer) {
+  if (!layer) return {};
+  if (layer._manaProperties && typeof layer._manaProperties === 'object' && Object.keys(layer._manaProperties).length) {
+    return layer._manaProperties;
+  }
+  if (layer.feature && layer.feature.properties && typeof layer.feature.properties === 'object') return layer.feature.properties;
+  return layer._manaProperties || {};
+}
+
+function _aiLayerGeometryKind(layer) {
+  const geomType = (layer && layer.feature && layer.feature.geometry && layer.feature.geometry.type) || '';
+  if (/Polygon/i.test(geomType)) return 'polygon';
+  if (/Line/i.test(geomType)) return 'line';
+  if (/Point/i.test(geomType)) return 'point';
+  try {
+    if (typeof L !== 'undefined') {
+      if (L.Marker && layer instanceof L.Marker) return 'point';
+      if (L.Polygon && layer instanceof L.Polygon) return 'polygon';
+      if (L.Polyline && layer instanceof L.Polyline) return 'line';
+    }
+  } catch (e) {}
+  return '';
+}
+
+function _aiListAvailableLayers() {
+  if (typeof _manaGroupMeta === 'undefined' || !_manaGroupMeta) return [];
+  return Object.keys(_manaGroupMeta).map(function (gid) {
+    const meta = _manaGroupMeta[gid] || {};
+    return { id: gid, name: meta.name || ('#' + gid) };
+  });
+}
+
+function _aiResolveGroupId(layerArg) {
+  if (typeof _manaGroupMeta === 'undefined' || !_manaGroupMeta) return null;
+  if (layerArg != null && layerArg !== '') {
+    const raw = String(layerArg).trim();
+    const norm = _aiNormText(raw);
+    if (_manaGroupMeta[layerArg]) return layerArg;
+    if (_manaGroupMeta[Number(layerArg)]) return Number(layerArg);
+    const keys = Object.keys(_manaGroupMeta);
+    for (let i = 0; i < keys.length; i++) {
+      const gid = keys[i];
+      const meta = _manaGroupMeta[gid] || {};
+      const name = _aiNormText(meta.name || '');
+      if (name === norm) return gid;
+    }
+    for (let i = 0; i < keys.length; i++) {
+      const gid = keys[i];
+      const meta = _manaGroupMeta[gid] || {};
+      const name = _aiNormText(meta.name || '');
+      if (name && (name.indexOf(norm) !== -1 || norm.indexOf(name) !== -1)) return gid;
+    }
+    return null;
+  }
+  if (typeof _activeGroupId !== 'undefined' && _activeGroupId != null && _manaGroupMeta[_activeGroupId]) {
+    return _activeGroupId;
+  }
+  const keys = Object.keys(_manaGroupMeta);
+  if (keys.length === 1) return keys[0];
+  return null;
+}
+
+function _aiGroupFieldKeys(gid) {
+  const meta = _manaGroupMeta[gid];
+  const keys = [];
+  function add(k) {
+    if (!k || String(k).charAt(0) === '_' || k === 'bbox' || k === 'color' || k === 'name' || k === 'markerType') return;
+    if (keys.indexOf(k) === -1) keys.push(k);
+  }
+  if (meta && meta.attrs) Object.keys(meta.attrs).forEach(add);
+  _aiGroupLayers(gid).forEach(function (layer) {
+    const props = _aiLayerProps(layer);
+    Object.keys(props || {}).forEach(add);
+  });
+  return keys;
+}
+
+function _aiResolveField(gid, fieldName) {
+  const query = _aiNormText(fieldName);
+  if (!query) return null;
+  const keys = _aiGroupFieldKeys(gid);
+  const alias = AI_FIELD_ALIASES[query] || query;
+  for (let i = 0; i < keys.length; i++) {
+    const nk = _aiNormText(keys[i]);
+    if (nk === query || nk === alias) return keys[i];
+  }
+  for (let i = 0; i < keys.length; i++) {
+    const nk = _aiNormText(keys[i]);
+    const aliasKey = AI_FIELD_ALIASES[nk] || nk;
+    if (nk.indexOf(query) !== -1 || query.indexOf(nk) !== -1 || aliasKey === alias) return keys[i];
+  }
+  return null;
+}
+
+function _aiNormalizeDirection(value) {
+  const s = _aiNormText(value);
+  if (!s) return 'light-to-dark';
+  if (/(oscuro.*claro|dark.*light|mayor.*menor|descend|revers|invert)/.test(s)) return 'dark-to-light';
+  return 'light-to-dark';
+}
+
+function _aiHueFromColor(value) {
+  if (value == null || value === '') return null;
+  const raw = _aiNormText(value);
+  const named = {
+    azul: 210, blue: 210, cielo: 205, celeste: 205,
+    verde: 145, green: 145,
+    rojo: 0, red: 0,
+    naranja: 25, orange: 25,
+    amarillo: 45, yellow: 45,
+    morado: 275, purple: 275, violeta: 275, violet: 275,
+    rosa: 330, pink: 330,
+    gris: 215, grey: 215, gray: 215,
+    granate: 350, marron: 30, 'marrón': 30, brown: 30,
+  };
+  if (named[raw] != null) return named[raw];
+  const hex = _aiStyleColor(value);
+  if (hex && hex.charAt(0) === '#') {
+    let h = hex;
+    if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+    const r = parseInt(h.slice(1, 3), 16) / 255;
+    const g = parseInt(h.slice(3, 5), 16) / 255;
+    const b = parseInt(h.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!d) return 215;
+    let hue = 0;
+    if (max === r) hue = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) hue = (b - r) / d + 2;
+    else hue = (r - g) / d + 4;
+    return Math.round(hue * 60) % 360;
+  }
+  const num = Number(value);
+  if (isFinite(num) && num >= 0 && num <= 360) return num;
+  return null;
+}
+
+function _aiMonoParseNumber(raw) {
+  if (typeof window !== 'undefined' && window.ManaMonoRamp && typeof window.ManaMonoRamp.parseNumber === 'function') {
+    return window.ManaMonoRamp.parseNumber(raw);
+  }
+  if (raw == null) return NaN;
+  if (typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+  const m = String(raw).replace(/[^\d.,\-]/g, '');
+  if (m === '') return NaN;
+  let num;
+  if (m.indexOf(',') !== -1) num = parseFloat(m.replace(/\./g, '').replace(',', '.'));
+  else if (/^\d{1,3}(\.\d{3})+$/.test(m) && !/\.\d{1,2}$/.test(m)) num = parseFloat(m.replace(/\./g, ''));
+  else num = parseFloat(m);
+  return isFinite(num) ? num : NaN;
+}
+
+function _aiFallbackMonoRamp(hue, steps) {
+  const n = Math.max(3, Math.min(12, parseInt(steps, 10) || AI_MONO_RAMP_STEPS));
+  const h = Number.isFinite(Number(hue)) ? Number(hue) : 210;
+  function hslToHex(hh, ss, ll) {
+    hh = ((hh % 360) + 360) % 360;
+    ss = Math.max(0, Math.min(100, ss)) / 100;
+    ll = Math.max(0, Math.min(100, ll)) / 100;
+    const c = (1 - Math.abs(2 * ll - 1)) * ss;
+    const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    const m = ll - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (hh < 60) { r = c; g = x; }
+    else if (hh < 120) { r = x; g = c; }
+    else if (hh < 180) { g = c; b = x; }
+    else if (hh < 240) { g = x; b = c; }
+    else if (hh < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const hx = function (v) { return Math.round((v + m) * 255).toString(16).padStart(2, '0'); };
+    return '#' + hx(r) + hx(g) + hx(b);
+  }
+  const ramp = [];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : i / (n - 1);
+    ramp.push(hslToHex(h, 48 + t * 28, 92 - t * 72));
+  }
+  return ramp;
+}
+
+function _aiBuildMonoRamp(hue, steps) {
+  if (typeof buildMonoRamp === 'function') return buildMonoRamp(hue, steps);
+  if (typeof window !== 'undefined' && window.ManaMonoRamp && typeof window.ManaMonoRamp.buildMonoRamp === 'function') {
+    return window.ManaMonoRamp.buildMonoRamp(hue, steps);
+  }
+  return _aiFallbackMonoRamp(hue, steps);
+}
+
+function _aiApplyRampColor(layer, color, borderColor, borderWeight, groupKind) {
+  if (!layer) return;
+  let kind = _aiLayerGeometryKind(layer);
+  if (!kind && (groupKind === 'polygon' || groupKind === 'line' || groupKind === 'point')) kind = groupKind;
+  layer._manaColor = color;
+  if (kind === 'point') {
+    if (typeof layer.setIcon === 'function') {
+      try {
+        const mt = layer._manaMarkerType || (typeof markerType !== 'undefined' ? markerType : 'circle');
+        if (layer._manaImage && typeof manaImageMarkerIcon === 'function') layer.setIcon(manaImageMarkerIcon(layer._manaImage, color));
+        else if (typeof makeMarkerIcon === 'function') layer.setIcon(makeMarkerIcon(color, mt));
+      } catch (e) {}
+    }
+    return;
+  }
+  if (typeof layer.setStyle === 'function') {
+    if (kind === 'polygon') {
+      layer.setStyle({ fillColor: color, fill: true, color: borderColor || '#ffffff', weight: borderWeight == null ? 1 : borderWeight });
+      layer._manaBorderColor = borderColor || '#ffffff';
+    } else {
+      layer.setStyle({ color: color });
+    }
+  }
+}
+
+function _aiFallbackApplyMonoRamp(groupId, field, options) {
+  const meta = _manaGroupMeta[groupId];
+  if (!meta) return { ok: false, error: 'layer_not_found' };
+  const opts = options || {};
+  const hue = Number.isFinite(Number(opts.hue)) ? Number(opts.hue) : 210;
+  const steps = Math.max(3, Math.min(12, parseInt(opts.steps, 10) || AI_MONO_RAMP_STEPS));
+  const reverse = opts.direction === 'dark-to-light' || opts.reverse === true;
+  let ramp = _aiBuildMonoRamp(hue, steps);
+  if (reverse) ramp = ramp.slice().reverse();
+  const layers = _aiGroupLayers(groupId);
+  const entries = [];
+  layers.forEach(function (layer) {
+    const v = _aiMonoParseNumber(_aiLayerProps(layer)[field]);
+    if (isFinite(v)) entries.push({ layer: layer, value: v });
+  });
+  if (!entries.length) return { ok: false, error: 'no_numeric_values' };
+  const unique = Array.from(new Set(entries.map(function (e) { return e.value; }))).sort(function (a, b) { return a - b; });
+  const colorByValue = {};
+  unique.forEach(function (v, idx) {
+    const t = unique.length === 1 ? 1 : idx / (unique.length - 1);
+    const step = Math.max(0, Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1))));
+    colorByValue[String(v)] = ramp[step];
+  });
+  const groupKind = _aiGeometryKindLabel(meta.geometryType || '');
+  entries.forEach(function (e) {
+    _aiApplyRampColor(e.layer, colorByValue[String(e.value)], opts.borderColor, opts.borderWeight, groupKind);
+  });
+  layers.forEach(function (layer) {
+    if (entries.some(function (e) { return e.layer === layer; })) return;
+    _aiApplyRampColor(layer, opts.fallback || '#94a3b8', opts.borderColor, opts.borderWeight, groupKind);
+  });
+  const classes = [];
+  unique.forEach(function (v) {
+    const color = colorByValue[String(v)];
+    let c = classes.find(function (x) { return x.color === color; });
+    if (!c) { c = { color: color, min: v, max: v, count: 0 }; classes.push(c); }
+    if (v < c.min) c.min = v;
+    if (v > c.max) c.max = v;
+    c.count++;
+  });
+  const colorMap = {};
+  ramp.forEach(function (c, i) { colorMap['__class_' + i] = c; });
+  meta.categorization = {
+    field: field,
+    mode: 'graduated',
+    palette: 'mono-' + Math.round(hue),
+    hue: hue,
+    direction: reverse ? 'dark-to-light' : 'light-to-dark',
+    colorMap: colorMap,
+    fallback: opts.fallback || '#94a3b8',
+    breaks: classes.map(function (c) { return c.min; }).concat([unique[unique.length - 1]]),
+    ramp: ramp.slice(),
+    classes: classes,
+    min: unique[0],
+    max: unique[unique.length - 1],
+  };
+  meta.color = classes[Math.floor(classes.length / 2)].color;
+  if (typeof window !== 'undefined' && typeof window.syncVectorRenderer === 'function') {
+    setTimeout(function () { try { window.syncVectorRenderer(); } catch (e) {} }, 30);
+  }
+  return {
+    ok: true,
+    groupId: groupId,
+    field: field,
+    hue: hue,
+    direction: reverse ? 'dark-to-light' : 'light-to-dark',
+    ramp: ramp.slice(),
+    classes: classes,
+    colorMap: colorMap,
+    breaks: meta.categorization.breaks,
+    min: unique[0],
+    max: unique[unique.length - 1],
+    layers: layers.length,
+  };
+}
+
+function _aiApplyMonoRamp(groupId, field, options) {
+  if (typeof applyMonoRampToGroup === 'function') {
+    const res = applyMonoRampToGroup(groupId, field, options);
+    return res;
+  }
+  if (typeof window !== 'undefined' && window.ManaMonoRamp && typeof window.ManaMonoRamp.applyMonoRampToGroup === 'function') {
+    return window.ManaMonoRamp.applyMonoRampToGroup(groupId, field, options);
+  }
+  return _aiFallbackApplyMonoRamp(groupId, field, options);
+}
+
+function _aiInferLegendFormat(key) {
+  const k = _aiNormText(key);
+  if (/%|porcentaje|percent|tasa|ratio|indice/.test(k)) return 'percent';
+  if (/usd|dolar|pib|gdp|renta|salario|ingreso|precio|coste|valor/.test(k)) return 'usd';
+  if (/altitud|altura|elevaci|profundidad|distancia|km|metros/.test(k)) return 'meters';
+  if (/ano|year|anyo/.test(k)) return 'year';
+  return 'number';
+}
+
+function _aiNormalizeLegendFormat(value, key) {
+  const v = _aiNormText(value);
+  if (v === 'number' || v === 'percent' || v === 'meters' || v === 'usd' || v === 'year' || v === 'category' || v === 'text') return v;
+  if (v === 'numero' || v === 'n' || v === '') return _aiInferLegendFormat(key);
+  if (v === 'porcentaje') return 'percent';
+  if (v === 'metros') return 'meters';
+  if (v === 'dolares' || v === 'dolares usd') return 'usd';
+  if (v === 'categoria') return 'category';
+  if (v === 'texto') return 'text';
+  return _aiInferLegendFormat(key);
+}
+
+function _aiDefaultLabelStyle() {
+  return {
+    enabled: false,
+    field: 'name',
+    fontFamily: 'sans-serif',
+    fontSize: 12,
+    color: '#333333',
+    fontWeight: 'normal',
+    fontStyle: 'normal',
+    haloColor: '#ffffff',
+    haloWidth: 2,
+    opacity: 1,
+    offsetX: 0,
+    offsetY: -10,
+    placement: 'auto',
+  };
+}
+
+function _aiNormalizeLabelStyle(style) {
+  if (typeof _normalizeLabelStyle === 'function') return _normalizeLabelStyle(style);
+  const base = _aiDefaultLabelStyle();
+  const next = Object.assign({}, base, style || {});
+  next.enabled = !!next.enabled;
+  next.field = String(next.field || base.field);
+  next.fontFamily = String(next.fontFamily || base.fontFamily).replace(/[;<>]/g, '');
+  next.fontSize = Math.max(8, Math.min(32, parseInt(next.fontSize, 10) || base.fontSize));
+  next.color = String(next.color || base.color).replace(/[;<>]/g, '');
+  next.fontWeight = next.fontWeight === 'bold' ? 'bold' : 'normal';
+  next.fontStyle = next.fontStyle === 'italic' ? 'italic' : 'normal';
+  next.haloColor = String(next.haloColor || base.haloColor).replace(/[;<>]/g, '');
+  next.haloWidth = Math.max(0, Math.min(10, parseFloat(next.haloWidth) || 0));
+  next.opacity = Math.max(0, Math.min(1, parseFloat(next.opacity)));
+  if (isNaN(next.opacity)) next.opacity = base.opacity;
+  next.offsetX = Math.max(-80, Math.min(80, parseInt(next.offsetX, 10) || 0));
+  next.offsetY = Math.max(-80, Math.min(80, parseInt(next.offsetY, 10) || 0));
+  next.placement = next.placement === 'always' ? 'always' : 'auto';
+  return next;
+}
+
+function _aiGeometryKindLabel(type) {
+  const k = _aiNormText(type);
+  if (k === 'point' || k === 'punto' || k === 'puntos') return 'point';
+  if (k === 'line' || k === 'linea' || k === 'línea' || k === 'lineas' || k === 'líneas') return 'line';
+  if (k === 'polygon' || k === 'poligono' || k === 'polígono' || k === 'poligonos' || k === 'polígonos') return 'polygon';
+  return k;
+}
+
+function _aiFormatNumber(value) {
+  const n = Number(value);
+  if (!isFinite(n)) return '';
+  const rounded = Math.round(n * 100) / 100;
+  try {
+    const locale = (typeof LANG !== 'undefined' && LANG === 'en') ? 'en-US' : 'es-ES';
+    return rounded.toLocaleString(locale, { maximumFractionDigits: 2 });
+  } catch (e) {
+    return String(rounded);
+  }
+}
+
+function _aiFindFieldGroup(fieldArg, preferredGid) {
+  if (preferredGid != null && _manaGroupMeta && _manaGroupMeta[preferredGid]) {
+    const resolved = _aiResolveField(preferredGid, fieldArg);
+    if (resolved) return { groupId: preferredGid, field: resolved };
+  }
+  const keys = Object.keys(_manaGroupMeta || {});
+  for (let i = 0; i < keys.length; i++) {
+    const resolved = _aiResolveField(keys[i], fieldArg);
+    if (resolved) return { groupId: keys[i], field: resolved };
+  }
+  return null;
+}
+
+function _aiSetLegend(args) {
+  const opts = args || {};
+  const keyArg = opts.key != null ? opts.key : (opts.field != null ? opts.field : (opts.legendKey != null ? opts.legendKey : null));
+  let gid = _aiResolveGroupId(opts.layer != null ? opts.layer : (opts.name || opts.group));
+  let key = null;
+  if (keyArg != null && keyArg !== '') {
+    const found = _aiFindFieldGroup(keyArg, gid);
+    if (found) {
+      gid = found.groupId;
+      key = found.field;
+    } else if (opts.allow_missing === true) {
+      key = String(keyArg);
+    } else {
+      return {
+        ok: false,
+        msg: window.t('ai_legend_invalid_key', { key: String(keyArg) }),
+        chips: [_aiChip(window.t('chip_legend_invalid', { key: String(keyArg) }), 'error')],
+      };
+    }
+  } else if (_aiLastRamp && _manaGroupMeta && _manaGroupMeta[_aiLastRamp.groupId]) {
+    gid = _aiLastRamp.groupId;
+    key = _aiLastRamp.field;
+  } else if (gid != null && _manaGroupMeta && _manaGroupMeta[gid] && _manaGroupMeta[gid].categorization && _manaGroupMeta[gid].categorization.field) {
+    key = _manaGroupMeta[gid].categorization.field;
+  } else {
+    // Última red de seguridad: primer campo numérico de la capa activa.
+    const keys = Object.keys(_manaGroupMeta || {});
+    for (let i = 0; i < keys.length && !key; i++) {
+      const fields = _aiGroupFieldKeys(keys[i]);
+      for (let j = 0; j < fields.length; j++) {
+        const hasNumber = _aiGroupLayers(keys[i]).some(function (l) {
+          return isFinite(_aiMonoParseNumber(_aiLayerProps(l)[fields[j]]));
+        });
+        if (hasNumber) { gid = keys[i]; key = fields[j]; break; }
+      }
+    }
+  }
+  if (!key) {
+    return {
+      ok: false,
+      msg: window.t('ai_legend_no_key'),
+      chips: [_aiChip(window.t('chip_legend_no_key'), 'error')],
+    };
+  }
+  const titleRaw = opts.title != null ? opts.title : (opts.legendTitle != null ? opts.legendTitle : (opts.legend_title != null ? opts.legend_title : null));
+  const title = titleRaw != null && String(titleRaw).trim() ? _aiTruncateText(titleRaw, 120) : key;
+  const format = _aiNormalizeLegendFormat(opts.format != null ? opts.format : opts.legendFormat, key);
+  const legend = { key: key, title: title, format: format };
+  const loaded = {
+    key: key,
+    legendKey: key,
+    title: title,
+    legendTitle: title,
+    format: format,
+    legendFormat: format,
+  };
+  if (typeof window !== 'undefined') {
+    window.MANA_LOADED_LEGEND = loaded;
+    window.MANA_MAP_LEGEND = loaded;
+  }
+  if (gid != null && _manaGroupMeta && _manaGroupMeta[gid]) {
+    _manaGroupMeta[gid].legend = legend;
+  }
+  if (typeof renderLegend === 'function') {
+    try { renderLegend(); } catch (e) {}
+  }
+  if (typeof saveState === 'function') saveState();
+  return {
+    ok: true,
+    key: key,
+    title: title,
+    format: format,
+    legend: legend,
+    msg: window.t('ai_legend_applied', { title: title, key: key }),
+    chips: [_aiChip(window.t('chip_legend', { key: key }))],
+  };
+}
+
 // AI-08: resumen visible y objetivo de cada acción ejecutada por el chat.
 function _aiChip(label, tone) {
   return { label: String(label == null ? '' : label), tone: tone || 'ok' };
@@ -633,6 +1157,172 @@ function extractViewClauses(raw) {
   return { type, rest: rest.join(' y ') };
 }
 
+// AI-12: comandos locales de capas, etiquetas, rampas y leyenda.
+function _aiSplitCartographyClauses(raw) {
+  return String(raw || '').split(/\s+(?:y|and)\s+|;\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+}
+
+function _aiStripArticle(value) {
+  return String(value == null ? '' : value)
+    .replace(/^(?:el|la|los|las|un|una|the|a|an)\s+/i, '')
+    .replace(/^(?:atributo|campo|columna|dato|field|attribute|column)\s+/i, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+}
+
+function _aiParseCartographyClause(clause) {
+  const text = String(clause || '').trim();
+  if (!text) return null;
+  const low = text.toLowerCase();
+
+  // Etiquetas (mostrar / ocultar)
+  if (/^(?:oculta(?:r)?|quita(?:r)?|desactiva(?:r)?|apaga(?:r)?|hide|disable|remove)\s+(?:las?\s+|los\s+|the\s+)?(?:etiquetas?|labels?)\b/i.test(text)) {
+    return { action: 'labels', args: { enabled: false } };
+  }
+  const labelsM = text.match(/^(?:pon(?:er)?|muestra|mostrar|a[ñn]ade|a[ñn]adir|activa|activar|aplica|aplicar|show|enable|add|apply|set)\s+(?:las?\s+|los\s+|the\s+)?(?:etiquetas?|labels?)(?:\s+(.*))?$/i);
+  if (labelsM) {
+    const args = { enabled: true };
+    let rest = String(labelsM[1] || '').trim();
+    const haloM = rest.match(/\bhalo(?:\s*width)?\s*(?:de|:|=)?\s*(\d+(?:[.,]\d+)?)/i);
+    if (haloM) {
+      args.halo_width = parseFloat(haloM[1].replace(',', '.'));
+      rest = rest.replace(haloM[0], ' ').trim();
+    }
+    const layerM = rest.match(/\b(?:en|para|on|for)\s+(?:la\s+|el\s+)?capa\s+(.+)$/i);
+    if (layerM) {
+      args.layer = _aiCleanQuoted(layerM[1]);
+      rest = rest.slice(0, layerM.index).trim();
+    }
+    const fieldM = rest.match(/^(?:de|campo|field|por|on|by)\s+(.+)$/i);
+    if (fieldM) rest = fieldM[1].trim();
+    rest = rest.replace(/\b(?:con|con\s+halo|with)\b.*$/i, '').trim();
+    if (rest && !/^(?:etiquetas?|labels?)$/i.test(rest)) args.field = _aiCleanQuoted(_aiStripArticle(rest));
+    return { action: 'labels', args: args };
+  }
+
+  // Leyenda
+  const legendM = text.match(/^(?:a[ñn]ade(?:r)?|a[ñn]adir|pon(?:er)?|poner|crea(?:r)?|crear|muestra|mostrar|aplica(?:r)?|aplicar|declara(?:r)?|declarar|add|show|set|create|apply|declare)\s+(?:una\s+|la\s+|the\s+|a\s+)?(?:leyenda|legend)(?:\s+(.*))?$/i);
+  if (legendM || /^(?:leyenda|legend)$/i.test(text)) {
+    const args = {};
+    const rest = legendM ? String(legendM[1] || '').trim() : '';
+    if (rest) {
+      const keyM = rest.match(/^(?:de|del|para|for|of)\s+(.+)$/i);
+      const target = keyM ? keyM[1].trim() : rest;
+      if (target) {
+        args.key = _aiCleanQuoted(_aiStripArticle(target));
+        args.title = _aiCleanQuoted(target);
+      }
+    }
+    return { action: 'legend', args: args };
+  }
+
+  // Rampa por atributo: «colorea por población de claro a oscuro»
+  const rampM = text.match(/^(?:colorea(?:r)?|pinta(?:r)?|rampa(?:\s+de\s+color)?|aplica(?:r)?\s+(?:una\s+)?rampa(?:\s+de\s+color)?|(?:color|colour)(?:ea|ear|ize)?\s+(?:por|by)|colorize\s+by|ramp\s+by|shade\s+by)(?:\s+(?:la\s+capa|el\s+mapa|the\s+layer))?\s+(.+)$/i);
+  if (rampM) {
+    // «pinta Puerto de rojo» o «colorea Zona norte de azul» son estilos de un
+    // elemento (AI-11), no rampas: exige una señal explícita de rampa.
+    const hasRampCue = /\b(?:por|by|segun|según|rampa|claro\s+a\s+oscuro|oscuro\s+a\s+claro|light\s+to\s+dark|dark\s+to\s+light|menor\s+a\s+mayor|mayor\s+a\s+menor)\b/i.test(text);
+    if (!hasRampCue) return null;
+    let rest = rampM[1].trim();
+    let direction = 'light-to-dark';
+    const dirM = rest.match(/\b(?:de|from)\s+(claro\s+a\s+oscuro|oscuro\s+a\s+claro|light\s+to\s+dark|dark\s+to\s+light|menor\s+a\s+mayor|mayor\s+a\s+menor)\b/i);
+    if (dirM) {
+      direction = _aiNormalizeDirection(dirM[1]);
+      rest = rest.replace(dirM[0], ' ').trim();
+    }
+    const layerM = rest.match(/\b(?:en|para|on|for)\s+(?:la\s+|el\s+)?capa\s+(.+)$/i);
+    let layer = null;
+    if (layerM) {
+      layer = _aiCleanQuoted(layerM[1]);
+      rest = rest.slice(0, layerM.index).trim();
+    }
+    let color = null;
+    const colorM = rest.match(/\b(?:en|con|in|with)\s+(azul|blue|verde|green|rojo|red|naranja|orange|morado|purple|violeta|violet|rosa|pink|gris|grey|gray|amarillo|yellow|#[0-9a-f]{3,6})$/i);
+    if (colorM) {
+      color = colorM[1];
+      rest = rest.slice(0, colorM.index).trim();
+    }
+    rest = rest.replace(/^(?:por|by|segun|según|usando|usant|based on)\s+/i, '');
+    const field = _aiStripArticle(rest);
+    if (!field) return null;
+    const args = { field: field, direction: direction };
+    if (layer) args.layer = layer;
+    if (color) args.color = color;
+    return { action: 'ramp', args: args };
+  }
+
+  // Crear capa
+  const createM = text.match(/^(?:crea(?:r)?|crear|a[ñn]ade(?:r)?|a[ñn]adir|nueva|nuevo|create|new|add)\s+(?:una?\s+|a\s+)?(?:nueva\s+|new\s+)?capa(?:\s+de\s+(puntos?|l[ií]neas?|pol[ií]gonos?|points?|lines?|polygons?))?(?:\s+(?:llamada|llamado|named|called))?\s*(.*)$/i);
+  if (createM) {
+    const args = {};
+    const typeRaw = createM[1] || '';
+    if (typeRaw) {
+      if (/punto|point/i.test(typeRaw)) args.geometry_type = 'point';
+      else if (/l[ií]nea|line/i.test(typeRaw)) args.geometry_type = 'line';
+      else args.geometry_type = 'polygon';
+    }
+    const layerName = _aiCleanQuoted(createM[2] || '');
+    if (layerName) args.name = layerName;
+    return { action: 'create_layer', args: args };
+  }
+
+  // Seleccionar capa
+  const selectM = text.match(/^(?:selecciona(?:r)?|seleccionar|usa(?:r)?|usar|cambia(?:r)?\s+a|activa(?:r)?|activar|select|use|switch\s+to|activate)\s+(?:la\s+|a\s+|the\s+)?capa(?:\s+(?:llamada|named|called))?\s*(.*)$/i);
+  if (selectM) {
+    const layerName = _aiCleanQuoted(selectM[1] || '');
+    return { action: 'select_layer', args: layerName ? { layer: layerName } : {} };
+  }
+
+  return null;
+}
+
+function _aiResolveLocalCartographyCommand(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return null;
+  const clauses = _aiSplitCartographyClauses(text);
+  if (clauses.length > 1) {
+    const parsed = clauses.map(_aiParseCartographyClause);
+    if (parsed.some(Boolean)) {
+      if (!parsed.every(Boolean)) return null;
+      // Combina «colorea … y añade leyenda» en una sola acción para no pedir
+      // dos pasos de undo y para que la leyenda use el atributo de la rampa.
+      const rampIdx = parsed.findIndex(function (p) { return p && p.action === 'ramp'; });
+      const legendIdx = parsed.findIndex(function (p) { return p && p.action === 'legend'; });
+      if (rampIdx !== -1 && legendIdx !== -1 && parsed[legendIdx] && Object.keys(parsed[legendIdx].args || {}).length === 0) {
+        parsed[rampIdx].args.legend = true;
+        parsed.splice(legendIdx, 1);
+      }
+      const results = [];
+      for (let i = 0; i < parsed.length; i++) {
+        const p = parsed[i];
+        let r = null;
+        if (p.action === 'ramp') r = toolActions.apply_color_ramp(p.args);
+        else if (p.action === 'legend') r = toolActions.set_legend(p.args);
+        else if (p.action === 'labels') r = toolActions.set_layer_labels(p.args);
+        else if (p.action === 'create_layer') r = toolActions.create_layer(p.args);
+        else if (p.action === 'select_layer') r = toolActions.select_layer(p.args);
+        if (r) results.push(r);
+      }
+      if (!results.length) return null;
+      if (results.length === 1) return results[0];
+      const allOk = results.every(function (r) { return r.ok; });
+      return {
+        ok: allOk,
+        msg: results.map(function (r) { return r.msg; }).filter(Boolean).join('\n'),
+        chips: results.reduce(function (acc, r) { return acc.concat(r.chips || []); }, []),
+      };
+    }
+  }
+  const single = _aiParseCartographyClause(text);
+  if (!single) return null;
+  if (single.action === 'ramp') return toolActions.apply_color_ramp(single.args);
+  if (single.action === 'legend') return toolActions.set_legend(single.args);
+  if (single.action === 'labels') return toolActions.set_layer_labels(single.args);
+  if (single.action === 'create_layer') return toolActions.create_layer(single.args);
+  if (single.action === 'select_layer') return toolActions.select_layer(single.args);
+  return null;
+}
+
 function parseLocalCommand(text) {
   const c = text.trim();
   const cl = c.toLowerCase();
@@ -640,6 +1330,10 @@ function parseLocalCommand(text) {
   // ── PEGAR DATOS (CSV/GeoJSON/URL): local, sin clave API ni geocoder ──
   const importReq = _aiDetectImportInput(c);
   if (importReq) return toolActions.import_data(importReq);
+
+  // ── CAPAS, ETIQUETAS, RAMPAS Y LEYENDA (AI-12) ──
+  const cartographyCmd = _aiResolveLocalCartographyCommand(c);
+  if (cartographyCmd) return cartographyCmd;
 
   // ── COLOR COMMANDS ──
   const localColor = matchLocalColorCommand(cl);
@@ -765,6 +1459,329 @@ function _aiMutate(mutate) {
 }
 
 const toolActions = {
+  // ── AI-12: capas ──
+  create_layer({ name, geometry_type, geometryType } = {}) {
+    const cleanName = name != null ? _aiCleanQuoted(name) : '';
+    const typeRaw = _aiNormText(geometry_type != null ? geometry_type : (geometryType != null ? geometryType : ''));
+    let geomType = null;
+    if (/^(?:punto|puntos|point|points|marcador|markers?)$/.test(typeRaw) || /punto|point/.test(typeRaw)) geomType = 'point';
+    else if (/linea|line|línea/.test(typeRaw)) geomType = 'line';
+    else if (/poligono|polygon|area|área|zona/.test(typeRaw)) geomType = 'polygon';
+    return _aiMutate(() => {
+      let gid;
+      if (typeof createNewLayer === 'function') {
+        gid = createNewLayer(cleanName || null, geomType);
+      } else {
+        if (typeof _manaGroupMeta === 'undefined' || !_manaGroupMeta) window._manaGroupMeta = {};
+        if (typeof _manaGroupCounter === 'undefined') window._manaGroupCounter = 0;
+        if (typeof _manaLayerNameCounter === 'undefined') window._manaLayerNameCounter = 0;
+        gid = ++window._manaGroupCounter;
+        window._manaLayerNameCounter++;
+        const layerName = cleanName || ((typeof t === 'function' ? t('layer_default_name') : 'Capa') + ' ' + window._manaLayerNameCounter);
+        _manaGroupMeta[gid] = {
+          name: layerName,
+          color: typeof drawColor !== 'undefined' ? drawColor : '#e8b86d',
+          geometryType: geomType,
+          allLayers: [],
+          attrs: {},
+          filter: [],
+          hiddenLayers: new Set(),
+          visible: true,
+          labelStyle: _aiNormalizeLabelStyle(null),
+          labelMarkers: [],
+        };
+        try { window._activeGroupId = gid; } catch (e) {}
+        try { if (typeof _activeGroupId !== 'undefined') _activeGroupId = gid; } catch (e) {}
+        if (typeof renderLayers === 'function') renderLayers();
+      }
+      const meta = (_manaGroupMeta && _manaGroupMeta[gid]) || {};
+      const layerName = meta.name || cleanName || ('#' + gid);
+      return {
+        ok: true,
+        groupId: gid,
+        id: gid,
+        name: layerName,
+        geometryType: geomType,
+        msg: window.t('ai_layer_created', { name: layerName }),
+        chips: [_aiChip(window.t('chip_layer_created', { name: layerName }))],
+      };
+    });
+  },
+
+  select_layer({ layer, name } = {}) {
+    const wanted = layer != null ? layer : name;
+    const gid = _aiResolveGroupId(wanted);
+    if (gid == null) {
+      return {
+        ok: false,
+        msg: window.t('ai_layer_not_found', { name: String(wanted == null ? '' : wanted) }),
+        chips: [_aiChip(window.t('chip_layer_not_found', { name: String(wanted == null ? '' : wanted) }), 'error')],
+        available: _aiListAvailableLayers(),
+      };
+    }
+    try { window._activeGroupId = gid; } catch (e) {}
+    try { if (typeof _activeGroupId !== 'undefined') _activeGroupId = gid; } catch (e) {}
+    const meta = _manaGroupMeta[gid] || {};
+    const layerName = meta.name || ('#' + gid);
+    if (typeof renderLayers === 'function') renderLayers();
+    if (typeof saveState === 'function') saveState();
+    return {
+      ok: true,
+      groupId: gid,
+      id: gid,
+      name: layerName,
+      msg: window.t('ai_layer_selected', { name: layerName }),
+      chips: [_aiChip(window.t('chip_layer_selected', { name: layerName }))],
+    };
+  },
+
+  list_layers() {
+    const layers = _aiListAvailableLayers().map(function (item) {
+      const meta = _manaGroupMeta[item.id] || {};
+      const fields = _aiGroupFieldKeys(item.id);
+      return {
+        id: item.id,
+        name: item.name,
+        type: _aiGeometryKindLabel(meta.geometryType),
+        count: _aiGroupLayers(item.id).length,
+        fields: fields,
+        active: typeof _activeGroupId !== 'undefined' && _activeGroupId != null && String(_activeGroupId) === String(item.id),
+      };
+    });
+    return {
+      ok: true,
+      layers: layers,
+      total: layers.length,
+      activeLayer: layers.filter(function (l) { return l.active; })[0] || null,
+      msg: layers.length
+        ? layers.map(function (l) { return '• ' + l.name + ' (' + l.count + ')'; }).join('\n')
+        : window.t('ai_no_layers'),
+    };
+  },
+
+  // ── AI-12: etiquetas ──
+  set_layer_labels(args = {}) {
+    const nested = (args.style && typeof args.style === 'object') ? args.style : {};
+    const opts = Object.assign({}, nested, args);
+    const gid = _aiResolveGroupId(opts.layer != null ? opts.layer : (opts.name || opts.group));
+    if (gid == null) {
+      return {
+        ok: false,
+        msg: window.t('ai_layer_not_found', { name: String(opts.layer || '') }),
+        chips: [_aiChip(window.t('chip_layer_not_found', { name: String(opts.layer || '') }), 'error')],
+      };
+    }
+    const meta = _manaGroupMeta[gid];
+    let field = opts.field != null ? opts.field : (opts.fieldName != null ? opts.fieldName : null);
+    let resolvedField = null;
+    if (field != null && field !== '') {
+      resolvedField = _aiResolveField(gid, field);
+      if (!resolvedField) {
+        return {
+          ok: false,
+          msg: window.t('ai_field_not_found', { field: String(field), layer: meta.name || ('#' + gid) }),
+          chips: [_aiChip(window.t('chip_field_not_found', { field: String(field) }), 'error')],
+        };
+      }
+    }
+    const next = _aiNormalizeLabelStyle(meta.labelStyle || null);
+    if (opts.enabled !== undefined) next.enabled = !!opts.enabled;
+    else if (!opts.disable && opts.enable !== false) next.enabled = true;
+    if (resolvedField) next.field = resolvedField;
+    else if (field === 'name' || field === '_manaName') next.field = field;
+    if (opts.font_family != null) next.fontFamily = String(opts.font_family);
+    if (opts.fontFamily != null) next.fontFamily = String(opts.fontFamily);
+    if (opts.font_size != null) next.fontSize = Number(opts.font_size);
+    if (opts.fontSize != null) next.fontSize = Number(opts.fontSize);
+    if (opts.font_weight != null) next.fontWeight = opts.font_weight;
+    if (opts.fontWeight != null) next.fontWeight = opts.fontWeight;
+    if (opts.font_style != null) next.fontStyle = opts.font_style;
+    if (opts.fontStyle != null) next.fontStyle = opts.fontStyle;
+    const colorIn = opts.color != null ? opts.color : opts.text_color;
+    if (colorIn != null && colorIn !== '') {
+      const hex = _aiStyleColor(colorIn);
+      if (hex) next.color = hex; else return { ok: false, msg: window.t('ai_color_invalid'), chips: [_aiChip(window.t('ai_color_invalid'), 'error')] };
+    }
+    const haloIn = opts.halo_color != null ? opts.halo_color : (opts.haloColor != null ? opts.haloColor : opts.halo);
+    if (haloIn != null && haloIn !== '') {
+      const hex = _aiStyleColor(haloIn);
+      if (hex) next.haloColor = hex; else return { ok: false, msg: window.t('ai_color_invalid'), chips: [_aiChip(window.t('ai_color_invalid'), 'error')] };
+    }
+    if (opts.halo_width != null) next.haloWidth = Number(opts.halo_width);
+    if (opts.haloWidth != null) next.haloWidth = Number(opts.haloWidth);
+    if (!isFinite(next.haloWidth) || next.haloWidth < 2) next.haloWidth = 2;
+    if (opts.opacity != null) next.opacity = Number(opts.opacity);
+    if (opts.offset_x != null) next.offsetX = Number(opts.offset_x);
+    if (opts.offsetX != null) next.offsetX = Number(opts.offsetX);
+    if (opts.offset_y != null) next.offsetY = Number(opts.offset_y);
+    if (opts.offsetY != null) next.offsetY = Number(opts.offsetY);
+    if (opts.placement != null) next.placement = opts.placement;
+    const normalized = _aiNormalizeLabelStyle(next);
+    // AGENTS.md §4: las etiquetas publicables llevan haloWidth >= 2.
+    normalized.haloWidth = Math.max(2, Number(normalized.haloWidth) || 0);
+    return _aiMutate(() => {
+      let applied = null;
+      if (typeof applyLabelStyleToGroup === 'function') {
+        applied = applyLabelStyleToGroup(gid, normalized);
+      } else if (typeof updateLabelStyle === 'function') {
+        updateLabelStyle(gid, null, normalized);
+      } else {
+        meta.labelStyle = normalized;
+        if (normalized.enabled && typeof addLabelsToLayer === 'function') addLabelsToLayer(gid, null, normalized);
+      }
+      const style = applied || meta.labelStyle || normalized;
+      meta.labelStyle = style;
+      if (typeof renderLayers === 'function') renderLayers();
+      return {
+        ok: true,
+        groupId: gid,
+        layer: meta.name || ('#' + gid),
+        enabled: !!style.enabled,
+        field: style.field,
+        style: style,
+        msg: style.enabled
+          ? window.t('ai_labels_applied', { layer: meta.name || ('#' + gid), field: style.field })
+          : window.t('ai_labels_disabled', { layer: meta.name || ('#' + gid) }),
+        chips: [_aiChip(window.t('chip_labels', { layer: meta.name || ('#' + gid) }))],
+      };
+    });
+  },
+
+  // ── AI-12: rampa monocromática ordenada por el dato ──
+  apply_color_ramp(args = {}) {
+    const opts = args || {};
+    let gid = _aiResolveGroupId(opts.layer != null ? opts.layer : (opts.name || opts.group));
+    let fieldArg = opts.field != null ? opts.field : (opts.key != null ? opts.key : (opts.attribute != null ? opts.attribute : null));
+    // Sin capa explícita ni activa: busca la capa que contiene el atributo.
+    if (gid == null && fieldArg) {
+      const keys = Object.keys(_manaGroupMeta || {});
+      for (let i = 0; i < keys.length; i++) {
+        if (_aiResolveField(keys[i], fieldArg)) { gid = keys[i]; break; }
+      }
+    }
+    if (gid == null) {
+      if (!_aiListAvailableLayers().length) {
+        return { ok: false, msg: window.t('ai_no_layers'), chips: [_aiChip(window.t('ai_no_layers'), 'error')] };
+      }
+      return {
+        ok: false,
+        msg: window.t('ai_layer_not_found', { name: String(opts.layer || '') }),
+        chips: [_aiChip(window.t('chip_layer_not_found', { name: String(opts.layer || '') }), 'error')],
+        available: _aiListAvailableLayers(),
+      };
+    }
+    const meta = _manaGroupMeta[gid];
+    if (!fieldArg && meta && meta.categorization && meta.categorization.field) fieldArg = meta.categorization.field;
+    if (!fieldArg && _aiLastRamp && String(_aiLastRamp.groupId) === String(gid)) fieldArg = _aiLastRamp.field;
+    if (!fieldArg) {
+      fieldArg = _aiGroupFieldKeys(gid).find(function (k) {
+        return _aiGroupLayers(gid).some(function (l) { return isFinite(_aiMonoParseNumber(_aiLayerProps(l)[k])); });
+      }) || null;
+    }
+    if (!fieldArg) {
+      return { ok: false, msg: window.t('ai_ramp_no_field'), chips: [_aiChip(window.t('chip_ramp_no_field'), 'error')] };
+    }
+    const field = _aiResolveField(gid, fieldArg);
+    if (!field) {
+      return {
+        ok: false,
+        msg: window.t('ai_field_not_found', { field: String(fieldArg), layer: meta.name || ('#' + gid) }),
+        chips: [_aiChip(window.t('chip_field_not_found', { field: String(fieldArg) }), 'error')],
+      };
+    }
+    const layers = _aiGroupLayers(gid);
+    const numericValues = layers.map(function (l) { return _aiMonoParseNumber(_aiLayerProps(l)[field]); }).filter(function (v) { return isFinite(v); });
+    if (!numericValues.length) {
+      return {
+        ok: false,
+        msg: window.t('ai_ramp_no_values', { field: field }),
+        chips: [_aiChip(window.t('chip_ramp_no_values', { field: field }), 'error')],
+      };
+    }
+    const direction = _aiNormalizeDirection(opts.direction || opts.orientation || '');
+    let hue = 210;
+    if (opts.hue != null && isFinite(Number(opts.hue))) hue = Number(opts.hue);
+    else if (opts.color != null && opts.color !== '') {
+      const h = _aiHueFromColor(opts.color);
+      if (h != null) hue = h;
+    } else if (opts.palette != null && opts.palette !== '') {
+      const h = _aiHueFromColor(opts.palette);
+      if (h != null) hue = h;
+    }
+    const steps = opts.steps != null ? Number(opts.steps) : AI_MONO_RAMP_STEPS;
+    const result = _aiMutate(() => _aiApplyMonoRamp(gid, field, {
+      hue: hue,
+      steps: steps,
+      direction: direction,
+      borderColor: '#ffffff',
+      borderWeight: 1,
+    }));
+    if (!result || result.ok === false) {
+      const err = result && result.error;
+      const msg = err === 'no_numeric_values' ? window.t('ai_ramp_no_values', { field: field }) : window.t('ai_ramp_no_field');
+      return { ok: false, msg: msg, chips: [_aiChip(window.t('chip_ramp_no_values', { field: field }), 'error')] };
+    }
+    _aiLastRamp = { groupId: gid, field: field };
+    const msg = window.t('ai_ramp_applied', {
+      layer: meta.name || ('#' + gid),
+      field: field,
+      min: _aiFormatNumber(result.min),
+      max: _aiFormatNumber(result.max),
+    });
+    const chips = [_aiChip(window.t('chip_ramp_applied', { field: field }))];
+    if (opts.legend === true || opts.with_legend === true) {
+      const legendRes = _aiSetLegend({ key: field, title: opts.legend_title || opts.legendTitle || opts.title || field, format: opts.format, layer: gid });
+      if (legendRes && legendRes.ok) {
+        return {
+          ok: true,
+          ...result,
+          legend: legendRes.legend,
+          msg: msg + '\n' + legendRes.msg,
+          chips: chips.concat(legendRes.chips || []),
+        };
+      }
+    }
+    return {
+      ok: true,
+      ...result,
+      msg: msg,
+      chips: chips,
+    };
+  },
+
+  color_by(args = {}) {
+    return toolActions.apply_color_ramp(args);
+  },
+
+  // ── AI-12: leyenda declarada (misma forma que buildLegendForKey) ──
+  set_legend(args = {}) {
+    return _aiMutate(() => {
+      const res = _aiSetLegend(args || {});
+      if (!res.ok) return res;
+      return {
+        ok: true,
+        ...res,
+        msg: res.msg,
+        chips: res.chips,
+      };
+    });
+  },
+
+  add_legend(args = {}) {
+    return toolActions.set_legend(args || {});
+  },
+
+  // Alias tolerantes para llamadas del modelo/tests con nombres afines.
+  apply_ramp(args = {}) { return toolActions.apply_color_ramp(args); },
+  set_color_ramp(args = {}) { return toolActions.apply_color_ramp(args); },
+  color_layer_by(args = {}) { return toolActions.apply_color_ramp(args); },
+  style_by_value(args = {}) { return toolActions.apply_color_ramp(args); },
+  set_labels(args = {}) { return toolActions.set_layer_labels(args); },
+  apply_labels(args = {}) { return toolActions.set_layer_labels(args); },
+  add_layer(args = {}) { return toolActions.create_layer(args); },
+  new_layer(args = {}) { return toolActions.create_layer(args); },
+  use_layer(args = {}) { return toolActions.select_layer(args); },
+
   async add_point({ place, color, name, lat, lng }) {
     let coords = null;
     const hasLat = lat != null && lat !== '';
@@ -1322,6 +2339,12 @@ const AI_TOOLS = [
   { type:'function', function:{ name:'move_feature', description:'Mueve un elemento existente por su nombre a unas coordenadas o a un lugar', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, lat:{type:'number',description:'Latitud destino'}, lng:{type:'number',description:'Longitud destino'}, place:{type:'string',description:'Lugar destino si no se dan coordenadas'}}, required:['name']}}},
   { type:'function', function:{ name:'delete_feature', description:'Elimina solo el elemento del mapa identificado por su nombre', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre del elemento a eliminar'}}, required:['name']}}},
   { type:'function', function:{ name:'style_feature', description:'Reestiliza un elemento existente por su nombre (color, relleno, borde, opacidad, grosor o marcador)', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre actual del elemento'}, color:{type:'string',description:'Color principal (nombre o hex)'}, fill:{type:'string',description:'Color de relleno en polígonos'}, border:{type:'string',description:'Color de borde'}, fill_opacity:{type:'number',description:'Opacidad de relleno (0-1)'}, weight:{type:'number',description:'Grosor de línea o borde'}, opacity:{type:'number',description:'Opacidad (0-1)'}, marker_type:{type:'string',enum:['pin','circle','square','star'],description:'Tipo de marcador'}}, required:['name']}}},
+  { type:'function', function:{ name:'list_layers', description:'Lista las capas del mapa con su id, nombre, tipo, número de elementos, campos disponibles y capa activa', parameters:{ type:'object', properties:{} }}},
+  { type:'function', function:{ name:'create_layer', description:'Crea una nueva capa vacía y la deja activa. Puede indicarse el tipo de geometría (point/line/polygon)', parameters:{ type:'object', properties:{ name:{type:'string',description:'Nombre de la nueva capa'}, geometry_type:{type:'string',enum:['point','line','polygon'],description:'Tipo de geometría de la capa'}}, required:[] }}},
+  { type:'function', function:{ name:'select_layer', description:'Selecciona la capa activa por su nombre o id', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa'}, name:{type:'string',description:'Alias de layer'}}, required:[] }}},
+  { type:'function', function:{ name:'set_layer_labels', description:'Activa o configura las etiquetas (_manaLabelStyle) de una capa: campo, tamaño, color, familia, peso, halo (haloWidth >= 2), opacidad, desplazamiento y colocación', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa (por defecto la activa)'}, enabled:{type:'boolean',description:'Mostrar u ocultar etiquetas'}, field:{type:'string',description:'Atributo a mostrar como etiqueta (p. ej. name, _manaName, Población)'}, font_family:{type:'string',description:'Familia tipográfica'}, font_size:{type:'number',description:'Tamaño en px (8-32)'}, color:{type:'string',description:'Color del texto (nombre o hex)'}, font_weight:{type:'string',enum:['normal','bold']}, font_style:{type:'string',enum:['normal','italic']}, halo_color:{type:'string',description:'Color del halo (nombre o hex)'}, halo_width:{type:'number',description:'Grosor del halo (mínimo 2)'}, opacity:{type:'number',description:'Opacidad 0-1'}, offset_x:{type:'number'}, offset_y:{type:'number'}, placement:{type:'string',enum:['auto','always']}}, required:[] }}},
+  { type:'function', function:{ name:'apply_color_ramp', description:'Colorea una capa con una rampa monocromática secuencial ordenada por un atributo numérico, de claro (valor menor) a oscuro (valor mayor). Si se pide leyenda, la declara con el mismo atributo', parameters:{ type:'object', properties:{ layer:{type:'string',description:'Nombre o id de la capa (por defecto la activa)'}, field:{type:'string',description:'Atributo numérico que ordena la rampa (p. ej. Población)'}, direction:{type:'string',enum:['light-to-dark','dark-to-light'],description:'Sentido de la rampa (por defecto claro→oscuro)'}, color:{type:'string',description:'Tono o color de la rampa (nombre o hex); azul por defecto'}, hue:{type:'number',description:'Tono 0-360 de la rampa'}, steps:{type:'number',description:'Número de pasos (3-12)'}, legend:{type:'boolean',description:'Declarar también la leyenda para este atributo'}, legend_title:{type:'string',description:'Título de la leyenda'}, format:{type:'string',enum:['number','percent','meters','usd','year'],description:'Formato de los valores'}}, required:['field'] }}},
+  { type:'function', function:{ name:'set_legend', description:'Declara la leyenda numérica del mapa (legendKey/legendTitle/legendFormat) a partir del atributo indicado o de la última rampa aplicada', parameters:{ type:'object', properties:{ key:{type:'string',description:'Atributo numérico de la leyenda (por defecto el de la última rampa)'}, title:{type:'string',description:'Título visible de la leyenda'}, format:{type:'string',enum:['number','percent','meters','usd','year','category','text'],description:'Formato de los valores'}, layer:{type:'string',description:'Nombre o id de la capa'}}, required:[] }}},
 ];
 
 const SYSTEM_PROMPT = t('ai_system_prompt');
@@ -1569,6 +2592,10 @@ async function processRegexIntent(cmd) {
     const places = extractLibraryBatchPlaces(cmd);
     if (places.length) return toolActions.add_multiple_points({ places });
   }
+
+  // AI-12: capas, etiquetas, rampas y leyenda (ES/EN, también combinados)
+  const cartographyCmd = _aiResolveLocalCartographyCommand(cmd);
+  if (cartographyCmd) return cartographyCmd;
 
   // Help
   if (/^(ayuda|help|comandos|\?)$/.test(c)) return toolActions.help();

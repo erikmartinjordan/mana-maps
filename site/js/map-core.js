@@ -1321,7 +1321,18 @@ function getEnrichedGeoJSON() {
     }
     features.push(f);
   });
-  return { type: 'FeatureCollection', features: features };
+  const out = { type: 'FeatureCollection', features: features };
+  // AI-12: leyenda declarada (legendKey/legendTitle/legendFormat) como
+  // miembro externo de GeoJSON, para que exportaciones y `buildLegendForKey`
+  // puedan reconstruir la misma leyenda que el documento publicado.
+  const legend = (typeof window !== 'undefined') ? window.MANA_LOADED_LEGEND : null;
+  if (legend && (legend.key || legend.legendKey)) {
+    const key = legend.key || legend.legendKey;
+    out.legendKey = key;
+    out.legendTitle = legend.title || legend.legendTitle || key;
+    out.legendFormat = legend.format || legend.legendFormat || 'number';
+  }
+  return out;
 }
 
 // ── P1.3: Get current GeoJSON for AI context ──

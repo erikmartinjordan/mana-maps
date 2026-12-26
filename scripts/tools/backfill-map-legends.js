@@ -434,4 +434,11 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error('Fatal', e); process.exit(1); });
+// Exporta las piezas reutilizables (rampa mono, asignación por cuantiles y
+// simulación de leyenda) para mantener una única referencia comprobable con
+// `site/js/categorize.js` (AI-12) sin ejecutar Firestore al requerirlo.
+module.exports = { buildMonoRamp, assignRamp, simulateLegend, validate, TRANSFORMS };
+
+if (require.main === module) {
+  main().catch(e => { console.error('Fatal', e); process.exit(1); });
+}

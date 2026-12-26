@@ -1355,6 +1355,27 @@ function _openLayerCtx(x, y, type, id) {
 
 
 // ── Cartographic labels ──
+// AI-12: aplica un `_manaLabelStyle` completo a un grupo desde el chat. El
+// estándar de publicación (AGENTS.md §4) exige haloWidth >= 2, así que se
+// normaliza y se impone ese mínimo también cuando llega desde la IA.
+function applyLabelStyleToGroup(groupId, style) {
+  const meta = _manaGroupMeta[groupId];
+  if (!meta) return null;
+  const merged = Object.assign({}, _normalizeLabelStyle(meta.labelStyle), style || {});
+  const normalized = _normalizeLabelStyle(merged);
+  normalized.haloWidth = Math.max(2, Number(normalized.haloWidth) || 0);
+  if (typeof updateLabelStyle === 'function') {
+    updateLabelStyle(groupId, null, normalized);
+  } else {
+    meta.labelStyle = normalized;
+    if (typeof addLabelsToLayer === 'function' && normalized.enabled) {
+      addLabelsToLayer(groupId, null, normalized);
+    }
+  }
+  if (typeof renderLayers === 'function') renderLayers();
+  return normalized;
+}
+
 let _lctxLabelUpdating = false;
 let _lctxLabelWeight = 'normal';
 let _lctxLabelFontStyle = 'normal';

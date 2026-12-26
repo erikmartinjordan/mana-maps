@@ -22,6 +22,200 @@ const SEQ_NAMES  = Object.keys(PALETTES_SEQ);
 const FALLBACK_COLOR = '#94a3b8';
 
 // ═══════════════════════════════════════════════════════════════
+// RAMPAS MONOCROMÁTICAS ORDENADAS (AGENTS.md §3, AI-12)
+// ───────────────────────────────────────────────────────────────
+// Misma fórmula que scripts/tools/audit-gallery-quality.js y
+// scripts/tools/backfill-map-legends.js: un solo tono, luminosidad de claro
+// (92 %) a oscuro (20 %) y saturación creciente. El valor menor recibe el
+// color más claro y el mayor el más oscuro (orden monótono por el dato).
+const MONO_RAMP_STEPS = 9;
+function _monoHslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  s = Math.max(0, Math.min(100, s)) / 100;
+  l = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const hx = function(n) { return Math.round((n + m) * 255).toString(16).padStart(2, '0'); };
+  return '#' + hx(r) + hx(g) + hx(b);
+}
+function buildMonoRamp(hue, steps) {
+  const n = Math.max(3, Math.min(12, parseInt(steps, 10) || MONO_RAMP_STEPS));
+  const h = Number.isFinite(Number(hue)) ? Number(hue) : 210;
+  const ramp = [];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : i / (n - 1);
+    ramp.push(_monoHslToHex(h, 48 + t * 28, 92 - t * 72));
+  }
+  return ramp;
+}
+function _monoParseNumber(raw) {
+  if (raw == null) return NaN;
+  if (typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+  const m = String(raw).replace(/[^\d.,\-]/g, '');
+  if (m === '') return NaN;
+  let num;
+  if (m.indexOf(',') !== -1) num = parseFloat(m.replace(/\./g, '').replace(',', '.'));
+  else if (/^\d{1,3}(\.\d{3})+$/.test(m) && !/\.\d{1,2}$/.test(m)) num = parseFloat(m.replace(/\./g, ''));
+  else num = parseFloat(m);
+  return isFinite(num) ? num : NaN;
+}
+
+// Aplica una rampa monocromática ordenada por `field` a todas las capas del
+// grupo. Devuelve { ok, ramp, classByValue, breaks, min, max, classes } o
+// { ok:false, error } si no hay datos numéricos.
+function applyMonoRampToGroup(groupId, field, options) {
+  const meta = _manaGroupMeta[groupId];
+  if (!meta) return { ok: false, error: 'layer_not_found' };
+  const key = field == null ? '' : String(field);
+  if (!key) return { ok: false, error: 'field_required' };
+  const opts = options || {};
+  const hue = Number.isFinite(Number(opts.hue)) ? Number(opts.hue) : 210;
+  const steps = Math.max(3, Math.min(12, parseInt(opts.steps, 10) || MONO_RAMP_STEPS));
+  const reverse = opts.direction === 'dark-to-light' || opts.reverse === true;
+  let ramp = buildMonoRamp(hue, steps);
+  if (reverse) ramp = ramp.slice().reverse();
+  const fallback = opts.fallback || FALLBACK_COLOR;
+  const layers = Array.isArray(meta.allLayers) ? meta.allLayers : [];
+
+  function propsOf(layer) {
+    if (!layer) return {};
+    return layer._manaProperties || (layer.feature && layer.feature.properties) || {};
+  }
+  const entries = [];
+  layers.forEach(function(layer) {
+    const raw = propsOf(layer)[key];
+    const v = _monoParseNumber(raw);
+    if (isFinite(v)) entries.push({ layer: layer, value: v });
+  });
+  if (!entries.length) return { ok: false, error: 'no_numeric_values' };
+
+  // Orden por valor único para que valores iguales compartan color.
+  const unique = Array.from(new Set(entries.map(function(e) { return e.value; }))).sort(function(a, b) { return a - b; });
+  const classByValue = {};
+  unique.forEach(function(v, idx) {
+    const t = unique.length === 1 ? 1 : idx / (unique.length - 1);
+    const step = Math.max(0, Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1))));
+    classByValue[String(v)] = { index: step, color: ramp[step], value: v };
+  });
+
+  const min = unique[0], max = unique[unique.length - 1];
+  const groupKind = String(meta.geometryType || '').toLowerCase();
+  entries.forEach(function(e) {
+    const cls = classByValue[String(e.value)];
+    _applyRampColorToLayer(e.layer, cls.color, opts, groupKind);
+  });
+  layers.forEach(function(layer) {
+    if (entries.some(function(e) { return e.layer === layer; })) return;
+    _applyRampColorToLayer(layer, fallback, opts, groupKind);
+  });
+
+  // Leyenda / agrupación de clases con rangos reales del dato.
+  const classes = [];
+  unique.forEach(function(v) {
+    const cls = classByValue[String(v)];
+    let c = classes.find(function(x) { return x.index === cls.index; });
+    if (!c) {
+      c = { index: cls.index, color: cls.color, min: v, max: v, count: 0 };
+      classes.push(c);
+    }
+    if (v < c.min) c.min = v;
+    if (v > c.max) c.max = v;
+    c.count++;
+  });
+  classes.sort(function(a, b) { return a.index - b.index; });
+  const breaks = classes.map(function(c) { return c.min; });
+  breaks.push(max);
+
+  const colorMap = {};
+  ramp.forEach(function(c, i) { colorMap['__class_' + i] = c; });
+  meta.categorization = {
+    field: key,
+    mode: 'graduated',
+    palette: 'mono-' + Math.round(hue),
+    hue: hue,
+    direction: reverse ? 'dark-to-light' : 'light-to-dark',
+    colorMap: colorMap,
+    fallback: fallback,
+    breaks: breaks.slice(),
+    ramp: ramp.slice(),
+    classes: classes,
+    min: min,
+    max: max,
+  };
+  const mainColor = classes.length ? classes[Math.floor(classes.length / 2)].color : ramp[0];
+  meta.color = mainColor;
+  if (typeof _renderCatLegend === 'function') {
+    try {
+      _renderCatLegend(groupId, {
+        mode: 'graduated',
+        breaks: breaks.slice(),
+        ramp: ramp.slice(),
+        colorMap: colorMap,
+        fallback: fallback,
+        field: key,
+      });
+    } catch (e) {}
+  }
+  if (typeof stats === 'function') stats();
+  if (typeof saveState === 'function') saveState();
+  if (typeof _syncPointColors === 'function') _syncPointColors();
+  return {
+    ok: true,
+    groupId: groupId,
+    field: key,
+    hue: hue,
+    direction: reverse ? 'dark-to-light' : 'light-to-dark',
+    ramp: ramp.slice(),
+    classes: classes,
+    colorMap: colorMap,
+    breaks: breaks.slice(),
+    min: min,
+    max: max,
+    layers: layers.length,
+  };
+}
+
+function _applyRampColorToLayer(layer, color, opts, groupKind) {
+  if (!layer) return;
+  const options = opts || {};
+  const isMarker = (typeof L !== 'undefined' && L.Marker && layer instanceof L.Marker) || groupKind === 'point';
+  const geomType = (layer.feature && layer.feature.geometry && layer.feature.geometry.type) || '';
+  const isPolygon = (typeof L !== 'undefined' && L.Polygon && layer instanceof L.Polygon) || /Polygon/.test(geomType) || groupKind === 'polygon';
+  if (isMarker) {
+    layer._manaColor = color;
+    if (typeof layer.setIcon === 'function') {
+      try {
+        const mt = layer._manaMarkerType || (typeof markerType !== 'undefined' ? markerType : 'circle');
+        const icon = layer._manaImage && typeof manaImageMarkerIcon === 'function'
+          ? manaImageMarkerIcon(layer._manaImage, color)
+          : (typeof makeMarkerIcon === 'function' ? makeMarkerIcon(color, mt) : null);
+        if (icon) layer.setIcon(icon);
+      } catch (e) {}
+    }
+    return;
+  }
+  layer._manaColor = color;
+  if (typeof layer.setStyle === 'function') {
+    if (isPolygon) {
+      const border = options.borderColor || '#ffffff';
+      const weight = Number.isFinite(Number(options.borderWeight)) ? Number(options.borderWeight) : 1;
+      layer.setStyle({ fillColor: color, fill: true, color: border, weight: weight });
+      layer._manaBorderColor = border;
+    } else {
+      layer.setStyle({ color: color });
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
 // STATE — tracks the active panel so palette/swatch clicks work
 // ═══════════════════════════════════════════════════════════════
 let _catState = null;
@@ -303,11 +497,12 @@ function _catSwatchChange(swatch, newColor) {
   _syncPointColors();
 }
 
-function _seqRampFromState() {
-  var s = _catState;
+function _seqRampFromState(sOverride) {
+  var s = sOverride || _catState;
   if (!s) return [];
+  if (Array.isArray(s.ramp) && s.ramp.length) return s.ramp.slice();
   var base = PALETTES_SEQ[s.palette] || PALETTES_SEQ[SEQ_NAMES[0]];
-  return base.map(function(c, i) { return s.colorMap['__class_' + i] || c; });
+  return base.map(function(c, i) { return (s.colorMap && s.colorMap['__class_' + i]) || c; });
 }
 
 function _catReset() {
@@ -369,7 +564,7 @@ function _renderCatLegend(groupId, s) {
 
   var items = '';
   if (s.mode === 'graduated') {
-    var ramp = _seqRampFromState();
+    var ramp = _seqRampFromState(s);
     for (var i = 0; i < s.breaks.length - 1; i++) {
       items += '<div class="cat-legend-row">' +
         '<span class="cat-legend-swatch" style="background:' + ramp[i] + '"></span>' +
@@ -425,6 +620,16 @@ function applyCategorizationToGroup(groupId, field, colorMap, fallbackColor) {
     return gj;
   };
 })();
+
+// API pública de rampas para el chat / herramientas (AI-12) y tests.
+if (typeof window !== 'undefined') {
+  window.ManaMonoRamp = {
+    buildMonoRamp: buildMonoRamp,
+    applyMonoRampToGroup: applyMonoRampToGroup,
+    parseNumber: _monoParseNumber,
+    steps: MONO_RAMP_STEPS,
+  };
+}
 
 // ═══════════════════════════════════════════════════════════════
 // UTILITIES
