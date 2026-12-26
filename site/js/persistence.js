@@ -478,6 +478,17 @@ async function restoreFromURL() {
         const personalMap = await window.manaMaps.getMap(personalMapId);
         if (personalMap && personalMap.geojson && personalMap.geojson.features && personalMap.geojson.features.length) {
           window.MANA_LOADED_PDF_CONFIG = personalMap.pdfConfig || null;
+          const savedLegend = personalMap.geojson.legendKey
+            ? {
+                key: personalMap.geojson.legendKey,
+                legendKey: personalMap.geojson.legendKey,
+                title: personalMap.geojson.legendTitle || personalMap.geojson.legendKey,
+                legendTitle: personalMap.geojson.legendTitle || personalMap.geojson.legendKey,
+                format: personalMap.geojson.legendFormat || 'number',
+                legendFormat: personalMap.geojson.legendFormat || 'number'
+              }
+            : null;
+          window.MANA_LOADED_LEGEND = savedLegend;
           await _importRestoredGeoJSON(personalMap.geojson);
           syncEditorRenderer();
           waitForMapLoaded();

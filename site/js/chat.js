@@ -967,7 +967,7 @@ function _aiFindFieldGroup(fieldArg, preferredGid) {
   return null;
 }
 
-function _aiSetLegend(args) {
+function _aiSetLegend(args, dryRun) {
   const opts = args || {};
   const keyArg = opts.key != null ? opts.key : (opts.field != null ? opts.field : (opts.legendKey != null ? opts.legendKey : null));
   let gid = _aiResolveGroupId(opts.layer != null ? opts.layer : (opts.name || opts.group));
@@ -1015,6 +1015,9 @@ function _aiSetLegend(args) {
   const title = titleRaw != null && String(titleRaw).trim() ? _aiTruncateText(titleRaw, 120) : key;
   const format = _aiNormalizeLegendFormat(opts.format != null ? opts.format : opts.legendFormat, key);
   const legend = { key: key, title: title, format: format };
+  if (dryRun) {
+    return { ok: true, key: key, title: title, format: format, legend: legend, groupId: gid };
+  }
   const loaded = {
     key: key,
     legendKey: key,
@@ -1755,6 +1758,9 @@ const toolActions = {
 
   // ── AI-12: leyenda declarada (misma forma que buildLegendForKey) ──
   set_legend(args = {}) {
+    // Valida antes de mutar: un campo inexistente no deja undo ni guardado.
+    const check = _aiSetLegend(args || {}, true);
+    if (!check.ok) return check;
     return _aiMutate(() => {
       const res = _aiSetLegend(args || {});
       if (!res.ok) return res;

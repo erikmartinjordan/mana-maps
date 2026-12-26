@@ -249,12 +249,14 @@ test('invalid field fails cleanly without mutating or pushing undo', async ({ pa
   const r = await page.evaluate(() => ({
     ramp: toolActions.apply_color_ramp({ field: 'no_existe' }),
     labels: toolActions.set_layer_labels({ field: 'no_existe' }),
+    legend: toolActions.set_legend({ key: 'no_existe' }),
     undo: window.__undo,
     saves: window.__saves,
   }));
 
   expect(r.ramp.ok).toBe(false);
   expect(r.labels.ok).toBe(false);
+  expect(r.legend.ok).toBe(false);
   expect(r.undo).toBe(0);
   expect(r.saves).toBe(0);
 });
@@ -291,7 +293,9 @@ test('create_layer, select_layer and list_layers manage layers and the active la
 });
 
 test('real editor: ramp renders the legend and exports complete _manaLabelStyle', async ({ page }) => {
-  await page.route(EXTERNAL, (route) => route.abort());
+  test.setTimeout(120000);
+  // El editor real carga Leaflet/MapLibre desde unpkg: no se aborta esa CDN.
+  await page.route(/^https?:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)/, (route) => route.abort());
   await page.goto('/map/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => typeof map !== 'undefined' && typeof loadGeoJSON === 'function' &&

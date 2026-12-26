@@ -568,6 +568,13 @@
     if (!existingId) payload.createdAtMs = Date.now();
     var savedPdfConfig = pdfConfigSnapshot();
     if (savedPdfConfig) payload.pdfConfig = savedPdfConfig;
+    // Leyenda declarada desde el editor/IA: misma forma que consume
+    // `buildLegendForKey` en la galería y que la auditoría de calidad exige.
+    if (geo.legendKey) {
+      payload.legendKey = geo.legendKey;
+      payload.legendTitle = geo.legendTitle || geo.legendKey;
+      payload.legendFormat = geo.legendFormat || 'number';
+    }
 
     const useChunkedGeo = geoFieldSize > FIRESTORE_FIELD_MAX_BYTES;
     if (!useChunkedGeo) {
