@@ -762,7 +762,7 @@
   feature; las acciones son reversibles (AI-02). (05-12) — `site/js/chat.js`,
   `site/js/map-core.js`, `site/js/context-menu.js`.
 
-- [ ] **AI-12 · Capas, etiquetas, rampas y leyendas por IA (alta)**.
+- [x] **AI-12 · Capas, etiquetas, rampas y leyendas por IA (alta)**. (26-12)
   Exponer tools para crear o seleccionar capa, aplicar `_manaLabelStyle` completo,
   rampas monocromáticas ordenadas por dato y leyenda (`buildLegendForKey`),
   respetando el estándar de publicación de AGENTS.md. Criterio: «colorea por
