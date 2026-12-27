@@ -786,7 +786,7 @@
   mensajes y typing se anuncian a lectores de pantalla. (05-12) —
   `site/js/chat.js`, `site/js/i18n.js`, `site/map/index.html`.
 
-- [ ] **AI-15 · Ajustes: probar conexión, clave de sesión y privacidad (media)**.
+- [x] **AI-15 · Ajustes: probar conexión, clave de sesión y privacidad (media)**. (27-12)
   Añadir un botón «Probar conexión» (ping de 1 token), validación de clave,
   opción de guardar solo en la sesión y un aviso claro de que el mensaje y los
   datos del mapa se envían al proveedor; dejar de presentar la clave en base64
