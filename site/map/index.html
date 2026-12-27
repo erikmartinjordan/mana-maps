@@ -632,8 +632,22 @@ try {
         <input id="ai-endpoint" type="text" class="ai-input" placeholder="https://..." autocomplete="off"/>
       </div>
 
+      <label class="ai-check">
+        <input id="ai-session-only" type="checkbox"/>
+        <span data-i18n="ai_save_session">Guardar la clave solo en esta sesión (se borra al cerrar la pestaña)</span>
+      </label>
+
+      <div class="ai-privacy" role="note" data-i18n="ai_privacy_notice">
+        &#9888;&#65039; Privacidad: tus mensajes y los datos del mapa (elementos, capas y metadatos) se envían al proveedor de IA que elijas para generar la respuesta.
+      </div>
+
+      <div class="ai-test-row">
+        <button type="button" id="ai-test-btn" class="ai-test-btn" onclick="testAIConnection()" data-i18n="ai_test_connection">Probar conexión</button>
+        <div id="ai-test-result" class="ai-test-result" role="status" aria-live="polite"></div>
+      </div>
+
       <div class="ai-hint">
-        &#128274; La clave se guarda solo en tu navegador (localStorage).<br>
+        <span data-i18n="ai_hint_key">&#128274; La clave se guarda en tu navegador sin cifrar; no la uses en equipos públicos.</span><br>
         &#128161; <strong>Groq</strong> ofrece una clave gratuita en <a href="https://console.groq.com" target="_blank">console.groq.com</a><br>
         &#128161; <strong>Anthropic</strong> en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
       </div>
@@ -951,7 +965,7 @@ try {
 <script defer src="/js/vendor/jspdf.umd.min.js?v=4.2.1"></script><!-- PDF vectorial: jsPDF -->
 <script defer src="/js/vendor/svg2pdf.umd.min.js?v=2.9.0"></script><!-- PDF vectorial: SVG a PDF -->
 <script defer src="/js/pdf-export.js?v=20261219d"></script><!-- descarga en PDF con plantillas -->
-<script defer src="/js/chat.js?v=20261225b"></script>         <!-- chat y geocodificación -->
+<script defer src="/js/chat.js?v=20261227a"></script>         <!-- chat y geocodificación -->
 <script defer src="/js/undo-redo.js?v=1776927827"></script>    <!-- deshacer/rehacer -->
 <script defer src="/js/persistence.js?v=20261215"></script>  <!-- persistencia y compartir -->
 

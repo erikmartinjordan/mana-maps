@@ -2030,3 +2030,175 @@ test('AI-14: chat log is aria-live and typing indicator is announced in ES/EN', 
   expect(r.en.text).not.toContain('Escribiendo');
 });
 
+
+// ═══════════════════════════════════════════════════════════════
+// AI-15: probar conexión, clave de sesión y privacidad
+// ═══════════════════════════════════════════════════════════════
+async function bootSettings(page) {
+  await boot(page);
+  await page.evaluate(() => {
+    const make = (tag, id, cls) => {
+      if (document.getElementById(id)) return document.getElementById(id);
+      const el = document.createElement(tag);
+      el.id = id;
+      if (cls) el.className = cls;
+      document.body.appendChild(el);
+      return el;
+    };
+    const modal = make('div', 'ai-settings-modal', 'ai-modal');
+    const provider = make('select', 'ai-provider');
+    ['openai', 'anthropic', 'groq', 'together', 'custom'].forEach((v) => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = v;
+      provider.appendChild(o);
+    });
+    make('input', 'ai-key');
+    make('input', 'ai-model');
+    make('input', 'ai-endpoint');
+    const row = make('div', 'ai-endpoint-row');
+    row.style.display = 'none';
+    const session = make('input', 'ai-session-only');
+    session.type = 'checkbox';
+    make('button', 'ai-test-btn');
+    make('div', 'ai-test-result');
+    return modal;
+  });
+  await page.evaluate(() => {
+    localStorage.removeItem('mana_ai_settings');
+    sessionStorage.removeItem('mana_ai_settings');
+  });
+}
+
+test('AI-15: session-only key lives in sessionStorage, is plain (not base64) and never persists', async ({ page }) => {
+  await bootSettings(page);
+
+  const r = await page.evaluate(() => {
+    document.getElementById('ai-provider').value = 'openai';
+    document.getElementById('ai-key').value = 'sk-session-plain-123';
+    document.getElementById('ai-model').value = 'gpt-4o-mini';
+    document.getElementById('ai-endpoint').value = 'https://api.openai.com/v1/chat/completions';
+    document.getElementById('ai-session-only').checked = true;
+    saveAISettings();
+
+    const localAfter = localStorage.getItem('mana_ai_settings');
+    const sessionRaw = sessionStorage.getItem('mana_ai_settings');
+    const sessionStored = JSON.parse(sessionRaw || '{}');
+    const settings = manaSettings();
+
+    // Clear sessionStorage as if the tab had been closed.
+    sessionStorage.removeItem('mana_ai_settings');
+    const afterClose = manaSettings();
+
+    // Permanent save stores plain text in localStorage and clears sessionStorage.
+    document.getElementById('ai-session-only').checked = false;
+    document.getElementById('ai-key').value = 'sk-persistent-456';
+    saveAISettings();
+    const localStored = JSON.parse(localStorage.getItem('mana_ai_settings') || '{}');
+    const sessionCleared = sessionStorage.getItem('mana_ai_settings');
+
+    // Legacy base64 entries remain readable.
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'openai', apiKey: btoa('legacy-key'), model: 'gpt-4o-mini',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+    }));
+    const legacy = manaSettings();
+
+    return { localAfter, sessionStored, settings, afterClose, localStored, sessionCleared, legacy };
+  });
+
+  expect(r.localAfter).toBeNull();
+  expect(r.sessionStored.apiKey).toBe('sk-session-plain-123');
+  expect(r.sessionStored.apiKey).not.toBe(Buffer.from('sk-session-plain-123').toString('base64'));
+  expect(r.sessionStored.keyEncoding).toBe('plain');
+  expect(r.settings.apiKey).toBe('sk-session-plain-123');
+  expect(r.settings.sessionOnly).toBe(true);
+
+  expect(r.afterClose.apiKey).toBe('');
+  expect(r.afterClose.sessionOnly).toBe(false);
+
+  expect(r.localStored.apiKey).toBe('sk-persistent-456');
+  expect(r.localStored.keyEncoding).toBe('plain');
+  expect(r.sessionCleared).toBeNull();
+
+  expect(r.legacy.apiKey).toBe('legacy-key');
+});
+
+test('AI-15: «Probar conexión» pings with 1 token and detects an invalid key before chatting', async ({ page }) => {
+  await bootSettings(page);
+
+  const r = await page.evaluate(async () => {
+    document.getElementById('ai-provider').value = 'openai';
+    document.getElementById('ai-key').value = 'sk-invalid';
+    document.getElementById('ai-model').value = 'gpt-4o-mini';
+    document.getElementById('ai-endpoint').value = 'https://api.openai.com/v1/chat/completions';
+
+    const calls = [];
+    let mode = 'auth';
+    window.fetch = async function (url, opts) {
+      calls.push({ url, body: JSON.parse(opts.body), headers: opts.headers });
+      if (mode === 'auth') return { ok: false, status: 401 };
+      if (mode === 'ok') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'ok' } }] }) };
+      throw new TypeError('network down');
+    };
+
+    const invalid = await testAIConnection();
+    const invalidText = document.getElementById('ai-test-result').textContent;
+    const invalidClass = document.getElementById('ai-test-result').className;
+
+    mode = 'ok';
+    const okRes = await testAIConnection();
+    const okText = document.getElementById('ai-test-result').textContent;
+
+    mode = 'network';
+    const netRes = await testAIConnection();
+    const netText = document.getElementById('ai-test-result').textContent;
+
+    // Empty key: rejected without touching the network.
+    const before = calls.length;
+    document.getElementById('ai-key').value = '   ';
+    const empty = await testAIConnection();
+    const emptyText = document.getElementById('ai-test-result').textContent;
+
+    return { calls, invalid, invalidText, invalidClass, okRes, okText, netRes, netText, empty, emptyText, emptyCalls: calls.length - before };
+  });
+
+  expect(r.calls).toHaveLength(3);
+  expect(r.calls[0].body.max_tokens).toBe(1);
+  expect(r.calls[0].body.messages).toEqual([{ role: 'user', content: 'ping' }]);
+  expect(r.calls[0].body.tools).toBeUndefined();
+  expect(r.calls[0].body.stream).toBe(false);
+
+  expect(r.invalid.ok).toBe(false);
+  expect(r.invalid.error).toBe('auth');
+  expect(r.invalidText).toContain('Clave inválida');
+  expect(r.invalidClass).toContain('error');
+
+  expect(r.okRes.ok).toBe(true);
+  expect(r.okText).toContain('Conexión correcta');
+
+  expect(r.netRes.ok).toBe(false);
+  expect(r.netText).toContain('No se pudo conectar');
+
+  expect(r.empty.ok).toBe(false);
+  expect(r.empty.error).toBe('empty');
+  expect(r.emptyCalls).toBe(0);
+  expect(r.emptyText).toContain('Introduce una clave API');
+});
+
+test('AI-15: settings modals show a visible privacy notice, session option and test button (ES/EN)', async ({ page }) => {
+  const repoRoot = path.resolve(__dirname, '..', '..');
+  const esEditor = fs.readFileSync(path.join(repoRoot, 'site/map/index.html'), 'utf8');
+  const enEditor = fs.readFileSync(path.join(repoRoot, 'site/en/index.html'), 'utf8');
+  [esEditor, enEditor].forEach((html) => {
+    expect(html).toMatch(/id="ai-session-only"/);
+    expect(html).toMatch(/id="ai-test-btn"[^>]*onclick="testAIConnection\(\)"/);
+    expect(html).toMatch(/class="ai-privacy"[^>]*data-i18n="ai_privacy_notice"/);
+  });
+  expect(esEditor).toContain('los datos del mapa');
+  expect(esEditor).toContain('se envían al proveedor');
+  expect(enEditor).toContain('map data');
+  expect(enEditor).toContain('sent to the AI provider');
+  expect(esEditor).not.toContain('localStorage)');
+  expect(enEditor).not.toContain('(localStorage)');
+});

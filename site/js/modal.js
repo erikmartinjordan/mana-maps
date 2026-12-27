@@ -66,7 +66,7 @@ document.getElementById('ai-settings-modal').addEventListener('keydown', e => {
     e.stopPropagation();
     closeAISettings();
   }
-  if (e.key === 'Enter' && e.target.tagName !== 'SELECT') {
+  if (e.key === 'Enter' && e.target.tagName !== 'SELECT' && e.target.tagName !== 'BUTTON' && e.target.type !== 'checkbox') {
     e.preventDefault();
     saveAISettings();
   }

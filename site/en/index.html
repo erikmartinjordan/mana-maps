@@ -569,10 +569,24 @@ try {
         <input id="ai-endpoint" type="text" class="ai-input" placeholder="https://..." autocomplete="off"/>
       </div>
 
+      <label class="ai-check">
+        <input id="ai-session-only" type="checkbox"/>
+        <span data-i18n="ai_save_session">Save the key only for this session (cleared when the tab closes)</span>
+      </label>
+
+      <div class="ai-privacy" role="note" data-i18n="ai_privacy_notice">
+        &#9888;&#65039; Privacy: your messages and map data (features, layers and metadata) are sent to the AI provider you choose to generate the response.
+      </div>
+
+      <div class="ai-test-row">
+        <button type="button" id="ai-test-btn" class="ai-test-btn" onclick="testAIConnection()" data-i18n="ai_test_connection">Test connection</button>
+        <div id="ai-test-result" class="ai-test-result" role="status" aria-live="polite"></div>
+      </div>
+
       <div class="ai-hint">
-        &#128274; The key is stored only in your browser (localStorage).<br>
-        &#128161; <strong>Groq</strong> ofrece una clave gratuita en <a href="https://console.groq.com" target="_blank">console.groq.com</a><br>
-        &#128161; <strong>Anthropic</strong> en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+        <span data-i18n="ai_hint_key">&#128274; The key is stored in your browser without encryption; avoid it on public computers.</span><br>
+        &#128161; <strong>Groq</strong> offers a free key at <a href="https://console.groq.com" target="_blank">console.groq.com</a><br>
+        &#128161; <strong>Anthropic</strong> at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
       </div>
     </div>
     <div class="ai-modal-footer">
@@ -831,7 +845,7 @@ try {
 <script src="../js/vendor/jspdf.umd.min.js?v=4.2.1"></script><!-- PDF vectorial: jsPDF -->
 <script src="../js/vendor/svg2pdf.umd.min.js?v=2.9.0"></script><!-- PDF vectorial: SVG a PDF -->
 <script src="../js/pdf-export.js?v=20261219d"></script><!-- descarga en PDF con plantillas -->
-<script src="../js/chat.js?v=20261108"></script>         <!-- chat y geocodificación -->
+<script src="../js/chat.js?v=20261227a"></script>         <!-- chat y geocodificación -->
 <script src="../js/undo-redo.js"></script>    <!-- deshacer/rehacer -->
 <script src="../js/persistence.js?v=20261215"></script>  <!-- persistencia y compartir -->
 <script src="../js/gallery-layers.js?v=20261125"></script> <!-- añadir capas de la galería -->

@@ -1,7 +1,7 @@
 // ── chat.js ─ AI-powered chat with function calling + enhanced fallback ──
 
 // ═══════════════════════════════════════════════════════════════
-// SETTINGS (persisted in localStorage)
+// SETTINGS (persisted in localStorage or sessionStorage)
 // ═══════════════════════════════════════════════════════════════
 const MANA_DEFAULTS = {
   provider: 'openai',
@@ -9,25 +9,71 @@ const MANA_DEFAULTS = {
   model: 'gpt-4o-mini',
   endpoint: 'https://api.openai.com/v1/chat/completions',
 };
+const MANA_SETTINGS_KEY = 'mana_ai_settings';
+
+// Legacy versions stored the key in base64, which is not encryption. New
+// saves store it as plain text and mark `keyEncoding: 'plain'` so the value
+// is never mistaken for protected. We still decode legacy entries.
+function _parseStoredSettings(raw) {
+  if (!raw) return null;
+  const obj = JSON.parse(raw);
+  if (!obj || typeof obj !== 'object') return null;
+  if (obj.apiKey && obj.keyEncoding !== 'plain') {
+    try { obj.apiKey = atob(obj.apiKey); } catch(e) { /* already plain text (legacy) */ }
+  }
+  return obj;
+}
+
+function _storedSettingsRaw() {
+  try {
+    const fromSession = sessionStorage.getItem(MANA_SETTINGS_KEY);
+    if (fromSession) return { raw: fromSession, sessionOnly: true };
+  } catch(e) {}
+  try {
+    const fromLocal = localStorage.getItem(MANA_SETTINGS_KEY);
+    if (fromLocal) return { raw: fromLocal, sessionOnly: false };
+  } catch(e) {}
+  return null;
+}
 
 function manaSettings() {
   try {
-    const obj = Object.assign({}, MANA_DEFAULTS, JSON.parse(localStorage.getItem('mana_ai_settings') || '{}'));
-    if (obj.apiKey) {
-      try { obj.apiKey = atob(obj.apiKey); } catch(e) { /* already plain text (legacy) */ }
-    }
+    const stored = _storedSettingsRaw();
+    const parsed = stored ? _parseStoredSettings(stored.raw) : null;
+    const obj = Object.assign({}, MANA_DEFAULTS, parsed || {});
+    obj.sessionOnly = stored ? stored.sessionOnly : false;
     return obj;
-  } catch { return { ...MANA_DEFAULTS }; }
+  } catch { return { ...MANA_DEFAULTS, sessionOnly: false }; }
 }
 
-function saveSettings(obj) {
-  const toStore = Object.assign({}, obj);
-  if (toStore.apiKey) toStore.apiKey = btoa(toStore.apiKey);
-  localStorage.setItem('mana_ai_settings', JSON.stringify(toStore));
+function saveSettings(obj, opts) {
+  const sessionOnly = opts && opts.sessionOnly != null
+    ? !!opts.sessionOnly
+    : !!obj.sessionOnly;
+  const toStore = Object.assign({}, MANA_DEFAULTS, obj, { sessionOnly });
+  delete toStore.keyEncoding;
+  if (toStore.apiKey) toStore.keyEncoding = 'plain';
+  const raw = JSON.stringify(toStore);
+  try {
+    if (sessionOnly) {
+      localStorage.removeItem(MANA_SETTINGS_KEY);
+      sessionStorage.setItem(MANA_SETTINGS_KEY, raw);
+    } else {
+      sessionStorage.removeItem(MANA_SETTINGS_KEY);
+      localStorage.setItem(MANA_SETTINGS_KEY, raw);
+    }
+  } catch(e) {}
 }
 
 function hasAIKey() {
   return !!manaSettings().apiKey;
+}
+
+function validateAIKeyFormat(apiKey) {
+  const key = String(apiKey == null ? '' : apiKey).trim();
+  if (!key) return { ok: false, reason: 'empty' };
+  if (/\s/.test(key) || /[^\x21-\x7e]/.test(key)) return { ok: false, reason: 'format' };
+  return { ok: true, key: key };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4083,7 +4129,10 @@ function openAISettings(force) {
   document.getElementById('ai-key').value = s.apiKey;
   document.getElementById('ai-model').value = s.model;
   document.getElementById('ai-endpoint').value = s.endpoint;
+  const sessionBox = document.getElementById('ai-session-only');
+  if (sessionBox) sessionBox.checked = !!s.sessionOnly;
   toggleEndpointField(s.provider);
+  _showAITestResult('');
   document.getElementById('ai-settings-modal').classList.add('open');
 }
 
@@ -4091,16 +4140,112 @@ function closeAISettings() {
   document.getElementById('ai-settings-modal').classList.remove('open');
 }
 
-function saveAISettings() {
+function _aiSettingsFromForm() {
   const provider = document.getElementById('ai-provider').value;
   const apiKey = document.getElementById('ai-key').value.trim();
   const model = document.getElementById('ai-model').value.trim();
-  const endpoint = document.getElementById('ai-endpoint').value.trim();
-  saveSettings({ provider, apiKey, model, endpoint });
+  const endpoint = document.getElementById('ai-endpoint').value.trim() || _aiDefaultEndpoint(provider);
+  return { provider, apiKey, model, endpoint };
+}
+
+function _aiDefaultEndpoint(provider) {
+  if (provider === 'anthropic') return 'https://api.anthropic.com/v1/messages';
+  if (provider === 'groq') return 'https://api.groq.com/openai/v1/chat/completions';
+  if (provider === 'together') return 'https://api.together.xyz/v1/chat/completions';
+  if (provider === 'openai') return 'https://api.openai.com/v1/chat/completions';
+  return '';
+}
+
+function _showAITestResult(message, kind) {
+  const el = document.getElementById('ai-test-result');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.remove('ok', 'error');
+  if (kind === 'ok') el.classList.add('ok');
+  if (kind === 'error') el.classList.add('error');
+  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+}
+
+// Minimal 1-token ping used by «Probar conexión» to validate the key before chatting.
+async function _aiPing(settings) {
+  const isAnthropic = settings.provider === 'anthropic';
+  const headers = { 'Content-Type': 'application/json' };
+  if (isAnthropic) {
+    headers['x-api-key'] = settings.apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+    headers['anthropic-dangerous-direct-browser-access'] = 'true';
+  } else {
+    headers['Authorization'] = 'Bearer ' + settings.apiKey;
+  }
+  const body = isAnthropic
+    ? { model: settings.model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }
+    : { model: settings.model, max_tokens: 1, stream: false, messages: [{ role: 'user', content: 'ping' }] };
+  let resp;
+  try {
+    resp = await fetch(settings.endpoint, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    throw _aiErr('network');
+  }
+  if (!resp || !resp.ok) {
+    const status = (resp && typeof resp.status === 'number') ? resp.status : 0;
+    throw _aiErr(_aiStatusCodeCode(status), { status: status });
+  }
+  try { await resp.json(); } catch (e) { throw _aiErr('parse'); }
+  return true;
+}
+
+async function testAIConnection() {
+  const settings = _aiSettingsFromForm();
+  const keyCheck = validateAIKeyFormat(settings.apiKey);
+  if (!keyCheck.ok) {
+    _showAITestResult(t(keyCheck.reason === 'empty' ? 'ai_key_empty' : 'ai_key_format'), 'error');
+    return { ok: false, error: keyCheck.reason };
+  }
+  if (!settings.endpoint) {
+    _showAITestResult(t('ai_test_error'), 'error');
+    return { ok: false, error: 'bad_request' };
+  }
+  const btn = document.getElementById('ai-test-btn');
+  const prevLabel = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = t('ai_testing'); }
+  _showAITestResult(t('ai_testing'), '');
+  try {
+    await _aiPing(settings);
+    _showAITestResult(t('ai_test_ok'), 'ok');
+    return { ok: true };
+  } catch (err) {
+    const info = _aiErrorInfo(err);
+    const key = info.code === 'auth' ? 'ai_test_invalid_key'
+      : info.code === 'network' ? 'ai_test_network'
+      : 'ai_test_error';
+    _showAITestResult(t(key), 'error');
+    return { ok: false, error: info.code };
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prevLabel || t('ai_test_connection'); }
+  }
+}
+
+function saveAISettings() {
+  const settings = _aiSettingsFromForm();
+  const apiKey = settings.apiKey;
+  if (apiKey) {
+    const keyCheck = validateAIKeyFormat(apiKey);
+    if (!keyCheck.ok) {
+      _showAITestResult(t('ai_key_format'), 'error');
+      return;
+    }
+  }
+  const sessionBox = document.getElementById('ai-session-only');
+  const sessionOnly = !!(sessionBox && sessionBox.checked);
+  saveSettings(settings, { sessionOnly });
   closeAISettings();
   updateAIBadge();
   if (apiKey) {
-    addMsg(t('ai_configured') + ' **' + provider + '** / ' + model + '. ' + t('ai_configured_suffix'), false);
+    addMsg(t('ai_configured') + ' **' + settings.provider + '** / ' + settings.model + '. ' + t('ai_configured_suffix'), false);
   }
   // Update pro indicator
   if (typeof updateProIndicator === 'function') updateProIndicator();
