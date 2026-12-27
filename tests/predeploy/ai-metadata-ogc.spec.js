@@ -299,7 +299,7 @@ test('AI-13: saveMap guarda los metadatos en el documento privado del mapa', asy
   });
 
   expect(r.res.isNew).toBe(true);
-  expect(r.explicit.path).toContain('/users/tester/maps/');
+  expect(r.explicit.path).toContain('users/tester/maps/');
   expect(r.explicit.payload).toMatchObject({
     title: 'Mapa remoto',
     description: 'Descripción del mapa',

@@ -1871,10 +1871,10 @@ test('static landings attribute internal discovery clicks by placement', async (
   });
 
   const relatedSlug = await page.evaluate(() => {
-    const anchor = document.querySelector('.related a[href^="/gallery/"]');
+    const anchor = document.querySelector('.related:not(.related--discovery) a[href^="/gallery/"]');
     return decodeURIComponent(anchor.getAttribute('href').split('/')[2]);
   });
-  await page.click('.related a[href^="/gallery/"]');
+  await page.click('.related:not(.related--discovery) a[href^="/gallery/"]');
   await expect.poll(() => page.evaluate(() => window.__events)).toEqual([
     ['discovery_click', { source: 'gdp-per-capita-world', target: relatedSlug, placement: 'related' }],
   ]);

@@ -2253,18 +2253,24 @@ const toolActions = {
 
   get_map_info() {
     let pts = 0, lns = 0, pols = 0;
-    drawnItems.eachLayer(l => {
-      if (l instanceof L.Marker) pts++;
-      else if (l instanceof L.Polygon) pols++;
-      else if (l instanceof L.Polyline) lns++;
-    });
-    const c = map.getCenter();
+    try {
+      if (typeof drawnItems !== 'undefined' && drawnItems && typeof drawnItems.eachLayer === 'function') {
+        drawnItems.eachLayer(function(l) {
+          if (typeof L === 'undefined' || !L) return;
+          if (typeof L.Marker === 'function' && l instanceof L.Marker) pts++;
+          else if (typeof L.Polygon === 'function' && l instanceof L.Polygon) pols++;
+          else if (typeof L.Polyline === 'function' && l instanceof L.Polyline) lns++;
+        });
+      }
+    } catch (e) {}
+    const c = (map && typeof map.getCenter === 'function') ? map.getCenter() : { lat: 0, lng: 0 };
     const metadata = _aiGetMapMetadata();
+    const basemap = (typeof activeBase !== 'undefined' && activeBase) ? activeBase : '';
     let msg = window.t('ai_map_status') + '\n' +
       '• ' + window.t('ai_center_label') + ': ' + c.lat.toFixed(4) + ', ' + c.lng.toFixed(4) + '\n' +
-      '• ' + window.t('ai_zoom_label') + ': ' + map.getZoom() + '\n' +
+      '• ' + window.t('ai_zoom_label') + ': ' + (map && typeof map.getZoom === 'function' ? map.getZoom() : '') + '\n' +
       '• ' + window.t('ai_points_label') + ': ' + pts + ' | ' + window.t('ai_lines_label') + ': ' + lns + ' | ' + window.t('ai_polygons_label') + ': ' + pols + '\n' +
-      '• ' + window.t('ai_basemap_label') + ': ' + activeBase;
+      '• ' + window.t('ai_basemap_label') + ': ' + basemap;
     if (metadata.title) msg += '\n• ' + window.t('meta_field_title') + ': ' + metadata.title;
     if (metadata.description) msg += '\n• ' + window.t('meta_field_description') + ': ' + metadata.description;
     if (metadata.dataSource) msg += '\n• ' + window.t('meta_field_dataSource') + ': ' + metadata.dataSource;
@@ -2509,6 +2515,10 @@ const toolActions = {
     const unit = count === 1 ? window.t('unit_element') : window.t('unit_elements');
     const formatLabel = res.format === 'geojson' ? 'GeoJSON' : 'CSV';
     const layerName = res.layerName || window.t('import_pasted_layer');
+    if (typeof saveState === 'function') saveState();
+    if (typeof renderLegend === 'function') {
+      try { renderLegend(); } catch (e) {}
+    }
     return {
       ok: true,
       count: count,

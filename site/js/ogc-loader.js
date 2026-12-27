@@ -200,8 +200,11 @@ async function _loadWMS(url, opts) {
     };
   }
 
-  // GetCapabilities
-  var capsUrl = baseUrl + '?service=WMS&request=GetCapabilities';
+  // GetCapabilities. Si la URL ya pide las capacidades, se usa tal cual;
+  // si no, se añaden en minúsculas (parámetros WMS insensibles a mayúsculas).
+  var capsUrl = (/[?&]request=getcapabilities(?:&|$)/i.test(url))
+    ? url
+    : (baseUrl + '?service=WMS&request=getcapabilities');
   var text;
   try {
     var resp = await fetch(capsUrl);
