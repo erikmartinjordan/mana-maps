@@ -771,7 +771,7 @@
   `site/js/categorize.js`, `site/js/context-menu.js`,
   `scripts/tools/backfill-map-legends.js`.
 
-- [ ] **AI-13 · Metadatos del mapa e import por URL/OGC (media)**.
+- [x] **AI-13 · Metadatos del mapa e import por URL/OGC (media)**. (27-12)
   Poder fijar título, descripción, `dataSource` y `dataDate`, e importar GeoJSON
   remoto o capas WMS/OGC desde el chat. Criterio: los metadatos quedan en el
   documento/mapa y se exportan; una URL GeoJSON y un WMS válidos se añaden y son
