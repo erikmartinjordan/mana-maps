@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
 
 // Regresión de BACKLOG «AI-01 · Parser de intención con precedencia correcta»:
 // los comandos de estilo (color, marcador, mapa base) solo se activan cuando la
@@ -1899,3 +1901,132 @@ test('AI-11: edit tools are exposed to the AI and style/move work on polygons', 
   expect(r.afterDirect).toEqual({ color: '#10b981', fill: '#10b981', border: '#ffffff', weight: 3, fillOpacity: 0.5 });
   expect(r.coords[0]).toEqual([10, 20]);
 });
+
+// ═══════════════════════════════════════════════════════════════
+// AI-14: i18n completo, accesibilidad y ayuda única
+// ═══════════════════════════════════════════════════════════════
+test('AI-14: help lists commands once and is translated in ES/EN', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    const count = (text, needle) => String(text).split(needle).length - 1;
+    LANG = 'es';
+    const es = await processRegex('ayuda');
+    const esExpected = t('ai_help');
+    LANG = 'en';
+    const en = await processRegex('help');
+    return {
+      es,
+      en,
+      esCommand: count(es.msg, 'añade un punto en Barcelona'),
+      esFooter: count(es.msg, 'Con clave API configurada'),
+      esHeading: count(es.msg, 'Comandos disponibles'),
+      enCommand: count(en.msg, 'add a point in Paris'),
+      enFooter: count(en.msg, 'With API key configured'),
+      enHeading: count(en.msg, 'Available commands'),
+      esExpected,
+    };
+  });
+
+  expect(r.es.ok).toBe(true);
+  expect(r.esCommand).toBe(1);
+  expect(r.esFooter).toBe(1);
+  expect(r.esHeading).toBe(1);
+  expect(r.es.msg).toBe(r.esExpected);
+  expect(r.es.msg).not.toContain('Available commands');
+
+  expect(r.en.ok).toBe(true);
+  expect(r.enCommand).toBe(1);
+  expect(r.enFooter).toBe(1);
+  expect(r.enHeading).toBe(1);
+  expect(r.en.msg).not.toContain('Comandos disponibles');
+  expect(r.en.msg).not.toContain('añade un punto en Barcelona');
+  expect(r.en.msg).not.toContain('Con clave API configurada');
+});
+
+test('AI-14: search, location info and export messages follow i18n ES/EN', async ({ page }) => {
+  await boot(page);
+
+  const r = await page.evaluate(async () => {
+    window.searchPlaces = async function () {
+      return [{ display_name: 'Museo de Roma, Italia', lat: 41.9028, lon: 12.4964 }];
+    };
+    window.geocode = async function () {
+      return [{ display_name: 'Tokio, Japón', lat: 35.6762, lon: 139.6503, type: 'city', class: 'place' }];
+    };
+    window.exportAs = function (fmt) { return { ok: true, format: fmt, count: 2 }; };
+
+    LANG = 'es';
+    const searchEs = await toolActions.search_places({ query: 'museos en Roma' });
+    const locEs = await toolActions.get_location_info({ place: 'Tokio' });
+    const expEs = toolActions.export_map({ format: 'csv' });
+
+    LANG = 'en';
+    const searchEn = await toolActions.search_places({ query: 'museums in Rome' });
+    const locEn = await toolActions.get_location_info({ place: 'Tokyo' });
+    const expEn = toolActions.export_map({ format: 'csv' });
+
+    return { searchEs, locEs, expEs, searchEn, locEn, expEn };
+  });
+
+  expect(r.searchEs.msg.startsWith('Resultados:')).toBe(true);
+  expect(r.searchEn.msg.startsWith('Results:')).toBe(true);
+  expect(r.searchEn.msg).not.toContain('Resultados:');
+
+  expect(r.locEs.msg).toContain('Tipo: city');
+  expect(r.locEs.msg).toContain('Tokio, Japón');
+  expect(r.locEn.msg).toContain('Type: city');
+  expect(r.locEn.msg).not.toContain('Tipo:');
+
+  expect(r.expEs.msg).toBe('Exportado como CSV (2 elementos) ✓');
+  expect(r.expEn.msg).toBe('Exported as CSV (2 elements) ✓');
+});
+
+test('AI-14: chat log is aria-live and typing indicator is announced in ES/EN', async ({ page }) => {
+  const repoRoot = path.resolve(__dirname, '..', '..');
+  const esEditor = fs.readFileSync(path.join(repoRoot, 'site/map/index.html'), 'utf8');
+  const enEditor = fs.readFileSync(path.join(repoRoot, 'site/en/index.html'), 'utf8');
+  [esEditor, enEditor].forEach((html) => {
+    expect(html).toMatch(/id="chat-messages"[^>]*role="log"/);
+    expect(html).toMatch(/id="chat-messages"[^>]*aria-live="polite"/);
+  });
+
+  await boot(page);
+  const r = await page.evaluate(() => {
+    const read = () => {
+      const el = document.getElementById('typing-indicator');
+      if (!el) return null;
+      return {
+        role: el.getAttribute('role'),
+        live: el.getAttribute('aria-live'),
+        text: el.textContent,
+        srOnly: Array.from(el.querySelectorAll('.sr-only')).map((n) => n.textContent),
+        dotsHidden: Array.from(el.querySelectorAll('.dot')).every((d) => d.getAttribute('aria-hidden') === 'true'),
+      };
+    };
+    LANG = 'es';
+    showTyping();
+    const es = read();
+    removeTyping();
+    const removed = document.getElementById('typing-indicator') === null;
+    LANG = 'en';
+    showTyping();
+    const en = read();
+    removeTyping();
+    return { es, en, removed };
+  });
+
+  expect(r.es).not.toBeNull();
+  expect(r.es.role).toBe('status');
+  expect(r.es.live).toBe('polite');
+  expect(r.es.text).toContain('Escribiendo');
+  expect(r.es.srOnly).toContain('Escribiendo…');
+  expect(r.es.dotsHidden).toBe(true);
+  expect(r.removed).toBe(true);
+
+  expect(r.en).not.toBeNull();
+  expect(r.en.text).toContain('Typing');
+  expect(r.en.srOnly).toContain('Typing…');
+  expect(r.en.text).not.toContain('Escribiendo');
+});
+

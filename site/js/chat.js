@@ -2149,14 +2149,14 @@ const toolActions = {
     const res = await searchPlaces(query, limit || 5);
     if (!res.length) return { ok: false, msg: t('ai_no_results', {query: query}), chips: [_aiChip(t('chip_no_results', {query: query}), 'error')] };
     const items = res.map((r, i) => (i + 1) + '. ' + r.display_name.substring(0, 80));
-    return { ok: true, msg: 'Resultados:\n' + items.join('\n'), results: res, chips: [_aiChip(t('chip_search', {count: res.length, query: query}))] };
+    return { ok: true, msg: t('ai_results') + '\n' + items.join('\n'), results: res, chips: [_aiChip(t('chip_search', {count: res.length, query: query}))] };
   },
 
   async get_location_info({ place }) {
     const res = await geocode(place);
     if (!res.length) return { ok: false, msg: t('ai_not_found', {place: place}), chips: [_aiChip(t('chip_not_found', {place: place}), 'error')] };
     const r = res[0];
-    return { ok: true, msg: '**' + r.display_name + '**\nLat: ' + (+r.lat).toFixed(5) + ', Lng: ' + (+r.lon).toFixed(5) + '\nTipo: ' + (r.type || r.class || '-'), chips: [_aiChip(t('chip_location', {place: place}))] };
+    return { ok: true, msg: t('ai_location_info', { name: r.display_name, lat: (+r.lat).toFixed(5), lng: (+r.lon).toFixed(5), type: r.type || r.class || '-' }), chips: [_aiChip(t('chip_location', {place: place}))] };
   },
 
   set_baselayer({ type }) {
@@ -2611,22 +2611,7 @@ const toolActions = {
   },
 
   help() {
-    return { ok: true, msg: window.t('ai_help') + '\n\n' +
-      '📍 *"añade un punto en Barcelona"*\n' +
-      '📍 *"marca Madrid, Sevilla y Valencia"*\n' +
-      '🔵 *"color rojo"* / *"color #ff6600"*\n' +
-      '📐 *"dibuja línea de A a B"*\n' +
-      '🛣️ *"ruta de Madrid a Barcelona"*\n' +
-      '⭕ *"dibuja un área de 10km en París"*\n' +
-      '🔍 *"busca museos en Roma"*\n' +
-      'ℹ️ *"info de Tokio"*\n' +
-      '🗺️ *"satélite"* / *"mapa"* / *"globo 3D"*\n' +
-      '📏 *"mide distancia"*\n' +
-      '🗑️ *"borra todo"*\n' +
-      '💾 *"exporta como GeoJSON"*\n' +
-      '📊 *"estado del mapa"*\n\n' +
-      'Con clave API configurada: escribe cualquier cosa en lenguaje natural.'
-    };
+    return { ok: true, msg: window.t('ai_help') };
   }
 };
 
@@ -2745,13 +2730,16 @@ function formatMsg(text) {
 function showTyping() {
   const wrap = document.createElement('div');
   wrap.id = 'typing-indicator';
+  wrap.setAttribute('role', 'status');
+  wrap.setAttribute('aria-live', 'polite');
+  wrap.setAttribute('aria-atomic', 'true');
   const lbl = document.createElement('div');
   lbl.className = 'msg-label';
   lbl.textContent = 'Maña AI';
   wrap.appendChild(lbl);
   const el = document.createElement('div');
   el.className = 'msg bot typing';
-  el.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  el.innerHTML = '<span class="dot" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><span class="sr-only">' + escapeHtml(t('ai_typing')) + '</span>';
   wrap.appendChild(el);
   const msgs = document.getElementById('chat-messages');
   msgs.appendChild(wrap);
