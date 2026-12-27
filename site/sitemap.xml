@@ -47,6 +47,24 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://xn--maa-8ma.com/news/argentina-inflacion-31-9-mapa-mundial/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/argentina-inflacion-31-9-mapa-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/argentina-inflation-31-9-global-map/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://xn--maa-8ma.com/news/argentina-inflacion-31-9-mapa-mundial/"/>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://xn--maa-8ma.com/en/news/argentina-inflation-31-9-global-map/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/argentina-inflacion-31-9-mapa-mundial/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/argentina-inflation-31-9-global-map/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://xn--maa-8ma.com/news/argentina-inflacion-31-9-mapa-mundial/"/>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://xn--maa-8ma.com/news/euro-25-anos-dolar-ia-paridad/</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://xn--maa-8ma.com/news/euro-25-anos-dolar-ia-paridad/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://xn--maa-8ma.com/en/news/euro-25-years-ai-dollar-parity/"/>
