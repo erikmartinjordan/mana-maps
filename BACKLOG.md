@@ -778,7 +778,7 @@
   visibles en la leyenda/capa. (05-12) — `site/js/chat.js`,
   `site/js/ogc-loader.js`, `site/js/persistence.js`.
 
-- [ ] **AI-14 · i18n completo, accesibilidad y ayuda única (media)**.
+- [x] **AI-14 · i18n completo, accesibilidad y ayuda única (media)**. (27-12)
   `help()` imprime la lista de comandos dos veces y varios mensajes están fijos en
   español (exportaciones, «Resultados:», «Tipo:», ayuda). Unificar la ayuda, mover
   todo a i18n ES/EN, marcar `#chat-messages` como `aria-live` y anunciar el
