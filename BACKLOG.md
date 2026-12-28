@@ -809,7 +809,7 @@
   sigue disponible. (05-12) — `functions/` (nuevo), `site/js/chat.js`;
   revisar `firestore.rules` solo si la cuota lo exige.
 
-- [ ] **AI-18 · Suite E2E de regresión del chat (alta)**.
+- [x] **AI-18 · Suite E2E de regresión del chat (alta)**. (28-12)
   Hoy solo hay un test que comprueba que el panel es visible. Convertir el harness
   de la auditoría (mock de Nominatim/OSRM/proveedor) en specs estables:
   precedencia del parser, undo, confirmación de borrado, XSS, Anthropic con dos
