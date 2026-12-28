@@ -800,7 +800,7 @@
   coincidencias. Criterio: cada resultado se puede convertir en feature; los
   ambiguos permiten elegir; funciona en ES/EN. (05-12) — `site/js/chat.js`.
 
-- [ ] **AI-17 · Proxy de IA y cuotas con Firebase Functions (alta, opcional)**.
+- [x] **AI-17 · Proxy de IA y cuotas con Firebase Functions (alta, opcional)**. (28-12)
   Las llamadas van del navegador al proveedor con la clave en `localStorage`
   (base64) y `anthropic-dangerous-direct-browser-access`. Si la IA pasa a ser
   central, mover la llamada a una Function que guarde la clave en servidor,
