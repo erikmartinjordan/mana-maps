@@ -2194,8 +2194,14 @@ const toolActions = {
   async search_places({ query, limit }) {
     const res = await searchPlaces(query, limit || 5);
     if (!res.length) return { ok: false, msg: t('ai_no_results', {query: query}), chips: [_aiChip(t('chip_no_results', {query: query}), 'error')] };
-    const items = res.map((r, i) => (i + 1) + '. ' + r.display_name.substring(0, 80));
-    return { ok: true, msg: t('ai_results') + '\n' + items.join('\n'), results: res, chips: [_aiChip(t('chip_search', {count: res.length, query: query}))] };
+    const items = res.map((r, i) => (i + 1) + '. ' + String(r.display_name || '').substring(0, 80));
+    return {
+      ok: true,
+      msg: t('ai_results') + '\n' + items.join('\n'),
+      results: res,
+      ambiguous: res.length > 1,
+      chips: [_aiChip(t('chip_search', {count: res.length, query: query}))],
+    };
   },
 
   async get_location_info({ place }) {
@@ -2751,6 +2757,142 @@ function addChatChips(chips) {
   return row;
 }
 
+// AI-16: resultados de búsqueda accionables. Cada coincidencia se puede
+// convertir en feature y, si hay varias, la lista sirve para desambiguar.
+function _aiSearchResultTitle(r) {
+  if (!r) return '';
+  const rawName = r.name != null && r.name !== '' ? String(r.name).trim() : '';
+  const display = String(r.display_name || '').trim();
+  const first = display ? display.split(',')[0].trim() : '';
+  const fallback = isFinite(Number(r.lat)) && isFinite(Number(r.lon != null ? r.lon : r.lng))
+    ? Number(r.lat).toFixed(3) + ', ' + Number(r.lon != null ? r.lon : r.lng).toFixed(3)
+    : '';
+  return _aiTruncateText(rawName || first || fallback, 80);
+}
+
+function _aiSearchResultDetail(r) {
+  if (!r) return '';
+  const display = String(r.display_name || '').trim();
+  const title = _aiSearchResultTitle(r);
+  let rest = display;
+  if (display && title && display.toLowerCase().indexOf(title.toLowerCase()) === 0) {
+    rest = display.slice(title.length).replace(/^[\s,–—-]+/, '').trim();
+  }
+  const type = r.type ? String(r.type).replace(/_/g, ' ').trim() : '';
+  if (rest && type && rest.toLowerCase().indexOf(type.toLowerCase()) === -1) return rest + ' · ' + type;
+  if (rest) return rest;
+  if (r.class) return String(r.class).replace(/_/g, ' ');
+  return title && display === title ? '' : display;
+}
+
+function _aiSearchResultCoords(r) {
+  if (!r) return null;
+  const lat = Number(r.lat);
+  const lng = Number(r.lon != null ? r.lon : r.lng);
+  if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return [lat, lng];
+}
+
+function addChatSearchResults(results) {
+  if (!Array.isArray(results) || !results.length) return null;
+  const msgs = document.getElementById('chat-messages');
+  if (!msgs) return null;
+  const rows = results.map(function (r) { return { result: r, coords: _aiSearchResultCoords(r) }; })
+    .filter(function (entry) { return entry.coords; });
+  if (!rows.length) return null;
+
+  const box = document.createElement('div');
+  box.className = 'chat-results' + (rows.length > 1 ? ' is-ambiguous' : '');
+  box.setAttribute('role', 'list');
+  box.dataset.count = String(rows.length);
+  if (rows.length > 1) {
+    const hint = document.createElement('div');
+    hint.className = 'chat-results-hint';
+    hint.textContent = t('search_disambiguate');
+    box.appendChild(hint);
+  }
+
+  rows.forEach(function (entry, idx) {
+    const r = entry.result;
+    const coords = entry.coords;
+    const title = _aiSearchResultTitle(r);
+    const fullName = String(r.display_name || title).trim() || title;
+    const row = document.createElement('div');
+    row.className = 'chat-result';
+    row.setAttribute('role', 'listitem');
+    row.dataset.index = String(idx + 1);
+    row.dataset.lat = String(coords[0]);
+    row.dataset.lng = String(coords[1]);
+
+    const text = document.createElement('div');
+    text.className = 'chat-result-text';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'chat-result-name';
+    nameEl.textContent = title;
+    text.appendChild(nameEl);
+    const detail = _aiSearchResultDetail(r);
+    if (detail) {
+      const detailEl = document.createElement('div');
+      detailEl.className = 'chat-result-detail';
+      detailEl.textContent = detail;
+      text.appendChild(detailEl);
+    }
+    row.appendChild(text);
+
+    const actions = document.createElement('div');
+    actions.className = 'chat-result-actions';
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'chat-result-btn chat-result-add';
+    addBtn.textContent = t('search_add_to_map');
+    addBtn.setAttribute('aria-label', t('search_add_aria', { name: fullName }));
+    addBtn.addEventListener('click', function () {
+      if (addBtn.disabled) return;
+      addBtn.disabled = true;
+      Promise.resolve(toolActions.add_point({ lat: coords[0], lng: coords[1], name: title }))
+        .then(function (res) {
+          if (!res || !res.ok) {
+            addBtn.disabled = false;
+            const errorChip = (res && res.chips && res.chips.length)
+              ? res.chips
+              : [_aiChip((res && res.msg) || t('ai_error_unknown'), 'error')];
+            addChatChips(errorChip);
+            return;
+          }
+          row.classList.add('is-added');
+          addBtn.textContent = t('search_added');
+          addBtn.setAttribute('aria-label', t('search_added') + ': ' + fullName);
+          centerBtn.disabled = true;
+          addChatChips(res.chips);
+        })
+        .catch(function () {
+          addBtn.disabled = false;
+          addChatChips([_aiChip(t('ai_error_unknown'), 'error')]);
+        });
+    });
+    actions.appendChild(addBtn);
+
+    const centerBtn = document.createElement('button');
+    centerBtn.type = 'button';
+    centerBtn.className = 'chat-result-btn chat-result-center';
+    centerBtn.textContent = t('search_center');
+    centerBtn.setAttribute('aria-label', t('search_center_aria', { name: fullName }));
+    centerBtn.addEventListener('click', function () {
+      try { map.setView(coords, 14); } catch (e) {}
+    });
+    actions.appendChild(centerBtn);
+
+    row.appendChild(actions);
+    box.appendChild(row);
+  });
+
+  if (!box.querySelector('.chat-result')) return null;
+  msgs.appendChild(box);
+  msgs.scrollTop = msgs.scrollHeight;
+  return box;
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -3032,7 +3174,7 @@ async function processRegexIntent(cmd) {
   if (ptM) return toolActions.add_point({ place: ptM[1], name: nameReq.name, color: colorReq.color });
 
   // Search places
-  const searchM = c.match(/(?:busca|encuentra|search)\s+(.+)/i);
+  const searchM = c.match(/(?:busca(?:r)?|encuentra|find|search(?:\s+for)?)\s+(.+)/i);
   if (searchM) return toolActions.search_places({ query: searchM[1] });
 
   // Location info
@@ -3615,6 +3757,7 @@ async function processAI(userText, opts) {
     let rounds = 0;
     const toolChips = [];
     const toolResults = [];
+    const toolSearchResults = [];
     while (msg.tool_calls && msg.tool_calls.length && rounds < 5) {
       if (signal && signal.aborted) throw _aiErr('aborted');
       rounds++;
@@ -3634,6 +3777,9 @@ async function processAI(userText, opts) {
         }
         toolResults.push(result);
         if (result && Array.isArray(result.chips)) toolChips.push(...result.chips);
+        if (result && Array.isArray(result.results) && result.results.length) {
+          toolSearchResults.push(...result.results);
+        }
         const forModel = Object.assign({}, result);
         delete forModel.chips;
         chatHistory.push({
@@ -3658,7 +3804,9 @@ async function processAI(userText, opts) {
       reply = (lastFail && lastFail.msg) || window.t('ai_done');
     }
     chatHistory.push({ role: 'assistant', content: reply });
-    return { ok: true, msg: reply, chips: toolChips };
+    const out = { ok: true, msg: reply, chips: toolChips };
+    if (toolSearchResults.length) out.results = toolSearchResults;
+    return out;
 
   } catch (err) {
     chatHistory.splice(cleanupFrom);
@@ -3961,6 +4109,7 @@ async function sendMsg(textOverride) {
   if (localResult) {
     addMsg(localResult.msg, false);
     addChatChips(localResult.chips);
+    addChatSearchResults(localResult.results);
     return;
   }
 
@@ -4011,6 +4160,7 @@ async function sendMsg(textOverride) {
     }
     addMsg(result.msg, false);
     addChatChips(result.chips);
+    addChatSearchResults(result.results);
     return;
   }
 
@@ -4021,6 +4171,7 @@ async function sendMsg(textOverride) {
     addMsg(result.msg || '', false);
   }
   addChatChips(result && result.chips);
+  addChatSearchResults(result && result.results);
   if (result && result.retryable && result.retryText) {
     _addRetryAction(result.retryText);
   }

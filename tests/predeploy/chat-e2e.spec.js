@@ -2202,3 +2202,87 @@ test('AI-15: settings modals show a visible privacy notice, session option and t
   expect(esEditor).not.toContain('localStorage)');
   expect(enEditor).not.toContain('(localStorage)');
 });
+
+test('AI-16: search results are clickable, add features and disambiguate (ES/EN)', async ({ page }) => {
+  await boot(page);
+
+  const es = await page.evaluate(async () => {
+    window.searchPlaces = async function (q) {
+      window.__queries.push(String(q || '').toLowerCase().trim());
+      return [
+        { display_name: 'Museo Vaticano, Città del Vaticano, Italia', name: 'Museo Vaticano', lat: 41.9065, lon: 12.4536, type: 'museum' },
+        { display_name: 'Museos Capitolinos, Roma, Lazio, Italia', name: 'Museos Capitolinos', lat: 41.8931, lon: 12.4828, type: 'museum' },
+      ];
+    };
+    LANG = 'es';
+    await sendMsg('busca museos en Roma');
+
+    const box = document.querySelector('.chat-results');
+    const rows = Array.from(document.querySelectorAll('.chat-results .chat-result'));
+    const addButtons = Array.from(document.querySelectorAll('.chat-result-add'));
+    const before = {
+      count: rows.length,
+      ambiguous: !!(box && box.classList.contains('is-ambiguous')),
+      hint: (document.querySelector('.chat-results-hint') || {}).textContent || '',
+      addLabel: addButtons[0] ? addButtons[0].textContent : '',
+      aria: addButtons[1] ? addButtons[1].getAttribute('aria-label') : '',
+      names: Array.from(document.querySelectorAll('.chat-result-name')).map((n) => n.textContent),
+      details: Array.from(document.querySelectorAll('.chat-result-detail')).map((n) => n.textContent),
+    };
+
+    if (addButtons[1]) addButtons[1].click();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const after = {
+      added: window.__added.map((l) => ({ name: l._manaName, latlng: l.latlng })),
+      addedClass: rows[1] ? rows[1].classList.contains('is-added') : false,
+      disabled: addButtons[1] ? addButtons[1].disabled : false,
+      labelAfter: addButtons[1] ? addButtons[1].textContent : '',
+      chips: Array.from(document.querySelectorAll('.chat-chip')).map((c) => c.textContent),
+    };
+    return { before, after, queries: window.__queries.slice() };
+  });
+
+  expect(es.before.count).toBe(2);
+  expect(es.before.ambiguous).toBe(true);
+  expect(es.before.hint).toContain('Varias coincidencias');
+  expect(es.before.addLabel).toBe('Añadir al mapa');
+  expect(es.before.aria).toContain('Museos Capitolinos');
+  expect(es.before.names).toEqual(['Museo Vaticano', 'Museos Capitolinos']);
+  expect(es.before.details[1]).toContain('Roma');
+  expect(es.queries).toEqual(['museos en roma']);
+  expect(es.after.added).toHaveLength(1);
+  expect(es.after.added[0]).toEqual({ name: 'Museos Capitolinos', latlng: [41.8931, 12.4828] });
+  expect(es.after.addedClass).toBe(true);
+  expect(es.after.disabled).toBe(true);
+  expect(es.after.labelAfter).toBe('Añadido ✓');
+  expect(es.after.chips.join(' ')).toContain('Museos Capitolinos');
+
+  const en = await page.evaluate(async () => {
+    LANG = 'en';
+    window.searchPlaces = async function () {
+      return [{ display_name: 'British Museum, London, United Kingdom', name: 'British Museum', lat: 51.5194, lon: -0.127, type: 'museum' }];
+    };
+    await sendMsg('find museums in London');
+    const box = document.querySelectorAll('.chat-results')[1];
+    const btn = box ? box.querySelector('.chat-result-add') : null;
+    if (btn) btn.click();
+    await new Promise((r) => setTimeout(r, 30));
+    return {
+      rows: box ? box.querySelectorAll('.chat-result').length : 0,
+      ambiguous: box ? box.classList.contains('is-ambiguous') : null,
+      hint: box ? box.querySelector('.chat-results-hint') : null,
+      labelBefore: box ? box.querySelector('.chat-result-name').textContent : '',
+      labelAfter: btn ? btn.textContent : '',
+      added: window.__added.map((l) => ({ name: l._manaName, latlng: l.latlng })),
+    };
+  });
+
+  expect(en.rows).toBe(1);
+  expect(en.ambiguous).toBe(false);
+  expect(en.hint).toBe(null);
+  expect(en.labelBefore).toBe('British Museum');
+  expect(en.labelAfter).toBe('Added ✓');
+  expect(en.added).toHaveLength(2);
+  expect(en.added[1]).toEqual({ name: 'British Museum', latlng: [51.5194, -0.127] });
+});
