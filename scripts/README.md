@@ -46,6 +46,7 @@ node scripts/tools/audit-gallery-quality.js --dry-run
 node scripts/tools/check-local-assets.js
 node scripts/tools/check-repo-hygiene.js
 node scripts/tools/generate-map-landings.js
+node scripts/tools/generate-news-og.js --wire [--font=jersey20] [--slug=<slug>]
 node scripts/tools/update-sitemap-gallery.js
 node scripts/tools/unpublish-map.js --slug <slug> --dry-run
 node scripts/tools/monthly-report-metrics.js --month 2026-10

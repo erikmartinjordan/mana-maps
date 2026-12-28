@@ -332,4 +332,4 @@ function loadWorldLandPath(root) {
   return null;
 }
 
-module.exports = { mercX, mercY, simplifyRing, buildMapSVG, headerHTML: brandHTML, renderSvgPage, loadWorldLandPath };
+module.exports = { mercX, mercY, simplifyRing, buildMapSVG, headerHTML: brandHTML, logoHTML: LOGO_SVG, renderSvgPage, loadWorldLandPath };
