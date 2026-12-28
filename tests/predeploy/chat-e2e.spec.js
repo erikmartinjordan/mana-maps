@@ -23,11 +23,34 @@ const PLACES = {
 
 async function boot(page, opts) {
   const withUndo = !!(opts && opts.undo);
+  const mobile = !!(opts && opts.mobile);
   await page.route(EXTERNAL, (route) => route.abort());
   await page.goto('/404.html', { waitUntil: 'domcontentloaded' });
 
+  if (mobile) {
+    await page.addStyleTag({ url: '/css/main.css' });
+  }
+
   // Elementos que chat.js cablea al cargar.
-  await page.evaluate(() => {
+  await page.evaluate((useMobile) => {
+    if (useMobile) {
+      document.body.innerHTML =
+        '<div id="topbar">' +
+          '<button class="mobile-toggle" id="mobile-sidebar-toggle" aria-label="Abrir panel"></button>' +
+          '<button class="mobile-toggle" id="mobile-chat-toggle" aria-label="Abrir chat" aria-controls="chat-panel" aria-expanded="false"></button>' +
+        '</div>' +
+        '<div id="app">' +
+          '<div id="sidebar"></div>' +
+          '<div id="chat-panel">' +
+            '<div id="chat-messages" role="log" aria-live="polite"></div>' +
+            '<textarea id="chat-input"></textarea>' +
+            '<button id="chat-send"></button>' +
+            '<span id="ai-status-badge"></span>' +
+          '</div>' +
+        '</div>' +
+        '<div id="mobile-backdrop"></div>';
+      return;
+    }
     for (const id of ['chat-send', 'chat-input', 'chat-messages', 'ai-status-badge']) {
       if (!document.getElementById(id)) {
         const el = document.createElement(id === 'chat-input' ? 'textarea' : 'div');
@@ -35,7 +58,7 @@ async function boot(page, opts) {
         document.body.appendChild(el);
       }
     }
-  });
+  }, mobile);
 
   await page.addScriptTag({ url: '/js/i18n.js' });
 
@@ -176,6 +199,7 @@ async function boot(page, opts) {
 
   await page.addScriptTag({ url: '/js/chat.js' });
   if (withUndo) await page.addScriptTag({ url: '/js/undo-redo.js' });
+  if (mobile) await page.addScriptTag({ url: '/js/responsive.js' });
 
   // Sustituye el geocoder real por un doble local y registra las consultas.
   await page.evaluate((places) => {
@@ -2455,4 +2479,139 @@ test('AI-16: search results are clickable, add features and disambiguate (ES/EN)
   expect(en.labelAfter).toBe('Added ✓');
   expect(en.added).toHaveLength(2);
   expect(en.added[1]).toEqual({ name: 'British Museum', latlng: [51.5194, -0.127] });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// AI-18: suite E2E de regresión (Anthropic con dos tools y móvil 390 px)
+// ═══════════════════════════════════════════════════════════════
+test('AI-18: Anthropic runs two tool_use blocks in one turn and sends both tool_results in a single user message', async ({ page }) => {
+  await bootSettings(page);
+
+  const r = await page.evaluate(async () => {
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'anthropic',
+      apiKey: 'sk-ant-test-key',
+      model: 'claude-sonnet-4-20250514',
+      endpoint: 'https://api.anthropic.com/v1/messages',
+    }));
+
+    const payloads = [];
+    let call = 0;
+    window.fetch = async function (url, opts) {
+      payloads.push({
+        url,
+        headers: opts.headers,
+        body: JSON.parse(opts.body),
+      });
+      call++;
+      if (call === 1) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            content: [
+              { type: 'text', text: 'Voy a añadir los dos puntos.' },
+              { type: 'tool_use', id: 'toolu_1', name: 'add_point', input: { place: 'Madrid' } },
+              { type: 'tool_use', id: 'toolu_2', name: 'add_point', input: { place: 'Roma' } },
+            ],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => ({
+          content: [{ type: 'text', text: 'Dos puntos añadidos.' }],
+        }),
+      };
+    };
+
+    const result = await processAI('añade un punto en Madrid y otro en Roma');
+    return {
+      result,
+      payloads,
+      added: window.__added.map((l) => ({ name: l._manaName, latlng: l.latlng })),
+    };
+  });
+
+  expect(r.result.ok).toBe(true);
+  expect(r.result.msg).toBe('Dos puntos añadidos.');
+  expect(r.added).toEqual([
+    { name: 'Madrid', latlng: [40.4168, -3.7038] },
+    { name: 'Roma', latlng: [41.9028, 12.4964] },
+  ]);
+
+  expect(r.payloads).toHaveLength(2);
+  const second = r.payloads[1];
+  expect(second.url).toBe('https://api.anthropic.com/v1/messages');
+  expect(second.headers['x-api-key']).toBe('sk-ant-test-key');
+  expect(second.body.stream).toBe(true);
+
+  // Un turno de assistant con dos tool_use y un ÚNICO mensaje user con dos
+  // tool_result: los roles deben alternar (sin user,user consecutivos).
+  expect(second.body.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+  const toolUses = second.body.messages[1].content.filter((b) => b.type === 'tool_use');
+  expect(toolUses.map((b) => b.id)).toEqual(['toolu_1', 'toolu_2']);
+  const toolResults = second.body.messages[2].content;
+  expect(toolResults).toHaveLength(2);
+  expect(toolResults.every((b) => b.type === 'tool_result')).toBe(true);
+  expect(toolResults.map((b) => b.tool_use_id)).toEqual(['toolu_1', 'toolu_2']);
+  expect(toolResults.every((b) => JSON.parse(b.content).ok === true)).toBe(true);
+});
+
+test('AI-18: at 390px the chat opens from the topbar toggle, works, and closes with overlay/Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page, { mobile: true });
+
+  const initial = await page.evaluate(() => {
+    const toggle = document.getElementById('mobile-chat-toggle');
+    const panel = document.getElementById('chat-panel');
+    const t = toggle.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    return {
+      toggleDisplay: getComputedStyle(toggle).display,
+      toggleInView: t.width > 0 && t.height > 0 && t.left >= 0 && t.right <= window.innerWidth,
+      panelX: p.x,
+      expanded: toggle.getAttribute('aria-expanded'),
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+
+  expect(initial.toggleDisplay).not.toBe('none');
+  expect(initial.toggleInView).toBe(true);
+  // Cerrado: el panel queda fuera de la pantalla (translateX(100%)).
+  expect(initial.panelX).toBeGreaterThanOrEqual(390);
+  expect(initial.expanded).toBe('false');
+  expect(initial.overflow).toBe(false);
+
+  await page.locator('#mobile-chat-toggle').click();
+  await expect(page.locator('#chat-panel')).toHaveClass(/mobile-open/);
+  await expect(page.locator('#mobile-chat-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mobile-backdrop')).toHaveClass(/active/);
+
+  // Abierto: entra completo en el viewport de 390 px y sin scroll horizontal.
+  await expect.poll(async () => page.evaluate(() => {
+    const r = document.getElementById('chat-panel').getBoundingClientRect();
+    return r.width > 0 && r.left >= -0.5 && r.right <= window.innerWidth + 0.5 &&
+      document.documentElement.scrollWidth <= window.innerWidth;
+  })).toBe(true);
+
+  // El chat funciona en móvil: un comando local crea el punto y responde.
+  await page.fill('#chat-input', 'añade un punto en Madrid');
+  await page.click('#chat-send');
+  await page.waitForFunction(() => window.__added.length === 1);
+  await expect(page.locator('#chat-messages')).toContainText('Madrid');
+
+  // Cierre tocando el overlay y de nuevo con Escape.
+  await page.locator('#mobile-backdrop').click({ position: { x: 5, y: 300 } });
+  await expect(page.locator('#chat-panel')).not.toHaveClass(/mobile-open/);
+  await expect(page.locator('#mobile-chat-toggle')).toHaveAttribute('aria-expanded', 'false');
+
+  await page.locator('#mobile-chat-toggle').click();
+  await expect(page.locator('#chat-panel')).toHaveClass(/mobile-open/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#chat-panel')).not.toHaveClass(/mobile-open/);
+  await expect(page.locator('#mobile-chat-toggle')).toHaveAttribute('aria-expanded', 'false');
 });
