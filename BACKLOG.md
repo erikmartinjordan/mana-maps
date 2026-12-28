@@ -794,7 +794,7 @@
   chatear; el aviso de privacidad es visible; la opción de sesión no persiste.
   (05-12) — `site/js/chat.js`, `site/map/index.html`.
 
-- [ ] **AI-16 · Resultados de búsqueda accionables (media)**.
+- [x] **AI-16 · Resultados de búsqueda accionables (media)**. (28-12)
   `busca museos en Roma` devuelve una lista en texto plano sin acción. Renderizar
   resultados clicables con «añadir al mapa» y desambiguación cuando hay varias
   coincidencias. Criterio: cada resultado se puede convertir en feature; los
