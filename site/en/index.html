@@ -551,6 +551,7 @@ try {
     <div class="ai-modal-body">
       <label class="ai-label">Provider</label>
       <select id="ai-provider" class="ai-input" onchange="toggleEndpointField(this.value)">
+        <option value="mana" data-i18n="ai_provider_mana">Maña AI (server)</option>
         <option value="openai">OpenAI</option>
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="groq">Groq (gratis)</option>
@@ -584,6 +585,7 @@ try {
       </div>
 
       <div class="ai-hint">
+        <span data-i18n="ai_proxy_hint">&#128274; Server mode: the AI key lives on the server and never reaches the browser; daily quota per user.</span><br>
         <span data-i18n="ai_hint_key">&#128274; The key is stored in your browser without encryption; avoid it on public computers.</span><br>
         &#128161; <strong>Groq</strong> offers a free key at <a href="https://console.groq.com" target="_blank">console.groq.com</a><br>
         &#128161; <strong>Anthropic</strong> at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>

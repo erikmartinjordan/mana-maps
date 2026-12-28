@@ -1,0 +1,18 @@
+{
+  "name": "mana-maps-functions",
+  "description": "Proxy de IA y cuotas por usuario para Maña Maps",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "test": "node ../tests/functions/ai-proxy-core.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

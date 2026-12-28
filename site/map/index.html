@@ -614,6 +614,7 @@ try {
     <div class="ai-modal-body">
       <label class="ai-label" data-i18n="ai_provider">Proveedor</label>
       <select id="ai-provider" class="ai-input" onchange="toggleEndpointField(this.value)">
+        <option value="mana" data-i18n="ai_provider_mana">Maña AI (servidor)</option>
         <option value="openai">OpenAI</option>
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="groq">Groq (gratis)</option>
@@ -647,6 +648,7 @@ try {
       </div>
 
       <div class="ai-hint">
+        <span data-i18n="ai_proxy_hint">&#128274; Modo servidor: la clave de IA vive en el servidor y nunca llega al navegador; con cuota diaria por usuario.</span><br>
         <span data-i18n="ai_hint_key">&#128274; La clave se guarda en tu navegador sin cifrar; no la uses en equipos públicos.</span><br>
         &#128161; <strong>Groq</strong> ofrece una clave gratuita en <a href="https://console.groq.com" target="_blank">console.groq.com</a><br>
         &#128161; <strong>Anthropic</strong> en <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>

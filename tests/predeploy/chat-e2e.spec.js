@@ -2047,7 +2047,7 @@ async function bootSettings(page) {
     };
     const modal = make('div', 'ai-settings-modal', 'ai-modal');
     const provider = make('select', 'ai-provider');
-    ['openai', 'anthropic', 'groq', 'together', 'custom'].forEach((v) => {
+    ['mana', 'openai', 'anthropic', 'groq', 'together', 'custom'].forEach((v) => {
       const o = document.createElement('option');
       o.value = v;
       o.textContent = v;
@@ -2201,6 +2201,176 @@ test('AI-15: settings modals show a visible privacy notice, session option and t
   expect(enEditor).toContain('sent to the AI provider');
   expect(esEditor).not.toContain('localStorage)');
   expect(enEditor).not.toContain('(localStorage)');
+});
+
+// ═══════════════════════════════════════════════════════════════
+// AI-17: proxy de IA y cuotas con Firebase Functions
+// ═══════════════════════════════════════════════════════════════
+test('AI-17: proxy mode never stores or sends an API key, authenticates with Firebase ID token and streams', async ({ page }) => {
+  await bootSettings(page);
+
+  const r = await page.evaluate(async () => {
+    window.MANA_AI_PROXY_URL = 'https://proxy.test/aiProxy';
+    window.firebase = {
+      auth: function () {
+        return {
+          currentUser: {
+            getIdToken: async function () { return 'firebase-id-token-123'; },
+          },
+        };
+      },
+    };
+    document.getElementById('ai-provider').value = 'mana';
+    document.getElementById('ai-key').value = 'sk-must-not-be-saved';
+    document.getElementById('ai-model').value = '';
+
+    saveAISettings();
+    const stored = JSON.parse(localStorage.getItem('mana_ai_settings') || '{}');
+    const hasKey = hasAIKey();
+
+    function streamResponse(pieces) {
+      const stream = new ReadableStream({
+        start(controller) {
+          const enc = new TextEncoder();
+          pieces.forEach((p) => controller.enqueue(enc.encode(p)));
+          controller.close();
+        },
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? 'text/event-stream' : null) },
+        body: stream,
+      };
+    }
+
+    const calls = [];
+    window.fetch = async function (url, opts) {
+      calls.push({
+        url: url,
+        headers: opts.headers,
+        body: opts.body ? JSON.parse(opts.body) : null,
+      });
+      return streamResponse([
+        'data: {"choices":[{"delta":{"content":"Hola"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":" desde proxy"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const deltas = [];
+    const result = await processAI('hola', { onText: (txt) => deltas.push(txt) });
+
+    // «Probar conexión» en modo proxy también usa el token y no la clave.
+    window.fetch = async function (url, opts) {
+      calls.push({ url: url, headers: opts.headers, body: opts.body ? JSON.parse(opts.body) : null });
+      return { ok: true, status: 200, json: async () => ({ ok: true, choices: [{ message: { role: 'assistant', content: 'pong' } }] }) };
+    };
+    document.getElementById('ai-provider').value = 'mana';
+    const pingRes = await testAIConnection();
+    const pingText = document.getElementById('ai-test-result').textContent;
+
+    return { stored, hasKey, result, deltas, calls, pingRes, pingText };
+  });
+
+  expect(r.stored.provider).toBe('mana');
+  expect(r.stored.apiKey).toBe('');
+  expect(r.stored.keyEncoding).toBeUndefined();
+  expect(r.hasKey).toBe(true);
+
+  expect(r.result.ok).toBe(true);
+  expect(r.result.msg).toBe('Hola desde proxy');
+  expect(r.deltas).toEqual(['Hola', 'Hola desde proxy']);
+
+  const aiCall = r.calls[0];
+  expect(aiCall.url).toBe('https://proxy.test/aiProxy');
+  expect(aiCall.headers.Authorization).toBe('Bearer firebase-id-token-123');
+  expect(aiCall.headers['x-api-key']).toBeUndefined();
+  expect(aiCall.headers['anthropic-dangerous-direct-browser-access']).toBeUndefined();
+  expect(JSON.stringify(aiCall)).not.toContain('sk-must-not-be-saved');
+  expect(aiCall.body.apiKey).toBeUndefined();
+  expect(aiCall.body.endpoint).toBeUndefined();
+  expect(aiCall.body.stream).toBe(true);
+  expect(Array.isArray(aiCall.body.messages)).toBe(true);
+  expect(Array.isArray(aiCall.body.tools)).toBe(true);
+
+  const pingCall = r.calls[1];
+  expect(pingCall.url).toBe('https://proxy.test/aiProxy');
+  expect(pingCall.headers.Authorization).toBe('Bearer firebase-id-token-123');
+  expect(pingCall.body).toEqual({ ping: true, stream: false });
+  expect(JSON.stringify(pingCall)).not.toContain('sk-must-not-be-saved');
+  expect(r.pingRes.ok).toBe(true);
+  expect(r.pingText).toContain('Conexión correcta');
+});
+
+test('AI-17: quota errors are friendly and non-retryable, while BYO-key mode keeps working', async ({ page }) => {
+  await bootSettings(page);
+
+  const r = await page.evaluate(async () => {
+    window.MANA_AI_PROXY_URL = 'https://proxy.test/aiProxy';
+    window.MANA_AI_AUTH_TOKEN = 'token-for-quota';
+    document.getElementById('ai-provider').value = 'mana';
+    document.getElementById('ai-key').value = '';
+    saveAISettings();
+
+    let quotaCalls = 0;
+    window.fetch = async function () {
+      quotaCalls++;
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (k) => (String(k).toLowerCase() === 'x-ai-error' ? 'quota_exceeded' : null) },
+      };
+    };
+    const quota = await processAI('hola');
+    const quotaCallsAfter = quotaCalls;
+
+    // El modo BYO-key sigue disponible: clave propia en localStorage y sin proxy.
+    localStorage.setItem('mana_ai_settings', JSON.stringify({
+      provider: 'openai',
+      apiKey: 'sk-own-key-123',
+      model: 'gpt-4o-mini',
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+    }));
+    const byoCalls = [];
+    window.fetch = async function (url, opts) {
+      byoCalls.push({ url, headers: opts.headers, body: JSON.parse(opts.body) });
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { role: 'assistant', content: 'BYO ok' } }] }) };
+    };
+    const byo = await processAI('hola');
+
+    LANG = 'en';
+    window.MANA_AI_PROXY_URL = 'https://proxy.test/aiProxy';
+    window.MANA_AI_AUTH_TOKEN = 'token-for-quota';
+    localStorage.setItem('mana_ai_settings', JSON.stringify({ provider: 'mana', apiKey: '', model: '', endpoint: '' }));
+    window.fetch = async function () {
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (k) => (String(k).toLowerCase() === 'x-ai-error' ? 'quota_exceeded' : null) },
+      };
+    };
+    const quotaEn = await processAI('hello');
+
+    return { quota, quotaCallsAfter, byo, byoCalls, quotaEn };
+  });
+
+  expect(r.quota.ok).toBe(false);
+  expect(r.quota.error).toBe('quota');
+  expect(r.quota.retryable).toBe(false);
+  expect(r.quota.msg).toContain('cuota diaria');
+  expect(r.quotaCallsAfter).toBe(1);
+
+  expect(r.byo.ok).toBe(true);
+  expect(r.byo.msg).toBe('BYO ok');
+  expect(r.byoCalls).toHaveLength(1);
+  expect(r.byoCalls[0].url).toBe('https://api.openai.com/v1/chat/completions');
+  expect(r.byoCalls[0].headers.Authorization).toBe('Bearer sk-own-key-123');
+  expect(r.byoCalls[0].body.model).toBe('gpt-4o-mini');
+
+  expect(r.quotaEn.ok).toBe(false);
+  expect(r.quotaEn.error).toBe('quota');
+  expect(r.quotaEn.msg).toContain('daily AI quota');
 });
 
 test('AI-16: search results are clickable, add features and disambiguate (ES/EN)', async ({ page }) => {

@@ -28,6 +28,7 @@ tests/                # Playwright predeploy
 
 # Configuración
 .github/  .opencode/  firestore.rules
+functions/            # Cloud Functions (proxy de IA y cuotas, ver functions/README.md)
 package.json  package-lock.json  .gitignore
 ```
 

@@ -10,6 +10,31 @@ const MANA_DEFAULTS = {
   endpoint: 'https://api.openai.com/v1/chat/completions',
 };
 const MANA_SETTINGS_KEY = 'mana_ai_settings';
+const MANA_PROXY_PROVIDER = 'mana';
+const MANA_PROXY_ENDPOINT_DEFAULT = 'https://us-central1-mana-maps-pro-f2177.cloudfunctions.net/aiProxy';
+
+function isProxyAI(settings) {
+  if (!settings) return false;
+  const provider = String(settings.provider || '').toLowerCase();
+  return provider === MANA_PROXY_PROVIDER || provider === 'proxy' || provider === 'server';
+}
+
+function _aiProxyEndpoint(settings) {
+  try {
+    if (typeof window !== 'undefined') {
+      if (window.MANA_AI_PROXY_URL) return String(window.MANA_AI_PROXY_URL);
+      const cfg = window.ManaFirebase && typeof window.ManaFirebase.getConfig === 'function'
+        ? window.ManaFirebase.getConfig()
+        : null;
+      if (cfg && cfg.projectId) {
+        const region = window.MANA_AI_PROXY_REGION || 'us-central1';
+        const fn = window.MANA_AI_PROXY_FUNCTION || 'aiProxy';
+        return 'https://' + region + '-' + cfg.projectId + '.cloudfunctions.net/' + fn;
+      }
+    }
+  } catch (e) {}
+  return MANA_PROXY_ENDPOINT_DEFAULT;
+}
 
 // Legacy versions stored the key in base64, which is not encryption. New
 // saves store it as plain text and mark `keyEncoding: 'plain'` so the value
@@ -66,7 +91,9 @@ function saveSettings(obj, opts) {
 }
 
 function hasAIKey() {
-  return !!manaSettings().apiKey;
+  const settings = manaSettings();
+  if (isProxyAI(settings)) return true;
+  return !!settings.apiKey;
 }
 
 function validateAIKeyFormat(apiKey) {
@@ -3485,6 +3512,8 @@ function _aiErrorInfo(err) {
   else code = 'unknown';
   const keys = {
     auth: 'ai_error_auth',
+    auth_required: 'ai_error_proxy_auth',
+    quota: 'ai_error_quota',
     rate_limit: 'ai_error_rate_limit',
     server: 'ai_error_server',
     network: 'ai_error_network',
@@ -3493,7 +3522,7 @@ function _aiErrorInfo(err) {
     aborted: 'ai_cancelled',
     unknown: 'ai_error_unknown'
   };
-  const retryable = code !== 'aborted' && code !== 'auth' && code !== 'bad_request';
+  const retryable = code !== 'aborted' && code !== 'auth' && code !== 'auth_required' && code !== 'bad_request' && code !== 'quota';
   return { code: code, key: keys[code] || keys.unknown, retryable: retryable };
 }
 
@@ -3533,6 +3562,11 @@ async function _aiFetchWithRetry(url, init, opts) {
     if (resp && resp.ok) return resp;
     const status = (resp && typeof resp.status === 'number') ? resp.status : 0;
     const code = _aiStatusCodeCode(status);
+    const proxyError = resp && resp.headers && typeof resp.headers.get === 'function'
+      ? String(resp.headers.get('x-ai-error') || '').toLowerCase()
+      : '';
+    if (proxyError === 'quota_exceeded') throw _aiErr('quota', { status: status });
+    if (proxyError === 'auth_required') throw _aiErr('auth_required', { status: status });
     if (_aiStatusRetryable(status) && attempt < AI_RETRY_MAX) {
       let wait = _aiRetryAfterMs(resp);
       if (wait == null) wait = Math.min(AI_RETRY_CAP_MS, _aiRetryBaseMs() * Math.pow(2, attempt));
@@ -3818,8 +3852,79 @@ async function processAI(userText, opts) {
   }
 }
 
+// AI-17: obtiene el ID token de Firebase Auth para el proxy central. Si no hay
+// sesión intenta un login anónimo (la cuota se aplica por uid). El ID token es
+// la única credencial que viaja; la clave del proveedor vive en el servidor.
+async function _aiAuthToken() {
+  try {
+    if (typeof window !== 'undefined' && window.MANA_AI_AUTH_TOKEN) {
+      return String(window.MANA_AI_AUTH_TOKEN);
+    }
+    let user = null;
+    if (typeof window !== 'undefined' && window.manaAuth &&
+        typeof window.manaAuth.getCurrentUser === 'function') {
+      user = window.manaAuth.getCurrentUser();
+    }
+    if (typeof firebase === 'undefined' || !firebase || typeof firebase.auth !== 'function') {
+      if (user && typeof user.getIdToken === 'function') return await user.getIdToken();
+      return '';
+    }
+    const auth = firebase.auth();
+    if (!user) user = auth && auth.currentUser;
+    if (!user && auth && typeof auth.signInAnonymously === 'function') {
+      try {
+        const cred = await auth.signInAnonymously();
+        user = cred && cred.user;
+      } catch (e) {}
+    }
+    if (user && typeof user.getIdToken === 'function') {
+      return await user.getIdToken();
+    }
+  } catch (e) {}
+  return '';
+}
+
+async function _callProxyAI(settings, messages, opts) {
+  opts = opts || {};
+  const endpoint = _aiProxyEndpoint(settings);
+  if (!endpoint) throw _aiErr('bad_request');
+  const token = await _aiAuthToken();
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const streaming = !opts.noStream;
+  // No se envía apiKey, endpoint ni provider: los decide el servidor.
+  const body = {
+    messages: messages,
+    tools: AI_TOOLS,
+    tool_choice: 'auto',
+    temperature: 0.3,
+    max_tokens: 1024,
+    stream: streaming,
+  };
+  const resp = await _aiFetchWithRetry(endpoint, {
+    method: 'POST',
+    headers: headers,
+    body: JSON.stringify(body),
+    signal: opts.signal
+  }, opts);
+
+  if (streaming && _aiStreamResponse(resp)) {
+    return _aiReadOpenAIStream(resp, opts);
+  }
+
+  const data = await _aiReadJsonResponse(resp);
+  const payloadErr = _aiErrorFromPayload(data);
+  if (payloadErr) throw payloadErr;
+  if (!Array.isArray(data.choices) || !data.choices[0]) throw _aiErr('parse');
+  return data;
+}
+
 async function callAI(settings, messages, opts) {
   opts = opts || {};
+  // AI-17: modo central con proxy en Firebase Functions (la clave no sale del servidor).
+  if (isProxyAI(settings)) {
+    return _callProxyAI(settings, messages, opts);
+  }
   // ── Anthropic (Claude) — different API format ──
   if (settings.provider === 'anthropic') {
     return _callAnthropic(settings, messages, opts);
@@ -4293,6 +4398,15 @@ function closeAISettings() {
 
 function _aiSettingsFromForm() {
   const provider = document.getElementById('ai-provider').value;
+  if (provider === MANA_PROXY_PROVIDER) {
+    const modelInput = document.getElementById('ai-model');
+    return {
+      provider,
+      apiKey: '',
+      model: modelInput ? modelInput.value.trim() : '',
+      endpoint: _aiProxyEndpoint({ provider })
+    };
+  }
   const apiKey = document.getElementById('ai-key').value.trim();
   const model = document.getElementById('ai-model').value.trim();
   const endpoint = document.getElementById('ai-endpoint').value.trim() || _aiDefaultEndpoint(provider);
@@ -4319,6 +4433,42 @@ function _showAITestResult(message, kind) {
 
 // Minimal 1-token ping used by «Probar conexión» to validate the key before chatting.
 async function _aiPing(settings) {
+  if (isProxyAI(settings)) {
+    const endpoint = _aiProxyEndpoint(settings);
+    const token = await _aiAuthToken();
+    const proxyHeaders = { 'Content-Type': 'application/json' };
+    if (token) proxyHeaders['Authorization'] = 'Bearer ' + token;
+    let proxyResp;
+    try {
+      proxyResp = await fetch(endpoint, {
+        method: 'POST',
+        headers: proxyHeaders,
+        body: JSON.stringify({ ping: true, stream: false }),
+      });
+    } catch (e) {
+      throw _aiErr('network');
+    }
+    if (!proxyResp || !proxyResp.ok) {
+      const status = (proxyResp && typeof proxyResp.status === 'number') ? proxyResp.status : 0;
+      const proxyError = proxyResp && proxyResp.headers && typeof proxyResp.headers.get === 'function'
+        ? String(proxyResp.headers.get('x-ai-error') || '').toLowerCase()
+        : '';
+      if (proxyError === 'quota_exceeded') throw _aiErr('quota', { status: status });
+      if (proxyError === 'auth_required') throw _aiErr('auth_required', { status: status });
+      throw _aiErr(_aiStatusCodeCode(status), { status: status });
+    }
+    try {
+      const data = await proxyResp.json();
+      if (data && data.error) {
+        const payloadErr = _aiErrorFromPayload(data);
+        throw payloadErr || _aiErr('server');
+      }
+    } catch (e) {
+      if (e && e.name === 'AIError') throw e;
+      throw _aiErr('parse');
+    }
+    return true;
+  }
   const isAnthropic = settings.provider === 'anthropic';
   const headers = { 'Content-Type': 'application/json' };
   if (isAnthropic) {
@@ -4351,12 +4501,15 @@ async function _aiPing(settings) {
 
 async function testAIConnection() {
   const settings = _aiSettingsFromForm();
-  const keyCheck = validateAIKeyFormat(settings.apiKey);
-  if (!keyCheck.ok) {
-    _showAITestResult(t(keyCheck.reason === 'empty' ? 'ai_key_empty' : 'ai_key_format'), 'error');
-    return { ok: false, error: keyCheck.reason };
+  const proxy = isProxyAI(settings);
+  if (!proxy) {
+    const keyCheck = validateAIKeyFormat(settings.apiKey);
+    if (!keyCheck.ok) {
+      _showAITestResult(t(keyCheck.reason === 'empty' ? 'ai_key_empty' : 'ai_key_format'), 'error');
+      return { ok: false, error: keyCheck.reason };
+    }
   }
-  if (!settings.endpoint) {
+  if (!proxy && !settings.endpoint) {
     _showAITestResult(t('ai_test_error'), 'error');
     return { ok: false, error: 'bad_request' };
   }
@@ -4366,12 +4519,14 @@ async function testAIConnection() {
   _showAITestResult(t('ai_testing'), '');
   try {
     await _aiPing(settings);
-    _showAITestResult(t('ai_test_ok'), 'ok');
+    _showAITestResult(t(proxy ? 'ai_test_ok_proxy' : 'ai_test_ok'), 'ok');
     return { ok: true };
   } catch (err) {
     const info = _aiErrorInfo(err);
-    const key = info.code === 'auth' ? 'ai_test_invalid_key'
+    const key = info.code === 'auth_required' ? 'ai_error_proxy_auth'
+      : info.code === 'quota' ? 'ai_error_quota'
       : info.code === 'network' ? 'ai_test_network'
+      : info.code === 'auth' ? (proxy ? 'ai_error_proxy_auth' : 'ai_test_invalid_key')
       : 'ai_test_error';
     _showAITestResult(t(key), 'error');
     return { ok: false, error: info.code };
@@ -4382,7 +4537,8 @@ async function testAIConnection() {
 
 function saveAISettings() {
   const settings = _aiSettingsFromForm();
-  const apiKey = settings.apiKey;
+  const proxy = isProxyAI(settings);
+  const apiKey = proxy ? '' : settings.apiKey;
   if (apiKey) {
     const keyCheck = validateAIKeyFormat(apiKey);
     if (!keyCheck.ok) {
@@ -4390,13 +4546,17 @@ function saveAISettings() {
       return;
     }
   }
+  if (proxy) settings.apiKey = '';
   const sessionBox = document.getElementById('ai-session-only');
   const sessionOnly = !!(sessionBox && sessionBox.checked);
   saveSettings(settings, { sessionOnly });
   closeAISettings();
   updateAIBadge();
-  if (apiKey) {
-    addMsg(t('ai_configured') + ' **' + settings.provider + '** / ' + settings.model + '. ' + t('ai_configured_suffix'), false);
+  if (apiKey || proxy) {
+    const label = proxy
+      ? t('ai_provider_mana')
+      : settings.provider + ' / ' + settings.model;
+    addMsg(t('ai_configured') + ' **' + label + '**. ' + t('ai_configured_suffix'), false);
   }
   // Update pro indicator
   if (typeof updateProIndicator === 'function') updateProIndicator();
@@ -4406,10 +4566,21 @@ function toggleEndpointField(provider) {
   const row = document.getElementById('ai-endpoint-row');
   const endpointInput = document.getElementById('ai-endpoint');
   const modelInput = document.getElementById('ai-model');
+  const keyInput = document.getElementById('ai-key');
+  if (keyInput) keyInput.disabled = false;
+  if (modelInput) modelInput.disabled = false;
+  if (provider === MANA_PROXY_PROVIDER) {
+    row.style.display = 'none';
+    endpointInput.value = _aiProxyEndpoint({ provider });
+    if (keyInput) { keyInput.value = ''; keyInput.disabled = true; }
+    if (modelInput) { modelInput.value = ''; modelInput.disabled = true; modelInput.placeholder = 'Maña AI'; }
+    return;
+  }
   if (provider === 'openai') {
     row.style.display = 'none';
     endpointInput.value = 'https://api.openai.com/v1/chat/completions';
     modelInput.placeholder = 'gpt-4o-mini';
+    if (!modelInput.value) modelInput.value = 'gpt-4o-mini';
   } else if (provider === 'groq') {
     row.style.display = 'none';
     endpointInput.value = 'https://api.groq.com/openai/v1/chat/completions';
