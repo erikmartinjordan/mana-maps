@@ -819,7 +819,7 @@
   `tests/predeploy/chat-e2e.spec.js` (nuevo); presentación en
   `docs/ai-chat-before-after.html`.
 
-- [ ] **Auditar en producción `mapview` y `share` antes del cierre de diciembre
+- [x] **Auditar en producción `mapview` y `share` antes del cierre de diciembre (29-12)
   (prioridad 1 de la directiva 2026-12)**. La auditoría de galería del 29-12 da
   61 mapas listados y `audit-gallery-quality` en verde (0 incidencias de popups,
   paleta y puntos), así que lo que falta es saber si la instrumentación que
