@@ -818,3 +818,47 @@
   `tests/predeploy/` sin depender de red real. (05-12) —
   `tests/predeploy/chat-e2e.spec.js` (nuevo); presentación en
   `docs/ai-chat-before-after.html`.
+
+- [ ] **Auditar en producción `mapview` y `share` antes del cierre de diciembre
+  (prioridad 1 de la directiva 2026-12)**. La auditoría de galería del 29-12 da
+  61 mapas listados y `audit-gallery-quality` en verde (0 incidencias de popups,
+  paleta y puntos), así que lo que falta es saber si la instrumentación que
+  arregló `traffic-quality` (02-12) funciona de verdad: en noviembre `mapview`
+  cae a 86 desde 122 y `share` pasa de 17 a 0 con el tráfico triplicado, y
+  todavía no hay informe de diciembre. Añadir `placement`/origen al `mapview`
+  (ficha `/gallery/?slug=…`, mapa embebido de News, landing y editor) para poder
+  leer el embudo artículo→mapa sin depender del total, comprobar en una sesión
+  real con la cola de `tracking.js` que un `share` desde la ficha y desde la
+  landing llega a Analytics, y si no llega localizar si el emisor está en
+  `site/js/gallery-page.js`, `site/js/tracking.js` o el botón retirado.
+  Criterio: `monthly-report-metrics.js` publica `mapview` por origen y el JSON de
+  diciembre trae `share` > 0 o la causa identificada; regresión Playwright del
+  payload y de la cola. Sin proponer mapas nuevos: la directiva pausa el catálogo.
+
+- [ ] **Separar leyenda y capas de `bibliotecas-barcelona` (3.º mapa más visto,
+  45 visitas en noviembre)**. El documento mezcla 11 polígonos de distrito con 41
+  `Point` + emoji `emoji_library`, pero `legendKey: "Bibliotecas en distrito"`
+  solo existe en los polígonos, así que la leyenda de la ficha (`buildLegendForKey`)
+  explica la coropleta de distritos y no las bibliotecas, que son el contenido
+  principal; además la clave viva en las features es `Bibliotecas en su distrito`
+  y hay una `Bibliotecas en distrito` paralela. Decidir una de las dos vías:
+  dividir en dos documentos (`bibliotecas-barcelona` con los 41 puntos y un
+  `bibliotecas-por-distrito-barcelona` con los 11 distritos y su rampa), o
+  declarar por grupo la leyenda y dejar una única clave numérica coherente entre
+  documento y features. Criterio: la leyenda de la ficha corresponde a lo que se
+  ve al abrir el mapa, sin claves duplicadas, `featureCount` coherente, landings
+  y OG regeneradas y `audit-gallery-quality` en verde.
+
+- [ ] **Ampliar la descripción editorial de las landings con menos texto**.
+  Seis fichas del catálogo tienen descripción por debajo de 100 caracteres
+  (`ai-labs-headquarters` 69, `most-visited-museums-world` 69,
+  `active-volcanoes-world` 80, `busiest-ports-world` 88,
+  `highest-peaks-per-continent` 88, `airports-world` 97): cortan la ficha SEO y
+  el OG justo en las que el filtro mensual manda priorizar (landings y OG cards
+  de mapas existentes). Escribir 140–200 caracteres con dato concreto y fuente
+  citada de lo que ya trae el GeoJSON (fecha del dato, número de elementos,
+  variable de la leyenda), sin tocar `.card-desc`/`.meta-source` de las tarjetas,
+  y regenerar landing y OG card. Criterio: las seis landings superan 140
+  caracteres, el texto no repite el título, `dataSource`/`dataDate` siguen
+  visibles en la ficha y los checks 11–12 de `audit-gallery-quality` siguen en
+  verde.
