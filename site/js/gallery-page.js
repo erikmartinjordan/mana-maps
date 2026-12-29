@@ -1456,7 +1456,7 @@
         Promise.resolve(window.manaMaps.incrementMapView(slug, authorHandle)).catch(function() {});
       } catch (e) {}
     }
-    track('mapview', { slug: slug, source: 'gallery_slug' });
+    track('mapview', { slug: slug, source: 'gallery_slug', placement: 'gallery_slug' });
   }
 
   function slugCtaHtml(item) {

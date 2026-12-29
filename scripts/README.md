@@ -76,4 +76,6 @@ node scripts/tools/monthly-report-metrics.js --month 2026-10
   catálogo y eventos de producto). Es la entrada determinista del agente
   `blogger`; no recalcules esas cifras a mano. Incluye la conversión
   artículo→mapa (`article_map_click` / sesiones externas en artículos) y el
-  desglose por colocación del enlace y mapa de destino.
+  desglose por colocación del enlace y mapa de destino. También publica
+  `mapviews` por origen (`placement`: ficha, landing, embed de News o editor) y
+  `shares` por fuente y red para auditar la caída de `share`.

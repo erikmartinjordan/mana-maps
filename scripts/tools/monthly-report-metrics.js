@@ -398,6 +398,18 @@ function buildReport(month, events, maps) {
     ? Math.round((mapClicksWithArticle.length / articleSessionsExternal) * 1000) / 10
     : 0;
 
+  // ── Vistas de mapa por origen ──
+  // `mapview` se emite en cuatro sitios: ficha (`/gallery/?slug=`), landing
+  // estática, mapa embebido de News (`/map/?embed=1&gallery=`) y editor/visor
+  // (`/map/?gallery=`). `placement` identifica el origen; los eventos antiguos
+  // sin `placement` caen a `source` para no perder la serie histórica.
+  const mapviewOrigin = (e) => {
+    const p = paramsOf(e);
+    return p.placement || p.source || 'sin_dato';
+  };
+  const monthMapviews = monthEvents.filter((e) => e.name === 'mapview');
+  const prevMonthMapviews = prevEvents.filter((e) => e.name === 'mapview');
+
   // ── Compartir ──
   // `share` pasó de 17 en octubre a 0 en noviembre. Se publica el desglose por
   // fuente y red de ambos meses para distinguir «nadie compartió» de «la
@@ -440,6 +452,7 @@ function buildReport(month, events, maps) {
       attribution: 'Solo se atribuyen fuentes en sesiones externas con campo referrer.',
       location: 'Agregado por país; no se guardan IPs.',
       share: '`share` se emite al copiar/compartir en la galería y en las landings. La galería carga tracking.js en idle y encola los eventos previos, así que el desglose por fuente sirve para distinguir falta de uso de fallo de instrumentación.',
+      mapview: '`mapview` cuenta una vista de mapa por sesión y slug. `placement` separa los orígenes: `gallery_slug` (ficha /gallery/?slug=), `static_landing` (/gallery/<slug>/), `news_embed` (mapa embebido de News /map/?embed=1&gallery=) y `editor` (/map/?gallery=). En eventos anteriores a 2026-12-29 se usa `source` como origen.',
       article_map_conversion: 'Clics `article_map_click` divididos entre sesiones externas en artículos de News; un clic cuenta aunque la landing se abra en otra pestaña.',
       caveat: 'Cobertura parcial: no hay usuarios únicos ni duración de sesión.'
     },
@@ -536,6 +549,15 @@ function buildReport(month, events, maps) {
       top_maps: topMaps
     },
     product_events: productEvents,
+    mapviews: {
+      month: monthMapviews.length,
+      previous_month: prevMonthMapviews.length,
+      all_time: events.filter((e) => e.name === 'mapview').length,
+      this_month_by_origin: topCounts(monthMapviews.map(mapviewOrigin), 10),
+      previous_month_by_origin: topCounts(prevMonthMapviews.map(mapviewOrigin), 10),
+      this_month_by_slug: topCounts(monthMapviews.map((e) => paramsOf(e).slug), 20),
+      previous_month_by_slug: topCounts(prevMonthMapviews.map((e) => paramsOf(e).slug), 20)
+    },
     shares: {
       month: monthShares.length,
       previous_month: prevMonthShares.length,
@@ -636,6 +658,28 @@ function markdownSkeleton(report) {
     lines.push('|---|---:|');
     for (const row of report.news.map_click_placements) lines.push(`| ${row.name} | ${row.count} |`);
     lines.push('');
+  }
+  if (report.mapviews) {
+    lines.push('## Vistas de mapa');
+    lines.push('');
+    lines.push('| Métrica | Valor |');
+    lines.push('|---|---:|');
+    lines.push(`| Vistas del mes | ${report.mapviews.month} (mes anterior: ${report.mapviews.previous_month}) |`);
+    lines.push('');
+    if (report.mapviews.this_month_by_origin.length || report.mapviews.previous_month_by_origin.length) {
+      lines.push('| Origen | Este mes | Mes anterior |');
+      lines.push('|---|---:|---:|');
+      const names = new Set([
+        ...report.mapviews.this_month_by_origin.map((r) => r.name),
+        ...report.mapviews.previous_month_by_origin.map((r) => r.name)
+      ]);
+      for (const name of names) {
+        const now = report.mapviews.this_month_by_origin.find((r) => r.name === name);
+        const before = report.mapviews.previous_month_by_origin.find((r) => r.name === name);
+        lines.push(`| ${name} | ${now ? now.count : 0} | ${before ? before.count : 0} |`);
+      }
+      lines.push('');
+    }
   }
   if (report.shares) {
     lines.push('## Compartir');

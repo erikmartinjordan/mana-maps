@@ -461,6 +461,30 @@ function waitForMapLoaded() {
   }, 100);
 }
 
+// Cuenta una vista de mapa en Analytics con su origen. La ficha
+// (/gallery/?slug=), la landing estática y el visor comparten la clave de
+// sesión `mana-slug-viewed:<slug>` para no contar dos veces la misma visita;
+// el origen (`placement`) permite separar ficha, landing, embed de News y
+// editor/visor sin depender del total mensual. Si tracking.js aún no ha
+// cargado, el evento espera en la cola compartida.
+function trackMapViewPlacement(slug, placement) {
+  if (!slug) return;
+  try {
+    var key = 'mana-slug-viewed:' + slug;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch (e) {}
+  var params = { slug: slug, source: placement, placement: placement };
+  try {
+    if (typeof window.trackEvent === 'function') {
+      window.trackEvent('mapview', params);
+      return;
+    }
+    var queue = window.__manaTrackQueue || (window.__manaTrackQueue = []);
+    if (queue.length < 50) queue.push({ name: 'mapview', params: params });
+  } catch (e) {}
+}
+
 async function restoreFromURL() {
   window.MANA_EXTERNAL_POINT_COUNT = 0;
   try {
@@ -540,6 +564,9 @@ async function restoreFromURL() {
     }
 
     const search = new URLSearchParams(window.location.search || '');
+    // El mapa embebido de News usa ?embed=1&gallery=<slug>; el resto de
+    // aperturas del visor/editor con ?gallery= se marcan como `editor`.
+    const galleryViewPlacement = search.get('embed') === '1' ? 'news_embed' : 'editor';
     // Reset leyenda declarada; los flujos por gallery la vuelven a poblar si el
     // mapa declara legendKey (evita mostrar la rampa de un mapa anterior).
     window.MANA_LOADED_LEGEND = null;
@@ -629,6 +656,7 @@ async function restoreFromURL() {
               } catch(e) {}
             });
             incrementPublishedMapView(db, gallerySlug, galleryPayload);
+            trackMapViewPlacement(gallerySlug, galleryViewPlacement);
             const inputFast = document.getElementById('project-name-input');
             if (inputFast) inputFast.value = galleryPayload.title || galleryPayload.name || '';
             if (window.setCurrentPrivateMapId) window.setCurrentPrivateMapId('');
@@ -657,6 +685,7 @@ async function restoreFromURL() {
             });
           }
           incrementPublishedMapView(db, gallerySlug, galleryPayload);
+          trackMapViewPlacement(gallerySlug, galleryViewPlacement);
           const input = document.getElementById('project-name-input');
           if (input) input.value = galleryPayload.title || galleryPayload.name || '';
           if (window.setCurrentPrivateMapId) window.setCurrentPrivateMapId('');

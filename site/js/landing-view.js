@@ -39,9 +39,20 @@
     return cfgs[env] || cfgs.pro || cfgs.pre || null;
   }
 
-  if (typeof window.trackEvent === 'function') {
-    window.trackEvent('mapview', { slug: slug, source: 'static_landing' });
+  function track(name, params) {
+    if (typeof window.trackEvent === 'function') {
+      try { window.trackEvent(name, params); } catch (e) {}
+      return;
+    }
+    // Misma cola que gallery-page.js: tracking.js la vacía al cargarse aunque
+    // landing-view.js ejecute antes (p. ej. si el script cambia de orden).
+    try {
+      var queue = window.__manaTrackQueue || (window.__manaTrackQueue = []);
+      if (queue.length < 50) queue.push({ name: name, params: params || {} });
+    } catch (e) {}
   }
+
+  track('mapview', { slug: slug, source: 'static_landing', placement: 'static_landing' });
 
   var cfg = resolveConfig();
   if (!cfg || !cfg.projectId || !cfg.apiKey || typeof fetch !== 'function') return;

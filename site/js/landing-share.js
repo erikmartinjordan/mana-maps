@@ -15,7 +15,14 @@
   function track(params) {
     if (typeof window.trackEvent === 'function') {
       try { window.trackEvent('share', params); } catch (e) { /* medición best-effort */ }
+      return;
     }
+    // Si tracking.js aún no ha cargado, el evento va a la cola compartida que
+    // tracking.js vacía al inicializarse (misma que usa gallery-page.js).
+    try {
+      var queue = window.__manaTrackQueue || (window.__manaTrackQueue = []);
+      if (queue.length < 50) queue.push({ name: 'share', params: params || {} });
+    } catch (e) {}
   }
 
   // ── Gancho de datos para compartir ──
