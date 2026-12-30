@@ -19,7 +19,9 @@ const {
   auditLandingMetadata,
   auditMetadataHygiene,
   auditLegendCoherence,
+  auditSemanticPalette,
   auditEncodingIntegrity,
+  MARKER_IDS,
   countReplacementChars,
   auditToponymLanguage,
   legendNumericCandidates,
@@ -2144,4 +2146,87 @@ test('daily steps map only publishes countries with real step data', () => {
   expect(text.length).toBeLessThanOrEqual(DESCRIPTION_MAX_LEN);
   expect(text).toMatch(/46 países/);
   expect(text).not.toMatch(/mundial|cobertura mundial|todo el mundo/i);
+});
+
+// bibliotecas-barcelona (45 visitas en noviembre): el documento mezclaba la
+// coropleta de distritos y los 41 puntos de bibliotecas, con dos claves
+// numéricas paralelas cuya leyenda (`legendKey`) solo explicaba los polígonos.
+// La solución es separar el catálogo en dos documentos: los puntos con
+// «Bibliotecas en su distrito» y los distritos con «Bibliotecas en distrito».
+test('bibliotecas maps separate points and district choropleth with one legend key each', () => {
+  const points = readMapGeo('bibliotecas-barcelona');
+  const districts = readMapGeo('bibliotecas-por-distrito-barcelona');
+
+  expect(points.features).toHaveLength(41);
+  expect(points.features.every((f) => f.geometry.type === 'Point')).toBe(true);
+  for (const feature of points.features) {
+    const props = feature.properties;
+    expect(props._manaName, 'nombre').toBeTruthy();
+    expect(props.name, props._manaName).toBe(props._manaName);
+    expect(props.markerType, props._manaName).toBe('emoji_library');
+    expect(props._manaMarkerType, props._manaName).toBe('emoji_library');
+    expect(MARKER_IDS.has(props._manaMarkerType), props._manaMarkerType).toBe(true);
+    expect(Number(props._manaEmojiSize), props._manaName).toBeGreaterThanOrEqual(22);
+    expect(Number(props._manaEmojiSize), props._manaName).toBeLessThanOrEqual(66);
+    expect(Number.isFinite(props['Bibliotecas en su distrito']), props._manaName).toBe(true);
+    expect(props, props._manaName).not.toHaveProperty('Bibliotecas en distrito');
+  }
+
+  expect(districts.features).toHaveLength(11);
+  expect(districts.features.every((f) => /^(Polygon|MultiPolygon)$/.test(f.geometry.type))).toBe(true);
+  const districtFeatures = districts.features.filter((f) => f.properties._manaGroupName === 'Distritos de Barcelona');
+  expect(districtFeatures).toHaveLength(10);
+  for (const feature of districtFeatures) {
+    const props = feature.properties;
+    expect(Number.isFinite(props['Bibliotecas en distrito']), props._manaName).toBe(true);
+    expect(props['Bibliotecas en distrito'], props._manaName).toBeGreaterThanOrEqual(2);
+    expect(props['Bibliotecas en distrito'], props._manaName).toBeLessThanOrEqual(6);
+    expect(props, props._manaName).not.toHaveProperty('Bibliotecas en su distrito');
+  }
+  expect(districts.features.filter((f) => f.properties._manaGroupName === 'Límite de Barcelona')).toHaveLength(1);
+
+  const pointsMeta = {
+    id: 'bibliotecas-barcelona',
+    legendKey: 'Bibliotecas en su distrito',
+    legendTitle: 'Bibliotecas por distrito',
+    legendFormat: 'number',
+    geojsonText: JSON.stringify(points),
+  };
+  const districtsMeta = {
+    id: 'bibliotecas-por-distrito-barcelona',
+    legendKey: 'Bibliotecas en distrito',
+    legendTitle: 'Bibliotecas por distrito',
+    legendFormat: 'number',
+    geojsonText: JSON.stringify(districts),
+  };
+  expect(auditSemanticPalette(pointsMeta, points).issues).toEqual([]);
+  expect(auditSemanticPalette(districtsMeta, districts).issues).toEqual([]);
+  expect(auditLegendCoherence([pointsMeta, districtsMeta]).issues).toEqual([]);
+
+  // Los publicadores deben declarar la misma clave y el featureCount real.
+  const pointsPublisher = fs.readFileSync(
+    path.join(repoRoot, 'scripts', 'maps', 'publish-bibliotecas-barcelona.js'),
+    'utf8',
+  );
+  const districtsPublisher = fs.readFileSync(
+    path.join(repoRoot, 'scripts', 'maps', 'publish-bibliotecas-por-distrito-barcelona.js'),
+    'utf8',
+  );
+  const legendKeyOf = (src) => (src.match(/const LEGEND_KEY = '([^']+)'/) || [])[1];
+  const descriptionOf = (src) => {
+    const raw = (src.match(/const DESCRIPTION = '((?:\\'|[^'])*)'/) || [])[1];
+    return raw ? raw.replace(/\\'/g, "'") : '';
+  };
+  expect(legendKeyOf(pointsPublisher)).toBe(pointsMeta.legendKey);
+  expect(legendKeyOf(districtsPublisher)).toBe(districtsMeta.legendKey);
+  const descriptions = [descriptionOf(pointsPublisher), descriptionOf(districtsPublisher)];
+  expect(new Set(descriptions).size).toBe(2);
+  for (const description of descriptions) {
+    expect(description).toBeTruthy();
+    expect(description.length).toBeGreaterThanOrEqual(DESCRIPTION_MIN_LEN);
+    expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX_LEN);
+    expect(isValidDescription(description)).toBe(true);
+  }
+  expect(pointsPublisher).toContain('geo.features.length !== 41');
+  expect(districtsPublisher).toContain('geo.features.length !== 11');
 });

@@ -241,6 +241,11 @@ const KNOWN_META = {
     dataDate: '2026-09-29',
     tags: ['Cultura', 'Educación', 'Barcelona'],
   },
+  'bibliotecas-por-distrito-barcelona': {
+    dataSource: 'Ajuntament de Barcelona — Opèndata: Dades de la xarxa de biblioteques de la ciutat de Barcelona (dades-xarxa-biblioteques-catalunya, 2025). Límites: distritos y término municipal de Barcelona (barcelona-boundaries.geojson).',
+    dataDate: '2026-09-29',
+    tags: ['Cultura', 'Educación', 'Barcelona'],
+  },
   'electricity-access-world': {
     dataSource: 'World Bank — Access to electricity (% of population) (EG.ELC.ACCS.ZS), SDG 7.1.1 / ESMAP. https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS',
     dataDate: '2024-12-31',

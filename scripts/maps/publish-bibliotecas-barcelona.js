@@ -102,7 +102,7 @@ function validate(geo) {
   if (!features.every(f => validCoord(f.geometry && f.geometry.coordinates))) errors.push('coords fuera de ±180/±90');
   const names = new Set(features.map(f => f.properties._manaName));
   if (names.size !== features.length) errors.push('_manaName duplicado');
-  if (features.some(f => !f.properties._manaName || !f.properties._manaName === undefined)) errors.push('Point sin nombre');
+  if (features.some(f => !f.properties._manaName)) errors.push('Point sin nombre');
   const keyOk = features.every(f => Number.isFinite(Number(f.properties[LEGEND_KEY])));
   if (!keyOk) errors.push(`clave de leyenda «${LEGEND_KEY}» ausente`);
   if (features.some(f => 'Bibliotecas en distrito' in f.properties)) errors.push('clave duplicada «Bibliotecas en distrito»');

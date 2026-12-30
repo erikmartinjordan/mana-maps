@@ -16,6 +16,7 @@ const TITLES = {
   'active-volcanoes-world': 'Volcanes activos del mundo',
   'arrecifes-de-coral-fosas-oceanicas-y-naufragios-famosos-3172026-1785478772912': 'Arrecifes de coral, fosas oceánicas y naufragios famosos',
   'bibliotecas-barcelona': 'Bibliotecas públicas de Barcelona',
+  'bibliotecas-por-distrito-barcelona': 'Bibliotecas públicas por distrito en Barcelona',
   'ciudades-perdidas-y-ruinas-arqueologicas-fascinantes-3072026-1785391217436': 'Ciudades perdidas y ruinas arqueológicas',
   'co2-per-capita-world': 'Emisiones de CO2 per cápita por país',
   'co2-total-emissions-world': 'Países que más emiten CO2 (totales)',
