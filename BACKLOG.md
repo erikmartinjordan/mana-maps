@@ -835,7 +835,7 @@
   diciembre trae `share` > 0 o la causa identificada; regresión Playwright del
   payload y de la cola. Sin proponer mapas nuevos: la directiva pausa el catálogo.
 
-- [ ] **Separar leyenda y capas de `bibliotecas-barcelona` (3.º mapa más visto,
+- [x] **Separar leyenda y capas de `bibliotecas-barcelona` (3.º mapa más visto, (30-12)
   45 visitas en noviembre)**. El documento mezcla 11 polígonos de distrito con 41
   `Point` + emoji `emoji_library`, pero `legendKey: "Bibliotecas en distrito"`
   solo existe en los polígonos, así que la leyenda de la ficha (`buildLegendForKey`)
