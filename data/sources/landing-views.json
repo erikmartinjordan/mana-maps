@@ -2,7 +2,7 @@
   "source": "Firestore maps.views",
   "views": {
     "active-volcanoes-world": 36,
-    "ai-labs-headquarters": 23,
+    "ai-labs-headquarters": 24,
     "air-pollution-pm25-world": 9,
     "airports-world": 17,
     "alcohol-consumption-world": 3,
