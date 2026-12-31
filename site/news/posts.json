@@ -1,5 +1,26 @@
 [
   {
+    "date": "2026-12-31",
+    "event": "Informe mensual de diciembre de 2026 (cierre provisional del último día): 750 sesiones externas (+3,0% frente a 728), 594 internas/QA (44,2% de 1.344), mediana diaria 19, 62 mapas publicados y 7.486 geometrías. Primer mes con filtro de calidad por ASN y user-agent: 227 sesiones externas sospechosas (30,3%: 108 automatizadas y 119 de centro de datos), 472 humanas verificadas, 51 sin clasificar y 523 humanas estimadas (69,7%). Directo 78% de las humanas (408), buscadores 36 (6,9%), Bing 17 de 38 (44,7%). News 453 sesiones externas (60,4%), 420 en artículos; mapview 54 (desde 91; news_embed 4, gallery_slug 28, static_landing 22); article_map_click 0; share 0 (17 histórico); estudio PDF 46 aperturas, 30 plantillas, 15 marcos y 1 error; visitas acumuladas 901 y 1 mapa a cero. Cifras del JSON de monthly-report-metrics.js; sin iframe de mapa (excepción del informe mensual).",
+    "type": "report",
+    "mapSlug": null,
+    "sourceUrls": [],
+    "translations": {
+      "es": {
+        "slug": "estado-mana-maps-diciembre-2026",
+        "url": "/news/estado-mana-maps-diciembre-2026/",
+        "title": "Diciembre cierra con 750 sesiones externas y un 30 % sospechoso",
+        "description": "Diciembre cierra con 750 sesiones externas (+3 %), pero el 30,3 % son automatizadas o de centro de datos. News concentra el 60,4 % y el clic al mapa sigue en 0."
+      },
+      "en": {
+        "slug": "mana-maps-state-december-2026",
+        "url": "/en/news/mana-maps-state-december-2026/",
+        "title": "December closes with 750 external sessions and 30% suspect traffic",
+        "description": "December closes with 750 external sessions (+3%), but 30.3% is automated or data-centre traffic. News takes 60.4% and article-to-map clicks stay at zero."
+      }
+    }
+  },
+  {
     "date": "2026-12-30",
     "event": "Comparativa de actualidad (formato comparativa, tema economia) sobre el récord previsto de turistas internacionales en España en 2026 y su cercanía a Francia. Fuentes: Funcas 28-12-2026, «El dato del año» (recogido por Capital 29-12-2026 14:28 y El Español 29-12-2026 14:22): España cerrará 2026 con unos 101 millones de turistas internacionales, por encima de 100 millones por primera vez, más del doble de los 46,4 millones de 2000 y récord tras superar los 80 millones en 2017; con estancia media de 7,2 días, 100 millones equivalen a 1,9 millones de personas más al día, cerca del 4% de la población residente; Funcas atribuye parte del récord al desplazamiento de flujos por la guerra en Oriente Próximo y al eclipse de agosto, y sin esos dos factores la tendencia previa no habría alcanzado los 100 millones. INE FRONTUR octubre 2026 (nota 2-12-2026, datos provisionales; EFE 2-12-2026): 89.973.261 turistas internacionales de enero a octubre (+4,9%, +4,2 millones), 9.471.118 en octubre (+2,3%), agosto +9,2% y septiembre +4,3%; gasto enero-octubre 127.524 millones de euros (+7,5%); 2025 cerró con 96.770.515 turistas (+3,2%); Reino Unido 18.116.592 hasta octubre (+5,7%, cuota 19,9% frente al 22% prepandemia), Francia 11.417.879 y Alemania 10.834.105 (+0,4% cada uno), resto de Europa 39% frente al 35% prepandemia; destinos: Cataluña 18.340.678, Baleares 15.554.699 y Andalucía 14.088.392. Cálculo propio sobre el GeoJSON de tourism-arrivals-world (UN Tourism, datos 2024, 205 features, 182 con valor numérico; descargado 30-12-2026): Francia 102.000.000, España 93.759.297, Estados Unidos 72.390.321, Turquía 60.600.000, Italia 57.725.000, México 45.038.754, Reino Unido 38.229.568, Alemania 37.420.000, Japón 36.870.000, Grecia 36.000.000; suma de los 182 países con dato 1.185.587.032; España 7,9% de la suma y puesto 2; Francia supera a España en 8.240.703 (8,8%); 101 millones previstos frente a 102 de Francia = 99,0% y brecha de 1 millón; frente a 93.759.297 del mapa +7,7%; frente a 96.770.515 de 2025 +4,4%; frente a EE. UU. +39,5% y frente a Italia +75,0%. Ilustración pixel art propia (maleta amarilla con las cifras 101, 1080x1080 PNG transparente). Sin pista editorial para el 30-12 (la pista es del 23-12); directiva mensual 2026-12 aplicada (una pieza con mapa publicado, enlace a la landing, sin .map-cta). Rotación: últimas dos piezas noticia (29-12) y explicador (28-12), se elige comparativa; últimos temas tech (29-12) e ia (28-12), se elige economia; mapa tourism-arrivals-world no usado en los últimos 14 días (último 05-11-2026).",
     "type": "news",
