@@ -21,6 +21,8 @@ const {
   auditLegendCoherence,
   auditSemanticPalette,
   auditEncodingIntegrity,
+  auditLocalDrift,
+  LEGEND_COVERAGE_MIN,
   MARKER_IDS,
   countReplacementChars,
   auditToponymLanguage,
@@ -1415,6 +1417,142 @@ test('numeric legend candidates ignore text, dates and style keys', () => {
   expect(aiLabs.details['ai-labs-headquarters'].candidates).toEqual([]);
 });
 
+// Regresión del check 14 (cobertura): un legendKey presente solo en una parte
+// del documento (bibliotecas-barcelona: 10 polígonos con «Bibliotecas en
+// distrito» y 41 puntos con «Bibliotecas en su distrito») no puede pasar como
+// OK. Se acepta solo si cada grupo declara explícitamente su leyenda.
+test('legend coherence flags partial legend coverage and accepts explicit per-group legends', () => {
+  const districts = Array.from({ length: 10 }, (_, i) => ({
+    _manaGroupName: 'Distritos de Barcelona',
+    'Bibliotecas en distrito': String((i % 4) + 2),
+  }));
+  const points = Array.from({ length: 41 }, (_, i) => ({
+    _manaGroupName: 'Bibliotecas de Barcelona',
+    'Bibliotecas en su distrito': String((i % 4) + 2),
+  }));
+  const boundary = { _manaGroupName: 'Límite de Barcelona' };
+  const partial = legendMap('bibliotecas-barcelona', {
+    legendKey: 'Bibliotecas en distrito',
+    legendTitle: 'Bibliotecas por distrito',
+    legendFormat: 'number',
+    props: [...districts, ...points, boundary],
+  });
+
+  expect(LEGEND_COVERAGE_MIN).toBe(0.8);
+  const result = auditLegendCoherence([partial]);
+  expect(result.affected).toEqual(['bibliotecas-barcelona']);
+  const issues = result.issues.join('\n');
+  expect(issues).toContain(
+    'bibliotecas-barcelona: legendKey «Bibliotecas en distrito» solo está en 10/52 features (19 % < 80 %)'
+  );
+  expect(result.details['bibliotecas-barcelona'].coverage).toEqual({ total: 52, covered: 10, ratio: 10 / 52 });
+
+  // Declaración explícita de leyenda por grupo: cada grupo tiene su clave.
+  const explicit = {
+    ...partial,
+    legendByGroup: {
+      'Distritos de Barcelona': 'Bibliotecas en distrito',
+      'Bibliotecas de Barcelona': 'Bibliotecas en su distrito',
+      'Límite de Barcelona': null,
+    },
+  };
+  const ok = auditLegendCoherence([explicit]);
+  expect(ok.issues).toEqual([]);
+  expect(ok.affected).toEqual([]);
+  expect(ok.details['bibliotecas-barcelona'].groupLegend.ok).toBe(true);
+
+  // La declaración incompleta sigue siendo incidencia.
+  const incomplete = {
+    ...partial,
+    legendByGroup: {
+      'Distritos de Barcelona': 'Bibliotecas en distrito',
+      'Límite de Barcelona': null,
+    },
+  };
+  const bad = auditLegendCoherence([incomplete]);
+  expect(bad.affected).toEqual(['bibliotecas-barcelona']);
+  expect(bad.issues.join('\n')).toContain(
+    'legendByGroup sin declaración para el grupo «Bibliotecas de Barcelona»'
+  );
+});
+
+// Regresión del check 18: deriva Firestore ↔ data/maps. El archivo local de
+// bibliotecas-barcelona tiene 41 puntos con «Bibliotecas en su distrito», pero
+// Firestore sirvió durante días el documento antiguo de 52 features con
+// legendKey «Bibliotecas en distrito»; la auditoría debe avisar de esa deriva.
+test('local drift check flags featureCount and legendKey mismatch against data/maps', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mana-local-drift-'));
+  try {
+    const writeLocal = (slug, geo) => fs.writeFileSync(path.join(dir, `${slug}.geojson`), JSON.stringify(geo));
+    const makeGeo = (propsList) => ({
+      type: 'FeatureCollection',
+      features: propsList.map((p, i) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [i, i] },
+        properties: p,
+      })),
+    });
+
+    const points = makeGeo(Array.from({ length: 41 }, (_, i) => ({
+      _manaGroupName: 'Bibliotecas de Barcelona',
+      'Bibliotecas en su distrito': String((i % 4) + 2),
+    })));
+    writeLocal('bibliotecas-barcelona', points);
+    const staleDoc = {
+      id: 'bibliotecas-barcelona',
+      featureCount: 52,
+      legendKey: 'Bibliotecas en distrito',
+      geojsonText: JSON.stringify(makeGeo(Array.from({ length: 52 }, (_, i) => ({
+        _manaName: `Feature ${i}`,
+        'Bibliotecas en distrito': i < 10 ? '3' : '',
+      })))),
+    };
+
+    const drift = auditLocalDrift([staleDoc], { mapsDir: dir });
+    expect(drift.affected).toEqual(['bibliotecas-barcelona']);
+    const issues = drift.issues.join('\n');
+    expect(issues).toContain(
+      'bibliotecas-barcelona: local data/maps/bibliotecas-barcelona.geojson tiene 41 features y el documento publicado 52'
+    );
+    expect(issues).toContain(
+      'bibliotecas-barcelona: legendKey publicado «Bibliotecas en distrito» ausente en el local: 0/41 features (0 % < 80 %)'
+    );
+    expect(drift.details['bibliotecas-barcelona']).toMatchObject({
+      localFeatures: 41,
+      docFeatures: 52,
+      docLegendKey: 'Bibliotecas en distrito',
+    });
+
+    // El documento separado de distritos (10 de 11 con la clave) no tiene deriva.
+    const districts = makeGeo(Array.from({ length: 11 }, (_, i) => (
+      i < 10
+        ? { _manaGroupName: 'Distritos de Barcelona', 'Bibliotecas en distrito': String((i % 4) + 2) }
+        : { _manaGroupName: 'Límite de Barcelona' }
+    )));
+    writeLocal('bibliotecas-por-distrito-barcelona', districts);
+    const districtsDoc = {
+      id: 'bibliotecas-por-distrito-barcelona',
+      featureCount: 11,
+      legendKey: 'Bibliotecas en distrito',
+      geojsonText: JSON.stringify(districts),
+    };
+    expect(auditLocalDrift([districtsDoc], { mapsDir: dir }).issues).toEqual([]);
+
+    // Si el local declara su propio legendKey en la raíz, debe coincidir.
+    writeLocal('con-legendkey', { ...districts, legendKey: 'Otra clave' });
+    const mismatch = auditLocalDrift(
+      [{ id: 'con-legendkey', featureCount: 11, legendKey: 'Bibliotecas en distrito' }],
+      { mapsDir: dir }
+    );
+    expect(mismatch.affected).toEqual(['con-legendkey']);
+    expect(mismatch.issues.join('\n')).toContain(
+      'con-legendkey: legendKey local «Otra clave» ≠ publicado «Bibliotecas en distrito»'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Regresión del check 17: integridad de codificación. El `geojsonText` se
 // escribe/lee por REST y un bug de decodificación UTF-8 metió U+FFFD (�) en
 // claves y textos visibles («C��digo Postal», «mort��fero»).
@@ -2202,6 +2340,7 @@ test('bibliotecas maps separate points and district choropleth with one legend k
   expect(auditSemanticPalette(pointsMeta, points).issues).toEqual([]);
   expect(auditSemanticPalette(districtsMeta, districts).issues).toEqual([]);
   expect(auditLegendCoherence([pointsMeta, districtsMeta]).issues).toEqual([]);
+  expect(auditLocalDrift([pointsMeta, districtsMeta]).issues).toEqual([]);
 
   // Los publicadores deben declarar la misma clave y el featureCount real.
   const pointsPublisher = fs.readFileSync(

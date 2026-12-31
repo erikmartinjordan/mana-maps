@@ -66,9 +66,13 @@
 //  14. coherencia de leyenda: un legendKey categórico (legendFormat
 //      'category'/'text') no debe convivir con una clave numérica de ≥3
 //      valores distintos (sería una rampa mejor); el legendKey debe tener al
-//      menos 3 valores distintos y legendTitle no puede faltar. Lista los
-//      mapas afectados y falla (exit 1). Es de solo lectura: la corrección
-//      implica elegir la clave y la rampa, y se hace a mano.
+//      menos 3 valores distintos, cubrir ≥80 % de las features (o declarar
+//      explícitamente la leyenda de cada grupo en `legendByGroup`, un mapa
+//      { grupo: clave | null } donde cada grupo tiene su clave en ≥80 % de sus
+//      features o null si el grupo no tiene leyenda, p. ej. un límite) y
+//      legendTitle no puede faltar. Lista los mapas afectados y
+//      falla (exit 1). Es de solo lectura: la corrección implica elegir la
+//      clave y la rampa, y se hace a mano.
 //  15. enlaces internos: cada landing publicada debe recibir al menos un
 //      enlace desde otra landing y, si el mapa tiene cero visitas, al menos
 //      dos deben venir de landings con tráfico real
@@ -88,6 +92,13 @@
 //      cada artículo que embebe el mapa («En las noticias»), para que
 //      landing ↔ noticia quede cerrado a dos saltos. Lista los artículos que
 //      fallan y sale con exit 1.
+//  18. deriva Firestore ↔ data/maps: cada documento publicado con copia local
+//      en data/maps/<slug>.geojson debe coincidir en número de features con
+//      el featureCount publicado y en su legendKey (si el local lo declara en
+//      la raíz o si sus features no llevan la clave publicada). Avisa cuando
+//      el archivo local y el documento de Firestore se han separado (p. ej.
+//      bibliotecas-barcelona: 41 puntos locales frente a 52 features antiguas
+//      en Firestore) y sale con exit 1.
 //
 // Correcciones automáticas seguras:
 //   - lang distinto de 'es' o ausente → 'es'
@@ -2578,6 +2589,7 @@ function auditMetadataHygiene(maps) {
 // que el check lista los mapas afectados y sale con exit 1.
 
 const LEGEND_MIN_DISTINCT = 3;
+const LEGEND_COVERAGE_MIN = 0.8;
 const LEGEND_CATEGORICAL_FORMATS = new Set(['category', 'text']);
 // Valor «numérico» con unidad opcional: "7,0", "45.000", "8.849 m", "-6,6 %".
 // Deliberadamente estricto: descarta fechas, nombres y descripciones con cifras.
@@ -2642,6 +2654,77 @@ function legendKeyDistinctValues(geo, legendKey) {
   return values;
 }
 
+// Cobertura de una clave de leyenda: cuántas features tienen un valor no vacío.
+function legendKeyCoverage(geo, legendKey) {
+  const features = (geo && Array.isArray(geo.features)) ? geo.features : [];
+  let covered = 0;
+  for (const feature of features) {
+    const props = feature && feature.properties;
+    if (!props || !(legendKey in props)) continue;
+    const raw = props[legendKey];
+    if (raw == null || String(raw).trim() === '') continue;
+    covered++;
+  }
+  return { total: features.length, covered, ratio: features.length ? covered / features.length : 1 };
+}
+
+// Declaración explícita de leyenda por grupo (`legendByGroup`: { grupo: clave }).
+// Devuelve null si no hay declaración; si la hay, exige que cada grupo presente
+// en las features tenga una clave y que esa clave cubra ≥80 % de sus features.
+function legendGroupCoverage(geo, legendByGroup) {
+  if (!legendByGroup || typeof legendByGroup !== 'object' || Array.isArray(legendByGroup)) return null;
+  const declarations = new Map();
+  for (const [group, rawKey] of Object.entries(legendByGroup)) {
+    const key = rawKey == null ? '' : String(rawKey).trim();
+    declarations.set(String(group).trim(), key);
+  }
+  if (!declarations.size) return null;
+
+  const features = (geo && Array.isArray(geo.features)) ? geo.features : [];
+  const groups = new Map();
+  for (const feature of features) {
+    const props = (feature && feature.properties) || {};
+    const group = String(props._manaGroupName == null ? '' : props._manaGroupName).trim();
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(props);
+  }
+
+  const issues = [];
+  const details = [];
+  let ok = true;
+  for (const [group, propsList] of groups) {
+    const label = group || '(sin grupo)';
+    if (!declarations.has(group)) {
+      ok = false;
+      issues.push(`legendByGroup sin declaración para el grupo «${label}»`);
+      details.push({ group: label, key: '', covered: 0, total: propsList.length });
+      continue;
+    }
+    const key = declarations.get(group);
+    if (!key) {
+      // Declaración explícita de grupo sin leyenda (p. ej. un límite o marco).
+      details.push({ group: label, key: '', covered: propsList.length, total: propsList.length, noLegend: true });
+      continue;
+    }
+    let covered = 0;
+    for (const props of propsList) {
+      const raw = props[key];
+      if (raw == null || String(raw).trim() === '') continue;
+      covered++;
+    }
+    const ratio = propsList.length ? covered / propsList.length : 1;
+    details.push({ group: label, key, covered, total: propsList.length, ratio });
+    if (ratio < LEGEND_COVERAGE_MIN) {
+      ok = false;
+      issues.push(
+        `legendByGroup: la clave «${key}» del grupo «${label}» solo está en ` +
+        `${covered}/${propsList.length} features (${Math.round(ratio * 100)} % < ${Math.round(LEGEND_COVERAGE_MIN * 100)} %)`
+      );
+    }
+  }
+  return { ok, issues, groups: details };
+}
+
 // Audita la coherencia de leyenda de los mapas publicados. Devuelve:
 //   - issues: líneas legibles, una por incidencia
 //   - affected: slugs con al menos una incidencia
@@ -2672,8 +2755,11 @@ function auditLegendCoherence(maps) {
     const localIssues = [];
     let distinct = 0;
     let candidates = [];
+    let coverage = { total: 0, covered: 0, ratio: 1 };
+    let groupLegend = null;
     if (geo && Array.isArray(geo.features)) {
       distinct = legendKeyDistinctValues(geo, legendKey).size;
+      coverage = legendKeyCoverage(geo, legendKey);
       if (LEGEND_CATEGORICAL_FORMATS.has(legendFormat)) {
         candidates = legendNumericCandidates(geo, legendKey);
         if (candidates.length) {
@@ -2690,11 +2776,27 @@ function auditLegendCoherence(maps) {
           `(mínimo ${LEGEND_MIN_DISTINCT})`
         );
       }
+      if (coverage.total > 0 && coverage.ratio < LEGEND_COVERAGE_MIN) {
+        groupLegend = legendGroupCoverage(geo, map.legendByGroup);
+        if (groupLegend && groupLegend.ok) {
+          // Leyenda por grupo declarada explícitamente y con cobertura completa.
+        } else if (groupLegend) {
+          localIssues.push(...groupLegend.issues);
+        } else {
+          localIssues.push(
+            `legendKey «${legendKey}» solo está en ${coverage.covered}/${coverage.total} features ` +
+            `(${Math.round(coverage.ratio * 100)} % < ${Math.round(LEGEND_COVERAGE_MIN * 100)} %)`
+          );
+        }
+      }
     }
 
     if (!legendTitle) localIssues.push(`legendTitle ausente para legendKey «${legendKey}»`);
 
-    details[map.id] = { legendKey, legendTitle, legendFormat, distinct, candidates, issues: localIssues };
+    details[map.id] = {
+      legendKey, legendTitle, legendFormat, distinct, candidates, coverage,
+      groupLegend, issues: localIssues,
+    };
     if (!localIssues.length) continue;
     affected.add(map.id);
     for (const issue of localIssues) issues.push(`${map.id}: ${issue}`);
@@ -2792,6 +2894,98 @@ function auditEncodingIntegrity(maps) {
   return { issues, affected: [...affected].sort(), details };
 }
 
+// ── Deriva Firestore ↔ data/maps (check 18) ───────────────────────
+// El GeoJSON local de data/maps/<slug>.geojson es la fuente que se publica.
+// Si Firestore sigue sirviendo un documento antiguo (p. ej. bibliotecas-
+// barcelona con 52 features cuando el local ya tiene 41 puntos separados), la
+// auditoría de leyenda del documento publicado no basta: hay que avisar de la
+// deriva entre el archivo local y el documento. Compara el número de features
+// y el legendKey publicado contra el local (declarado en la raíz o presente en
+// las features). Solo lee; no publica ni corrige.
+const DATA_MAPS_DIR_PATH = require('path').join(__dirname, '..', '..', 'data', 'maps');
+
+function auditLocalDrift(maps, options) {
+  const fsMod = require('fs');
+  const pathMod = require('path');
+  const mapsDir = (options && options.mapsDir) || DATA_MAPS_DIR_PATH;
+  const issues = [];
+  const affected = new Set();
+  const details = {};
+  const list = (Array.isArray(maps) ? maps : [])
+    .filter((m) => m && m.id)
+    .slice()
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+
+  for (const map of list) {
+    const localPath = pathMod.join(mapsDir, `${map.id}.geojson`);
+    if (!fsMod.existsSync(localPath)) continue;
+
+    let local;
+    try {
+      local = JSON.parse(fsMod.readFileSync(localPath, 'utf8'));
+    } catch (e) {
+      const issue = `local data/maps/${map.id}.geojson ilegible: ${e.message}`;
+      issues.push(`${map.id}: ${issue}`);
+      affected.add(map.id);
+      details[map.id] = { issues: [issue] };
+      continue;
+    }
+
+    const localFeatures = (local && Array.isArray(local.features)) ? local.features : [];
+    let docCount = Number(map.featureCount);
+    if (!isFinite(docCount) || map.featureCount == null || map.featureCount === '') {
+      docCount = null;
+      if (map.geojsonText) {
+        try {
+          const parsed = JSON.parse(map.geojsonText);
+          if (parsed && Array.isArray(parsed.features)) docCount = parsed.features.length;
+        } catch (_) { /* lo reporta auditMap */ }
+      }
+    }
+
+    const docKey = String(map.legendKey == null ? '' : map.legendKey).trim();
+    const localKey = String(local && local.legendKey != null ? local.legendKey : '').trim();
+    const localIssues = [];
+    let coverage = null;
+
+    if (docCount != null && localFeatures.length !== docCount) {
+      localIssues.push(
+        `local data/maps/${map.id}.geojson tiene ${localFeatures.length} features ` +
+        `y el documento publicado ${docCount}`
+      );
+    }
+
+    if (localKey && docKey && localKey !== docKey) {
+      localIssues.push(`legendKey local «${localKey}» ≠ publicado «${docKey}»`);
+    } else if (localKey && !docKey) {
+      localIssues.push(`legendKey local «${localKey}» no está declarado en el documento publicado`);
+    } else if (docKey && !localKey) {
+      coverage = legendKeyCoverage(local, docKey);
+      if (coverage.total > 0 && coverage.ratio < LEGEND_COVERAGE_MIN) {
+        localIssues.push(
+          `legendKey publicado «${docKey}» ausente en el local: ` +
+          `${coverage.covered}/${coverage.total} features ` +
+          `(${Math.round(coverage.ratio * 100)} % < ${Math.round(LEGEND_COVERAGE_MIN * 100)} %)`
+        );
+      }
+    }
+
+    details[map.id] = {
+      localFeatures: localFeatures.length,
+      docFeatures: docCount,
+      docLegendKey: docKey,
+      localLegendKey: localKey,
+      coverage,
+      issues: localIssues,
+    };
+    if (!localIssues.length) continue;
+    affected.add(map.id);
+    for (const issue of localIssues) issues.push(`${map.id}: ${issue}`);
+  }
+
+  return { issues, affected: [...affected].sort(), details };
+}
+
 // ── Main ──────────────────────────────────────────────────────────
 
 async function main() {
@@ -2853,6 +3047,7 @@ async function main() {
         legendKey: extractField(doc, 'legendKey'),
         legendTitle: extractField(doc, 'legendTitle'),
         legendFormat: extractField(doc, 'legendFormat'),
+        legendByGroup: extractField(doc, 'legendByGroup'),
         geojsonText: extractField(doc, 'geojsonText') || '',
         rawDoc: doc,
       };
@@ -3050,7 +3245,7 @@ async function main() {
   console.log('LEYENDAS | ISSUES');
   console.log('---------|-------');
   if (legendCoherence.issues.length === 0) {
-    console.log(`OK: ${Object.keys(legendCoherence.details).length} leyendas con ≥${LEGEND_MIN_DISTINCT} valores distintos, legendTitle y formato coherente`);
+    console.log(`OK: ${Object.keys(legendCoherence.details).length} leyendas con ≥${LEGEND_MIN_DISTINCT} valores distintos, cobertura ≥${Math.round(LEGEND_COVERAGE_MIN * 100)} %, legendTitle y formato coherente`);
   } else {
     for (const issue of legendCoherence.issues) console.log(`LEYENDA: ${issue}`);
   }
@@ -3077,10 +3272,30 @@ async function main() {
   }
   console.log('');
 
+  // 18. Deriva Firestore ↔ data/maps: el local no coincide con lo publicado.
+  let localDrift = null;
+  try {
+    localDrift = auditLocalDrift(published);
+  } catch (e) {
+    localDrift = {
+      issues: [`no se pudo comprobar la deriva con data/maps: ${e.message}`],
+      affected: [],
+      details: {},
+    };
+  }
+  console.log('DERIVA LOCAL | ISSUES');
+  console.log('-------------|-------');
+  if (localDrift.issues.length === 0) {
+    console.log(`OK: ${published.length} publicados sin deriva con data/maps/<slug>.geojson`);
+  } else {
+    for (const issue of localDrift.issues) console.log(`DERIVA: ${issue}`);
+  }
+  console.log('');
+
   console.log('SLUG | ISSUES');
   console.log('-----|-------');
 
-  let mapsAudited = 0, mapsOk = 0, mapsFixed = 0, mapsManual = 0, errors = seo.issues.length + coverage.issues.length + landingMeta.issues.length + internalLinks.issues.length + newsLinks.issues.length + hygieneErrors + legendCoherence.issues.length + encoding.issues.length;
+  let mapsAudited = 0, mapsOk = 0, mapsFixed = 0, mapsManual = 0, errors = seo.issues.length + coverage.issues.length + landingMeta.issues.length + internalLinks.issues.length + newsLinks.issues.length + hygieneErrors + legendCoherence.issues.length + encoding.issues.length + localDrift.issues.length;
   let popupFixedTotal = 0, popupMissingTotal = 0, paletteFixedTotal = 0;
   let pointFixedTotal = 0, pointManualTotal = 0;
   const manualList = [];
@@ -3215,6 +3430,7 @@ async function main() {
   console.log(`Higiene metadatos (check 13): ${hygiene.issues.length === 0 && hygieneErrors === 0 ? 'OK' : `${hygiene.issues.length} incidencias, ${hygieneFixed} mapa(s) corregido(s), ${hygiene.manual.length} manual(es)`}`);
   console.log(`Coherencia leyenda (check 14): ${legendCoherence.issues.length === 0 ? 'OK' : `${legendCoherence.affected.length} mapa(s) afectado(s), ${legendCoherence.issues.length} incidencia(s)`}`);
   console.log(`Codificación (check 17): ${encoding.issues.length === 0 ? 'OK' : `${encoding.affected.length} mapa(s) con U+FFFD en geojsonText`}`);
+  console.log(`Deriva local (check 18): ${localDrift.issues.length === 0 ? 'OK' : `${localDrift.affected.length} mapa(s) con deriva entre data/maps y Firestore`}`);
   console.log(`Enlaces internos (check 15): ${internalLinks.issues.length === 0 ? `OK${internalLinks.zeroView ? ` (${internalLinks.zeroView.length} con cero visitas enlazados desde landings con ≥${internalLinks.minHostViews} visitas, la portada, la galería o el índice de News)` : ''}${internalLinks.lowView && internalLinks.lowViewMax ? ` (${internalLinks.lowView.length} con ≤${internalLinks.lowViewMax} visitas enlazados desde ≥${internalLinks.lowViewMinTrafficHosts} landings con ≥${internalLinks.minHostViews} visitas)` : ''}` : `${internalLinks.orphans ? internalLinks.orphans.length : '?'} mapa(s) sin enlaces entrantes, ${internalLinks.undiscovered ? internalLinks.undiscovered.length : '?'} con cero visitas y ${internalLinks.lowViewUndiscovered ? internalLinks.lowViewUndiscovered.length : '?'} apenas vistos sin enlace desde landings con tráfico, la portada, la galería ni News`}`);
   console.log(`News ↔ landing (check 16): ${newsLinks.issues.length === 0 ? `OK (${newsLinks.articles.length} artículos con enlace a la ficha y ${newsLinks.reverseLinks || 0} enlaces inversos)` : `${newsLinks.issues.length} incidencia(s)`}`);
   console.log(`Enlaces no listados: ${sharedLinks.length === 0 ? 'OK (ninguno)' : `${sharedLinks.length} publicado(s) por URL fuera del catálogo (sin landing, OG, sitemap ni JSON-LD)`}`);
@@ -3303,14 +3519,19 @@ module.exports = {
   expandDescription,
   auditMetadataHygiene,
   LEGEND_MIN_DISTINCT,
+  LEGEND_COVERAGE_MIN,
   LEGEND_CATEGORICAL_FORMATS,
   isLegendNumericLike,
   legendNumericCandidates,
   legendKeyDistinctValues,
+  legendKeyCoverage,
+  legendGroupCoverage,
   auditLegendCoherence,
   countReplacementChars,
   findReplacementChars,
   auditEncodingIntegrity,
+  DATA_MAPS_DIR_PATH,
+  auditLocalDrift,
   REPLACEMENT_CHAR,
   parseLegendNumber,
   hexToHsl,
