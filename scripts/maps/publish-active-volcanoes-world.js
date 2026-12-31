@@ -13,7 +13,7 @@ const { getAccessToken, firestoreRequest, COLLECTION, fsStr, fsInt, fsBool, fsAr
 
 const SLUG = 'active-volcanoes-world';
 const TITLE = 'Volcanes activos del mundo';
-const DESCRIPTION = 'Volcanes activos con erupciones del Holoceno o históricas alrededor del planeta.';
+const DESCRIPTION = '86 volcanes activos en 41 países, con erupciones del Holoceno o históricas y alturas de 244 a 5.976 m. El color mide la altitud; datos del Smithsonian Global Volcanism Program (2026).';
 const DATA_SOURCE = 'Smithsonian Institution — Global Volcanism Program, Volcanoes of the World: volcanes con erupciones del Holoceno o históricas. https://volcano.si.edu';
 const DATA_DATE = '2026';
 const LEGEND_KEY = 'Altitud';

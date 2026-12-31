@@ -74,7 +74,7 @@ async function main() {
   const fields = {
     id: fsStr(SLUG), slug: fsStr(SLUG),
     title: fsStr(TITLE), name: fsStr(TITLE),
-    description: fsStr('Los 50 puertos de contenedores más transitados del mundo, cada uno en su ubicación real. China domina el ranking: 15 puertos en el continente más Hong Kong concentran buena parte del tráfico mundial, y Shanghái es el único que supera los 50 millones de TEUs al año (51,5 M), seguido de Singapur (41,1 M) y Ningbo-Zhoushan (39,3 M). El tamaño del icono crece con el tráfico anual y el color se oscurece con el puesto. Datos de Lloyd\u2019s List, «One Hundred Container Ports 2025», y del World Shipping Council, con coordenadas verificadas en Wikipedia y Wikidata.'),
+    description: fsStr('50 puertos de contenedores en 23 países: Shanghái lidera con 51,5 millones de TEUs en 2024, seguido de Singapur (41,1 M) y Ningbo-Zhoushan (39,3 M). Datos de Lloyd\u2019s List y el World Shipping Council.'),
     lang: fsStr('es'),
     featureCount: fsInt(geo.features.length),
     mapPreview: fsMap({

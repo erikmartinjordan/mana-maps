@@ -13,7 +13,7 @@ const { getAccessToken, firestoreRequest, COLLECTION, fsStr, fsInt, fsBool, fsAr
 
 const SLUG = 'highest-peaks-per-continent';
 const TITLE = 'Punto más alto de cada continente';
-const DESCRIPTION = 'La montaña más alta de cada uno de los siete continentes — el reto de las Siete Cumbres.';
+const DESCRIPTION = 'Siete cumbres, una por continente, de los 4.884 m del Puncak Jaya a los 8.849 m del Everest. El icono mide la altitud; datos de SRTM (NASA/JPL) y levantamientos oficiales de 2020.';
 const DATA_SOURCE = 'SRTM (NASA/JPL) y levantamientos topográficos oficiales de las Siete Cumbres (Everest 8.849 m, medición China-Nepal 2020)';
 const DATA_DATE = '2020';
 const LEGEND_KEY = 'Altitud';

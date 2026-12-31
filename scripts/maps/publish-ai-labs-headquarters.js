@@ -74,7 +74,7 @@ async function main() {
   const fields = {
     id: fsStr(SLUG), slug: fsStr(SLUG),
     title: fsStr(TITLE), name: fsStr(TITLE),
-    description: fsStr('Las sedes centrales de 20 laboratorios que desarrollan modelos de IA. San Francisco concentra a Anthropic, OpenAI y Perplexity; Londres a Google DeepMind y Stability AI; París a Mistral; Hangzhou a DeepSeek y Alibaba; Pekín a Baidu y Moonshot. El color indica la región y cada punto abre la empresa, la ciudad, el año de fundación y su modelo insignia. Sedes según las páginas corporativas y Wikipedia, noviembre de 2026.'),
+    description: fsStr('Los 20 laboratorios se reparten en 9 países y 14 ciudades: América suma 9 sedes y Asia 7, frente a 4 de Europa. El color marca la región; datos de páginas corporativas y Wikipedia (noviembre de 2026).'),
     lang: fsStr('es'),
     featureCount: fsInt(geo.features.length),
     mapPreview: fsMap({

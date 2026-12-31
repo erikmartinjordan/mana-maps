@@ -18,10 +18,8 @@ const LEGEND_KEY = 'Visitantes (2024–2025)';
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const DESCRIPTION =
-  'Los 40 museos más visitados del mundo, cada uno en su ubicación real. El Louvre lidera con 9 millones de visitantes, ' +
-  'pero el dato sorprendente es asiático: cinco de los diez primeros museos están en Asia (cuatro en China y uno en Corea del Sur). ' +
-  'El tamaño del icono crece con los visitantes anuales y el color se oscurece con el puesto. ' +
-  'Datos de The Art Newspaper (marzo 2026), TEA Global Experience Index 2024, la NCHA de China, el Smithsonian y ALVA.';
+  '40 museos de 16 países, con el Louvre al frente (9 millones de visitantes) y tres asiáticos entre los cuatro primeros. ' +
+  'El icono mide visitantes 2024–2025; datos de The Art Newspaper (2026) y ALVA.';
 
 const PREVIEW_EMOJI = { emoji_museum: '\uD83C\uDFDB\uFE0F' };
 

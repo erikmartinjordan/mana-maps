@@ -71,7 +71,7 @@ async function main() {
   const fields = {
     id: fsStr(SLUG), slug: fsStr(SLUG),
     title: fsStr(TITLE), name: fsStr(TITLE),
-    description: fsStr('Los 50 aeropuertos con más tráfico de pasajeros del mundo en 2025, cada uno en su ubicación real. El aeropuerto de Atlanta Hartsfield-Jackson lidera el ranking con 106,3 millones de pasajeros, seguido de Dubái (95,2 M) y Tokio-Haneda (91,7 M); Dallas-Fort Worth, Shanghái-Pudong y Chicago O’Hare completan un top muy ajustado por encima de los 84 millones. El tamaño de cada avión crece con el número de pasajeros y el mapa revela el dominio de Estados Unidos (14 aeropuertos entre los 50) y China (12), frente a la pujanza de Oriente Medio (Dubái, Doha, Estambul, Yeda). Datos de Airports Council International (ACI World).'),
+    description: fsStr('50 aeropuertos en 24 países: Atlanta lidera con 106,3 millones de pasajeros en 2025, por delante de Dubái (95,2 M) y Tokio-Haneda (91,7 M). Datos de Airports Council International (ACI World).'),
     lang: fsStr('es'),
     featureCount: fsInt(geo.features.length),
     mapPreview: fsMap({
