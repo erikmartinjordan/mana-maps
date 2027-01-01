@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { buildReport } = require('../../scripts/tools/monthly-report-metrics');
 
@@ -141,6 +143,63 @@ test('a published News article emits the event from its embedded map links', asy
     lang: 'es',
     matchesArticle: true,
   });
+});
+
+test('a real click on a published article map link persists article_map_click through the REST fallback', async ({ page }) => {
+  // La prueba anterior sustituye window.trackEvent y aborta Firestore, así que
+  // no cubre el emisor real. Esta hace clic con tracking.js de verdad, navega a
+  // la landing y comprueba que el POST keepalive a `events` lleva el payload.
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (init && init.method === 'POST' &&
+          /firestore\.googleapis\.com/.test(url) && /\/documents\/events/.test(url)) {
+        try {
+          const list = JSON.parse(sessionStorage.getItem('__manaDiagPosts') || '[]');
+          list.push({ url: url, keepalive: init.keepalive === true, body: init.body });
+          sessionStorage.setItem('__manaDiagPosts', JSON.stringify(list));
+        } catch (e) {}
+      }
+      return realFetch(input, init);
+    };
+  });
+  await page.route(/^https:\/\/ipwho\.is\//, (route) => route.abort());
+  await page.route(/^https:\/\/firestore\.googleapis\.com\//, (route) => {
+    if (route.request().method() === 'POST') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"name":"projects/demo/databases/(default)/documents/events/1"}' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+
+  await page.goto('/news/anthropic-bolsa-millones-sin-internet/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => typeof window.trackEvent)).toBe('function');
+  await Promise.all([
+    page.waitForURL(/\/gallery\/internet-users-world\//),
+    page.locator('.map-help a[href="/gallery/internet-users-world/"]').click(),
+  ]);
+
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('__manaDiagPosts') || '[]').length)).toBeGreaterThan(0);
+  const posts = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__manaDiagPosts') || '[]'));
+  const click = posts.find((p) => p.body && p.body.includes('"article_map_click"'));
+  expect(click).toBeTruthy();
+  expect(click.keepalive).toBe(true);
+  const body = JSON.parse(click.body);
+  expect(body.fields.name.stringValue).toBe('article_map_click');
+  const params = body.fields.params.mapValue.fields;
+  expect(params.slug.stringValue).toBe('anthropic-bolsa-millones-sin-internet');
+  expect(params.placement.stringValue).toBe('map_embed');
+  expect(params.target.stringValue).toBe('internet-users-world');
+  expect(params.kind.stringValue).toBe('landing');
+});
+
+test('firestore rules keep anonymous writes to events open', () => {
+  // Si las reglas cierran `events` a escrituras anónimas, el fallback REST de
+  // tracking.js recibe permission-denied y los eventos dejan de persistir.
+  const rules = fs.readFileSync(path.join(__dirname, '..', '..', 'firestore.rules'), 'utf8');
+  const block = rules.match(/match \/events\/\{doc\}\s*\{([\s\S]*?)\}/);
+  expect(block).toBeTruthy();
+  expect(block[1]).toMatch(/allow\s+read\s*,\s*write:\s*if\s+true\s*;/);
 });
 
 test('monthly report turns article_map_click into article → map conversion', () => {
