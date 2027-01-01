@@ -1289,6 +1289,21 @@ test('area-with-point detection ignores point entities that cite an area toponym
   expect(isAreaEntityName('Puerto Rico')).toBe(true);
 });
 
+// Regresión del falso positivo «Salt Lake Stadium»: el sufijo de instalación
+// puntual (stadium/estadio/arena/pabellón/coliseo) manda sobre el topónimo de
+// área que aparece antes en el nombre; las áreas reales siguen detectándose.
+test('area-with-point detection ignores point facilities whose name contains an area toponym', () => {
+  expect(isAreaEntityName('Salt Lake Stadium')).toBe(false);
+  expect(isAreaEntityName('Salt Lake Stadium (Calcuta)')).toBe(false);
+  expect(isAreaEntityName('Estadio del Lago')).toBe(false);
+  expect(isAreaEntityName('Lake Arena')).toBe(false);
+  expect(isAreaEntityName('Pabellón de los Lagos')).toBe(false);
+  expect(isAreaEntityName('Coliseo del Mar')).toBe(false);
+  expect(isAreaEntityName('Lago Salado')).toBe(true);
+  expect(isAreaEntityName('Los Lagos de Plitvice')).toBe(true);
+  expect(isAreaEntityName('Arena de Islas')).toBe(false);
+});
+
 // Regresión del check 14: coherencia de leyenda. La leyenda del mapa destacado
 // necesita un legendKey con ≥3 valores distintos, un legendTitle y un formato
 // que no sea categórico cuando el mapa ya tiene una clave numérica con rango

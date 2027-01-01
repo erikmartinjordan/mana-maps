@@ -859,8 +859,19 @@ const POINT_ENTITY_PREFIX_RE = new RegExp(
     'presas?|dams?|central(?:es)?|' +
     'puertos?|ports?|aeropuertos?|airports?|' +
     'volc[aá]n|volcanes|volcanoes?|' +
-    'cumbre|cumbres|summits?' +
+    'cumbre|cumbres|summits?|' +
+    'estadios?|stadiums?|arenas?|pabell[oó]n|pabellones|coliseos?' +
   ')\\b', 'i');
+
+// Nombres que terminan en una instalación puntual real: «Salt Lake Stadium»
+// (Calcuta) es un estadio, no un área; «Lake» aquí es topónimo, no una
+// entidad-área. Se admite una coletilla entre paréntesis al final
+// («Stadium (Calcuta)»).
+const POINT_ENTITY_SUFFIX_RE = new RegExp(
+  '\\b(?:' +
+    'stadiums?|estadios?|arenas?|pabell[oó]n(?:es)?|coliseos?|' +
+    'stade|stadion|pavilions?' +
+  ')\\b(?:\\s*\\([^)]*\\))?\\s*$', 'i');
 
 // Homónimos de área que empiezan por una entidad puntual: «Puerto Rico» es un
 // territorio, no una instalación portuaria.
@@ -876,6 +887,7 @@ function isAreaEntityName(name) {
   if (AREA_ENTITY_NAME_EXCEPTIONS.has(first)) return false;
   if (AREA_ENTITY_NAME_PREFIX_GUARDS.test(trimmed)) return true;
   if (POINT_ENTITY_PREFIX_RE.test(trimmed)) return false;
+  if (POINT_ENTITY_SUFFIX_RE.test(trimmed)) return false;
   return AREA_ENTITY_NAME_RE.test(name);
 }
 
