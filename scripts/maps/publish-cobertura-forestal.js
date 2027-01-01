@@ -302,7 +302,7 @@ async function main() {
     id: fsStr(SLUG), slug: fsStr(SLUG),
     title: fsStr('Cobertura forestal por país'),
     name: fsStr('Cobertura forestal por país'),
-    description: fsStr('Mapa coroplético mundial de la cobertura forestal por país con datos de la FAO Global Forest Resources Assessment (vía Banco Mundial). Muestra el porcentaje de superficie terrestre cubierta por bosques en 180 países, desde Surinam (94,4%) hasta Egipto y Catar (0,0%).'),
+    description: fsStr('Mapa coroplético de la cobertura forestal por país (FAO FRA 2023, Banco Mundial): Surinam lidera con el 94,4 % de su superficie cubierta de bosque, Gabón el 91,2 %; Egipto y Catar, en el 0 %.'),
     lang: fsStr('es'),
     featureCount: fsInt(geo.features.length),
     mapPreview: fsMap({

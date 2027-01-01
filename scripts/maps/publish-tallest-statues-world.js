@@ -13,7 +13,7 @@ const { getAccessToken, firestoreRequest, COLLECTION, fsStr, fsInt, fsBool, fsAr
 
 const SLUG = 'tallest-statues-world';
 const TITLE = 'Las estatuas más altas del mundo';
-const DESCRIPTION = 'Las estatuas más altas del mundo: 16 están en Asia y la mayor, la Estatua de la Unidad (182 m), casi duplica a la Estatua de la Libertad.';
+const DESCRIPTION = 'Las 17 estatuas más altas del mundo, de 76 a 182 m: 16 están en Asia y solo una en Europa. La Estatua de la Unidad (India, 182 m) saca 54 m al Buda del Templo de Primavera (China, 128 m).';
 const DATA_SOURCE = 'Wikipedia — List of tallest statues (consultado 30-10-2026), con datos de Guinness World Records y fichas oficiales de cada monumento.';
 const DATA_DATE = '2026-10-30';
 const LEGEND_KEY = 'Altura';
