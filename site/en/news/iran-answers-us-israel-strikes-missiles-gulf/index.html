@@ -162,6 +162,69 @@
   .article-illustration{margin:26px 0 30px;display:flex;flex-direction:column;align-items:center;gap:8px}
   .article-illustration img{width:min(100%,560px);height:auto;display:block}
   .article-illustration figcaption{font-size:12px;color:var(--muted);text-align:center;max-width:560px}
+
+  .atk-map-card{margin:26px 0 34px;border:1px solid var(--line);border-radius:24px;background:var(--panel);padding:18px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+  .atk-map-card .atk-title{margin:0 0 8px;font-size:22px;line-height:1.2;letter-spacing:-.02em;color:var(--bright)}
+  .atk-intro{margin:0 0 14px;font-size:14px;line-height:1.55;color:var(--copy)}
+  .atk-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+  .atk-filter{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 12px;font:600 12px/1 'DM Sans',sans-serif;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+  .atk-filter:hover{border-color:rgba(255,255,255,.24);color:var(--bright)}
+  .atk-filter[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#171719}
+  .atk-filter[aria-pressed="true"] .atk-key--effects{border-color:#171719}
+  .atk-key{width:10px;height:10px;flex:0 0 10px;display:inline-block;margin-top:2px}
+  .atk-key--all{border-radius:50%;background:linear-gradient(135deg,var(--accent) 0 50%,#f0edf4 50% 100%)}
+  .atk-key--strikes{border-radius:50%;background:var(--accent)}
+  .atk-key--claims{background:#f0edf4;transform:rotate(45deg) scale(.82)}
+  .atk-key--effects{border-radius:50%;border:2px solid #d9d5e1;background:transparent}
+  .atk-stage{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#080909}
+  .atk-svg{display:block;width:100%;height:auto;background:radial-gradient(120% 100% at 55% 45%,#111213 0%,#080909 78%)}
+  .atk-svg.is-zoomed{cursor:grab;touch-action:none}
+  .atk-svg.is-zoomed:active{cursor:grabbing}
+  .atk-country{fill:#17191a;stroke:rgba(255,255,255,.16);stroke-width:.75;stroke-linejoin:round}
+  .atk-country--focus{fill:rgba(232,184,109,.09);stroke:rgba(232,184,109,.42)}
+  .atk-label{fill:rgba(240,237,244,.42);font:600 8.5px 'DM Sans',sans-serif;letter-spacing:.1em;text-anchor:middle;pointer-events:none;user-select:none}
+  .atk-sealabel{fill:rgba(240,237,244,.22);font:italic 500 9px 'DM Sans',sans-serif;letter-spacing:.04em;text-anchor:middle;pointer-events:none;user-select:none}
+  .atk-leader{stroke:rgba(255,255,255,.32);stroke-width:.8;pointer-events:none}
+  .atk-anchor{stroke:#080909;stroke-width:.8}
+  .atk-anchor--strikes{fill:var(--accent)}
+  .atk-anchor--claims{fill:#f0edf4}
+  .atk-anchor--effects{fill:#d9d5e1}
+  .atk-marker{cursor:pointer;outline:none}
+  .atk-marker.is-hidden{display:none}
+  .atk-halo{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.2;opacity:0}
+  .atk-marker:hover .atk-halo,.atk-marker:focus-visible .atk-halo,.atk-marker.is-selected .atk-halo{opacity:1}
+  .atk-marker.is-selected .atk-halo{stroke:var(--accent);stroke-width:1.8}
+  .atk-shape{stroke:#080909;stroke-width:1.4;transition:transform .12s ease}
+  .atk-marker:hover .atk-shape,.atk-marker:focus-visible .atk-shape,.atk-marker.is-selected .atk-shape{transform:scale(1.25)}
+  .atk-shape--strikes{fill:var(--accent)}
+  .atk-shape--claims{fill:#f0edf4}
+  .atk-shape--effects{fill:#080909;stroke:#d9d5e1;stroke-width:2}
+  .atk-zoom{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:4px}
+  .atk-zoom button{width:30px;height:30px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(8,9,9,.82);color:var(--bright);font:600 16px/1 'DM Sans',sans-serif;cursor:pointer;display:grid;place-items:center;padding:0}
+  .atk-zoom button:hover{border-color:var(--accent);color:var(--accent)}
+  .atk-zoom button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .atk-info{margin:12px 0 0;border:1px solid var(--line);border-radius:16px;background:var(--panel-2);padding:14px 16px;min-height:108px}
+  .atk-info-cat{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--quiet)}
+  .atk-info-title{margin:0 0 6px;font-size:17px;line-height:1.25;color:var(--bright);letter-spacing:-.01em}
+  .atk-info-text{margin:0 0 8px;font-size:14px;line-height:1.55;color:var(--copy)}
+  .atk-info-src{margin:0;font:400 11px/1.4 'Courier Prime',monospace;color:var(--quiet)}
+  .atk-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;margin:16px 0 0}
+  .atk-group.is-hidden{display:none}
+  .atk-group-title{margin:0 0 6px;font-size:12px;line-height:1.3;letter-spacing:0;color:var(--bright);font-weight:700}
+  .atk-count{display:inline-block;margin-left:3px;font-size:10px;color:var(--quiet);font-weight:500}
+  .atk-items{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .atk-item{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--ink);border-radius:9px;padding:5px 7px;font:500 12px/1.35 'DM Sans',sans-serif;cursor:pointer}
+  .atk-item:hover{background:rgba(255,255,255,.045);color:var(--bright)}
+  .atk-item.is-active{border-color:rgba(232,184,109,.42);background:rgba(232,184,109,.09);color:var(--bright)}
+  .atk-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .atk-note{margin:14px 0 0;font:400 11px/1.5 'Courier Prime',monospace;color:var(--quiet)}
+  @media(max-width:700px){
+    .atk-map-card{padding:12px;border-radius:18px}
+    .atk-stage{border-radius:14px}
+    .atk-groups{grid-template-columns:1fr;gap:12px}
+    .atk-info{padding:12px}
+  }
+
 </style>
   <link rel="stylesheet" href="/css/site-footer.css">
   <link rel="stylesheet" href="/css/site-navbar.css">
@@ -236,6 +299,156 @@
         <p>Iran's Red Crescent reported air strikes in more than 27 of the country's 31 provinces, with at least ten dead in the first toll reported by EFE, including three minors. Emergency services in Tehran province later put the number of children killed at six, according to remarks reported by Middle East Eye. Iran closed its airspace and health authorities placed hospitals on alert.</p>
 
         <p>In response, the Revolutionary Guard claimed to have hit Israel's defence ministry and the Palmahim and Haifa bases, as well as US positions in the United Arab Emirates, Qatar, Kuwait and Saudi Arabia. The claims are military statements without independent verification. Saudi defences intercepted five missiles aimed at Al-Kharj; Qatar said it was responding to “hostile air attacks”; Jordan shot down seven; Bahrain, Kuwait and Oman also reported alerts or debris. In Dubai, debris from an interception fell on a building in Nad Al Sheba, killing an Indian national and wounding twelve people, according to the Dubai media office cited by Al Jazeera.</p>
+
+        <section class="atk-map-card" id="atk-map" aria-labelledby="atk-title">
+          <h2 class="atk-title" id="atk-title">Where the attacks have been reported</h2>
+          <p class="atk-intro">Approximate locations of confirmed or attributed US and Israeli attacks in Iran, of targets Iran's Revolutionary Guard claims to have hit, and of interceptions or debris reported across the region. Select a point or a place in the list for details and its source.</p>
+          <div class="atk-filters" role="group" aria-label="Filter map points"><button type="button" class="atk-filter" data-cat="all" aria-pressed="true"><span class="atk-key atk-key--all" aria-hidden="true"></span>All</button><button type="button" class="atk-filter" data-cat="strikes" aria-pressed="false"><span class="atk-key atk-key--strikes" aria-hidden="true"></span>Attacks in Iran</button><button type="button" class="atk-filter" data-cat="claims" aria-pressed="false"><span class="atk-key atk-key--claims" aria-hidden="true"></span>Claimed targets</button><button type="button" class="atk-filter" data-cat="effects" aria-pressed="false"><span class="atk-key atk-key--effects" aria-hidden="true"></span>Effects and alerts</button></div>
+          <div class="atk-stage">
+            <div class="atk-zoom" role="group" aria-label="Zoom controls">
+              <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+              <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out">−</button>
+              <button type="button" data-zoom="reset" aria-label="Reset zoom" title="Reset zoom">↺</button>
+            </div>
+            <svg class="atk-svg" viewBox="0 0 760 560" role="img" aria-label="Map of Iran and the Middle East with the attack and response locations"><g class="atk-map-layer"><path class="atk-country" d="M371.8,245.7L375.1,253.7L373.7,257.6L378.8,271L367.8,271.3L364,263.1L350.3,261.3L361.5,244.3Z"/><path class="atk-country" d="M412.5,317.2L411.9,318.4L411.4,318.1L410.3,315.7L410.7,314.2L410,311.9L410.3,311.2L411.7,310.9Z"/><path class="atk-country" d="M415.6,336.5L414.5,324.1L418.7,315L423,313.3L427.6,318.6L427.9,328.5L424.5,338.5L420.2,339.7Z"/><path class="atk-country" d="M180.5,202.3L183.1,196.5L200.2,203.8L230.4,184.2L236.7,206.5L233.6,209.2L202.8,218.3L218.2,236.3L213.2,239.3L210.5,245.4L198.8,247.7L195.1,254.1L188.5,259.5L171.4,256.7L170.8,254.2L178.5,225.7L178.2,218.7L180.5,213.4Z"/><path class="atk-country" d="M183.1,196.5L180.5,202.3L174.8,199.8L171.6,211.8L175.6,214L171.6,216.3L170.9,221.2L178.2,218.7L178.5,225.7L170.8,254.2L169.3,249.6L160.8,223.5L165.2,217.6L164.2,216.5L168.2,208.2L171.4,194.3L173.6,189.7L174,189.5L179.1,189.5L180.5,186.4L184.7,186L185,193.5L182.8,196.3Z"/><path class="atk-country" d="M184.7,186L180.5,186.4L179.1,189.5L174,189.5L179.4,174.4L187.1,161.3L187.4,160.7L194.4,161.7L196.8,169L188.5,176Z"/><path class="atk-country" d="M322.5,112.6L315.1,115.9L309.8,110.9L291.9,108.4L285.3,111.5L267.7,114.5L259.4,114.2L241.7,121.3L229,121.5L220.9,117.8L203.9,123.2L198.8,119.4L198.1,130.1L193.9,134.3L189.7,138.5L184,129.9L189.9,122.6L180.5,124.2L167.6,119.8L157.1,130.9L133.7,133L121.2,122.8L104.5,122.1L101,130.1L90.4,132.4L75.4,122.1L58.6,122.4L49.5,103.3L38.3,92.4L45.7,77L36,67.6L53.1,48.4L76.8,47.5L83.3,32.1L112.7,34.7L131.2,21.4L149.1,15.6L174.6,15.2L201.4,29.6L223.6,37.6L241.5,34.5L254.8,36.4L272.9,25.5L289.4,24.7L304.2,34.7L306.8,41.9L305.4,51.8L316.8,56.6L322.8,62.7L312.4,68.2L317.1,91L314.2,97.1ZM35.2,19.5L50.9,13.1L64.2,15.8L66,23.9L79.4,30.4L76.7,35.5L58.3,36.6L51.7,42.9L38.9,53.8L34,44.3L34.3,40.2L37.8,37.8L42.6,25.1Z"/><path class="atk-country" d="M427.4,345L430.2,344.3L430.7,348.8L442.9,346.1L455.5,346.7L464.9,347.2L496.6,314.2L499.5,320.2L501.7,333.6L493.8,333.6L492.5,344.6L495.2,347L488.3,350.4L488.3,357.3L483.7,364.1L483.4,370.8L480.3,374.3L433.9,366L428.1,349Z"/><path class="atk-country" d="M171.4,256.7L188.5,259.5L195.1,254.1L198.8,247.7L210.5,245.4L213.2,239.3L218.2,236.3L202.8,218.3L233.6,209.2L236.7,206.5L255.2,211.4L278.2,224.1L321.6,259.9L350.3,261.3L364,263.1L367.8,271.3L378.8,271L384.8,286L392.3,290L394.9,296.1L405.4,303.3L406.3,310.4L404.8,316.2L406.8,321.9L411.3,326.6L413.3,332.3L415.6,336.5L420.2,339.7L424.5,338.5L433.9,366L480.3,374.3L483.4,370.8L490.5,382.7L480.1,415.7L433.9,432L389.6,438.2L375.1,445.5L364.1,462.5L356.9,465.2L353,459.9L347.2,460.7L332.2,459.1L329.5,457.5L311.6,457.8L307.4,459.2L301.1,455.1L297.1,463L298.7,469.7L291.9,474.9L289.9,468.1L285.3,463.1L284,456.8L276,451L267.8,437.4L263.5,424L252.9,412.9L246,410.1L235.8,394.4L234,382.8L234.7,373L225.8,354.4L218.5,347.8L210.2,344.3L205.1,334.6L206.1,330.9L201.8,322L197.3,318.1L191.3,305.4L181.9,291.4L174,279.6L166.3,279.6Z"/><path class="atk-country" d="M483.4,370.8L483.7,364.1L488.3,357.3L488.3,350.4L495.2,347L492.5,344.6L493.8,333.6L501.7,333.6L508.6,345.1L517.1,351.2L528.5,353.4L537.6,356.4L544.5,366.2L548.7,371.7L554.2,373.8L554.2,377.5L548.5,387.5L546.1,392.1L539.6,397.4L533.9,408.6L526.8,407.8L523.7,411.7L521.3,419.9L523.1,430.9L521.6,433L514.5,432.8L504.9,439L503.4,446.8L499.9,450.2L490.3,450.2L484.3,454.2L484.3,460.7L476.9,465.2L468.4,463.8L458.1,469.1L451,470L445.9,458.8L433.9,432L480.1,415.7L490.5,382.7ZM499.5,320.2L496.6,314.2L501.1,308.3L503.1,309.9L501.6,316.9Z"/><path class="atk-country atk-country--focus" d="M381.1,246.6L372.5,237.4L372.3,227.7L367.5,227.9L370,214.7L362,200.9L343.2,190.8L332.6,173.2L336.1,158.7L343.8,152.3L342.7,141.1L332.6,135.4L322.5,112.6L314.2,97.1L317.1,91L312.4,68.2L322.8,62.7L325.3,70L333.2,79.4L343.6,81.9L349.3,81.3L367.5,66.6L373.2,65.3L377.8,71L372.5,81L382,91.2L385.9,90.2L390.8,104.7L405.4,108.7L416,118.4L437.9,121.7L462.1,116.5L463.5,112L477.1,108.4L488,97.3L498.3,97.7L505.1,94.1L516,95.9L533.1,105.8L545.3,108L563,124.9L574.4,125.7L575.8,141.7L569.5,165.2L565.3,178.6L572,181.4L565.5,191.5L570.4,206.2L571.6,217.6L583.4,220.7L584.6,232.2L570.6,248.4L578.3,257.8L584.4,268.4L599.2,276.1L599.7,291.4L606.9,294.2L608.3,302.1L586,311.1L580.3,330.9L551.3,325.8L534.5,321.9L517.1,319.6L510.5,298.5L503.1,295.6L491.2,298.7L475.8,306.9L456.9,301.3L441.3,287.9L426.5,282.9L416.2,266.4L405,242.7L396.6,245.6L386.8,239.7Z"/><path class="atk-country" d="M183.1,196.5L182.8,196.3L185,193.5L184.7,186L188.5,176L196.8,169L194.4,161.7L187.4,160.7L186,146.3L189.7,138.5L193.9,134.3L198.1,130.1L198.8,119.4L203.9,123.2L220.9,117.8L229,121.5L241.7,121.3L259.4,114.2L267.7,114.5L285.3,111.5L277.4,123.4L268.9,128.2L270.3,142.1L264.6,164.9L230.4,184.2L200.2,203.8Z"/><path class="atk-country" d="M236.7,206.5L230.4,184.2L264.6,164.9L270.3,142.1L268.9,128.2L277.4,123.4L285.3,111.5L291.9,108.4L309.8,110.9L315.1,115.9L322.5,112.6L332.6,135.4L342.7,141.1L343.8,152.3L336.1,158.7L332.6,173.2L343.2,190.8L362,200.9L370,214.7L367.5,227.9L372.3,227.7L372.5,237.4L381.1,246.6L371.8,245.7L361.5,244.3L350.3,261.3L321.6,259.9L278.2,224.1L255.2,211.4Z"/><path class="atk-country" d="M137.1,151.4L140,152.3L144.1,150.8L147.1,151L148.3,152.1L148.6,154L154.6,152.3L156.2,152.9L156.6,154.4L140.9,162.1L133.4,159.6L129.8,152.1Z"/><path class="atk-country" d="M349.3,81.3L343.6,81.9L337.5,70.4L337.5,67.4L330.7,67.4L326.1,62L322.8,62.7L316.8,56.6L305.4,51.8L306.8,41.9L304.2,34.7L325.6,31.5L328.9,36.8L334.7,40.4L331.6,45.5L339.8,52.4L335.5,58.8L341.9,64.3L348.9,67.6Z"/><path class="atk-country" d="M248.4,-14L250.3,-16.5L263.2,-12.9L285.9,-9.5L307,0.6L309.6,4.5L319,1.2L333.3,5.6L338.1,14.1L347.6,18.9L343.8,21.8L351.3,32.9L349.2,35.3L340.9,34.1L329.5,28.2L325.6,31.5L304.2,34.7L289.4,24.7L272.9,25.5L275.2,16.8L271.4,2.5L262.6,-5.1L254,-7.6Z"/><path class="atk-country" d="M347.6,18.9L352.1,19.5L362.6,32.1L369.5,33.5L372.1,28.2L381.2,19.9L389.4,30.8L397.3,45.3L404.3,46.1L409.1,51.6L396.5,53.2L393.9,68.8L391.1,75.8L385.5,80.4L385.9,90.2L382,91.2L372.5,81L377.8,71L373.2,65.3L367.5,66.6L349.3,81.3L348.9,67.6L341.9,64.3L335.5,58.8L339.8,52.4L331.6,45.5L334.7,40.4L328.9,36.8L325.6,31.5L329.5,28.2L340.9,34.1L349.2,35.3L351.3,32.9L343.8,21.8ZM343.6,81.9L333.2,79.4L325.3,70L322.8,62.7L326.1,62L330.7,67.4L337.5,67.4L337.5,70.4Z"/><path class="atk-country" d="M441.6,20.6L448.4,13.5L466,9.3L476.4,15.2L487.2,31.3L495.1,30.2L512.5,30L509.9,19.5L523.1,12.5L536.1,0.4L556.9,11.4L558.4,27.8L564.4,32.1L581,31L586.1,34.9L593.7,55.8L611.4,69.6L621.4,79L637.6,88.6L658.1,97.1L657.6,108.9L653,108.4L645.7,103.1L643.3,109.9L630.3,113.8L627.3,129.2L618.5,134.9L606.3,137.7L603.1,146.4L591.5,148.9L575.8,141.7L574.4,125.7L563,124.9L545.3,108L533.1,105.8L516,95.9L505.1,94.1L498.3,97.7L488,97.3L477.1,108.4L463.5,112L460.7,98.2L462.9,77.8L450.9,71L454.9,57.2L444.5,56.2L448.1,39L462.6,44.1L476.1,37.6L464.9,25.3L460.4,13.5L448.1,18.7L446.4,33.7Z"/><path class="atk-country" d="M200.8,382.7L18,382.7L18,320.7L18,258.8L13.3,244.7L17.4,233.6L14.9,225.9L20.4,217.2L41.1,216.9L78.2,229.8L90.1,224.1L96.5,219L110.1,217.4L121,219.7L125.2,228.8L128.7,222.8L141.1,227.1L153.1,228L160.8,223.5L169.3,249.6L170.8,254.2L166.5,261.3L163.2,274.7L158.9,283.7L155.4,286.7L150.3,281.1L143.4,273.3L132.3,248L130.7,249.6L137.1,268.2L146.6,285.8L158.2,312.8L163.9,322L168.9,331.7L182.7,350.4L179.6,353.4L180.2,364.3L198.1,379.3Z"/><path class="atk-country" d="M832,144.7L817.1,160.6L800,163.4L776.5,158.7L769,166.7L774.4,183.1L779.8,195.6L792.3,204.5L779.2,215L779.3,227.9L764.4,245.7L754.7,263.8L738.6,282.2L720.8,280.8L703.7,299L713.8,306.8L715.5,320L724.2,328.5L727.2,343.1L693.4,343.1L683.2,354.4L671.8,350.2L667.3,338L655.3,324.9L627,328.2L602,328.5L580.3,330.9L586,311.1L608.3,302.1L606.9,294.2L599.7,291.4L599.2,276.1L584.4,268.4L578.3,257.8L570.6,248.4L596.4,257.4L611.9,254.8L621.1,257.1L624.2,253.2L635,254.8L655,247.3L655.5,232.2L664.1,222.1L675.5,222.1L677.2,217L689,214.7L694.7,216.3L700.7,211.2L699.8,200.3L706.4,189.1L716.2,184.5L710.1,172.3L724.8,172.9L729.1,166.2L728.5,159.1L736,151.2L734.3,141.7L730.6,133.7L739.7,125.3L756.2,121.3L773.9,119L781.8,115.5L790.7,113.4L802.1,122.3L806.6,137Z"/><path class="atk-country" d="M433.9,432L445.9,458.8L451,470L439.9,474.4L436.8,481.4L436.5,486.9L421.1,493.6L396.5,501.1L382.8,512.4L376,513.2L371.4,512.2L362.3,518.9L352.6,521.9L339.6,522.7L335.8,523.6L332.4,527.7L328.2,529L325.9,533L318.2,532.6L313.4,534.7L302.7,533.9L298.7,524.7L299.1,516L296.7,511.4L293.6,499.7L289.1,493.1L292.3,492.3L290.6,485L292.5,481.9L291.9,474.9L298.7,469.7L297.1,463L301.1,455.1L307.4,459.2L311.6,457.8L329.5,457.5L332.2,459.1L347.2,460.7L353,459.9L356.9,465.2L364.1,462.5L375.1,445.5L389.6,438.2Z"/><path class="atk-country" d="M657.6,108.9L666.2,108.9L677.8,113.2L682.6,115.5L693.7,109.3L698.9,113L703.8,104.1L713.1,104.5L715.4,101.6L717.1,93.7L723.7,86.9L732,91.4L730.3,97.5L734.9,98.2L733.6,114.5L739.6,120.9L745,116.9L751.9,114.9L761.4,106.2L772.1,107.8L787.9,107.8L790.7,113.4L781.8,115.5L773.9,119L756.2,121.3L739.7,125.3L730.6,133.7L734.3,141.7L736,151.2L728.5,159.1L729.1,166.2L724.8,172.9L710.1,172.3L716.2,184.5L706.4,189.1L699.8,200.3L700.7,211.2L694.7,216.3L689,214.7L677.2,217L675.5,222.1L664.1,222.1L655.5,232.2L655,247.3L635,254.8L624.2,253.2L621.1,257.1L611.9,254.8L596.4,257.4L570.6,248.4L584.6,232.2L583.4,220.7L571.6,217.6L570.4,206.2L565.5,191.5L572,181.4L565.3,178.6L569.5,165.2L575.8,141.7L591.5,148.9L603.1,146.4L606.3,137.7L618.5,134.9L627.3,129.2L630.3,113.8L643.3,109.9L645.7,103.1L653,108.4Z"/><text class="atk-sealabel" x="133.5" y="172.7">Mediterranean Sea</text><text class="atk-sealabel" x="413.9" y="90.6">Caspian Sea</text><text class="atk-sealabel" x="421.6" y="292.8">Persian Gulf</text><text class="atk-sealabel" x="535.6" y="345.8">Gulf of Oman</text><text class="atk-sealabel" x="215.2" y="399.2">Red Sea</text><text class="atk-label" x="474" y="196.7">IRAN</text><text class="atk-label" x="306.1" y="191.2">IRAQ</text><text class="atk-label" x="227.5" y="154">SYRIA</text><text class="atk-label" x="172" y="76.8">TURKEY</text><text class="atk-label" x="141.2" y="280.6">EGYPT</text><text class="atk-label" x="327.6" y="352.6">SAUDI ARABIA</text><text class="atk-label" x="364.6" y="488.5">YEMEN</text><text class="atk-label" x="501.7" y="402.5">OMAN</text><text class="atk-label" x="474" y="362.6">UAE</text><text class="atk-label" x="421.6" y="331.4">QATAR</text><text class="atk-label" x="410.5" y="305.7">BAHRAIN</text><text class="atk-label" x="363.1" y="248">KUWAIT</text><text class="atk-label" x="196.7" y="225.7">JORDAN</text><text class="atk-label" x="182" y="177.3">LEBANON</text><text class="atk-label" x="144.3" y="152.1">CYPRUS</text><text class="atk-label" x="369.2" y="47.8">AZERBAIJAN</text><text class="atk-label" x="324.5" y="49.8">ARMENIA</text><text class="atk-label" x="541.8" y="70.8">TURKMENISTAN</text><text class="atk-label" x="621.9" y="167.1">AFGHANISTAN</text><text class="atk-label" x="624.9" y="273.6">PAKISTAN</text><line class="atk-leader" x1="418.5" y1="156.2" x2="431.5" y2="152.2"/><circle class="atk-anchor atk-anchor--strikes" cx="418.5" cy="156.2" r="1.9"/><g class="atk-marker atk-marker--strikes" data-id="fordow" data-cat="strikes" data-x="431.5" data-y="152.2" transform="translate(431.5 152.2)" tabindex="0" role="button" aria-label="Fordow (Qom): Iran's Atomic Energy Organisation confirmed the strike on the enrichment facility. It said it found no risk of radioactive contamination, and the IAEA asked for information."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="qom" data-cat="strikes" data-x="416.6" data-y="160.7" transform="translate(416.6 160.7)" tabindex="0" role="button" aria-label="Qom: Explosions in the province that contains Fordow; Iran's Red Crescent reported air strikes in more than 27 of the country's 31 provinces."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="tehran" data-cat="strikes" data-x="424.5" data-y="141" transform="translate(424.5 141)" tabindex="0" role="button" aria-label="Tehran: Explosions in the capital and air strikes across the province. Emergency services in Tehran reported at least six children killed."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><line class="atk-leader" x1="417.6" y1="138.1" x2="416.6" y2="130.1"/><circle class="atk-anchor atk-anchor--strikes" cx="417.6" cy="138.1" r="1.9"/><g class="atk-marker atk-marker--strikes" data-id="karaj" data-cat="strikes" data-x="416.6" data-y="130.1" transform="translate(416.6 130.1)" tabindex="0" role="button" aria-label="Karaj: Explosions reported west of Tehran during the wave of strikes."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="isfahan" data-cat="strikes" data-x="428.8" data-y="197.5" transform="translate(428.8 197.5)" tabindex="0" role="button" aria-label="Isfahan: Explosions reported in the province; officials did not confirm strikes on the Isfahan nuclear complex."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="mashhad" data-cat="strikes" data-x="551.3" data-y="130.1" transform="translate(551.3 130.1)" tabindex="0" role="button" aria-label="Mashhad: Explosions reported in the north-eastern city during the first wave of strikes."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="tabriz" data-cat="strikes" data-x="345.7" data-y="94.6" transform="translate(345.7 94.6)" tabindex="0" role="button" aria-label="Tabriz: Strikes on the Marzdaran residential district and a military zone on Hafez Street; three dead according to the provincial crisis authority."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="bandar-abbas" data-cat="strikes" data-x="499.6" data-y="294.8" transform="translate(499.6 294.8)" tabindex="0" role="button" aria-label="Bandar Abbas: Strike on a residential area with fatalities, including minors, according to EFE and Middle East Eye."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--strikes" data-id="fars" data-cat="strikes" data-x="457" data-y="263.1" transform="translate(457 263.1)" tabindex="0" role="button" aria-label="Fars province: Iranian officials cited by Middle East Eye reported 13 killed in the province."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--strikes" r="5.3"/></g><g class="atk-marker atk-marker--claims" data-id="tel-aviv" data-cat="claims" data-x="168.8" data-y="208.1" transform="translate(168.8 208.1)" tabindex="0" role="button" aria-label="Tel Aviv · Defence Ministry: The Revolutionary Guard claimed to have destroyed Israel's defence ministry, a military claim without independent verification. Sirens sounded in central Israel and Jerusalem."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><line class="atk-leader" x1="167.2" y1="211.3" x2="153.2" y2="223.3"/><circle class="atk-anchor atk-anchor--claims" cx="167.2" cy="211.3" r="1.9"/><g class="atk-marker atk-marker--claims" data-id="palmahim" data-cat="claims" data-x="153.2" data-y="223.3" transform="translate(153.2 223.3)" tabindex="0" role="button" aria-label="Palmahim base: The Revolutionary Guard claimed to have hit this Israeli military base, without independent verification."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><g class="atk-marker atk-marker--claims" data-id="haifa" data-cat="claims" data-x="172" data-y="194.5" transform="translate(172 194.5)" tabindex="0" role="button" aria-label="Haifa: The Revolutionary Guard claimed to have attacked the Haifa military base, without independent verification."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><line class="atk-leader" x1="485.8" y1="331.8" x2="498.8" y2="320.8"/><circle class="atk-anchor atk-anchor--claims" cx="485.8" cy="331.8" r="1.9"/><g class="atk-marker atk-marker--claims" data-id="al-minhad" data-cat="claims" data-x="498.8" data-y="320.8" transform="translate(498.8 320.8)" tabindex="0" role="button" aria-label="Al Minhad air base (UAE): Iran claimed to have destroyed infrastructure and fuel depots at this US base; the UAE reported missile threats and interceptions."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><g class="atk-marker atk-marker--claims" data-id="al-udeid" data-cat="claims" data-x="423.4" data-y="330.3" transform="translate(423.4 330.3)" tabindex="0" role="button" aria-label="Al Udeid air base (Qatar): Iran claimed to have damaged facilities and fuel depots; Qatar said it was intercepting air attacks and a drone caused material damage in Wadi Aba Saleel."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><g class="atk-marker atk-marker--claims" data-id="ali-al-salem" data-cat="claims" data-x="364.9" data-y="257" transform="translate(364.9 257)" tabindex="0" role="button" aria-label="Ali al Salem base (Kuwait): Iran claimed to have destroyed a Western coalition radar; Kuwait said its defences responded to missile attacks."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><g class="atk-marker atk-marker--claims" data-id="al-kharj" data-cat="claims" data-x="361.6" data-y="346.7" transform="translate(361.6 346.7)" tabindex="0" role="button" aria-label="Al-Kharj (Saudi Arabia): Saudi Arabia intercepted five missiles fired towards Al-Kharj, which hosts a base with US forces. The Revolutionary Guard separately claimed to have attacked positions at the King Khalid base."><circle class="atk-halo" r="10"/><path class="atk-shape atk-shape--claims" d="M0 -7 L7 0 L0 7 L-7 0 Z"/></g><g class="atk-marker atk-marker--effects" data-id="dubai" data-cat="effects" data-x="484.8" data-y="329.3" transform="translate(484.8 329.3)" tabindex="0" role="button" aria-label="Dubai · Nad Al Sheba (UAE): Debris from an interception fell on a building: an Indian national was killed and twelve people were wounded, according to the Dubai media office."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--effects" r="5.3"/></g><g class="atk-marker atk-marker--effects" data-id="sweihan" data-cat="effects" data-x="485.3" data-y="341.3" transform="translate(485.3 341.3)" tabindex="0" role="button" aria-label="Sweihan (UAE): One person was injured by debris from an interception in the Sweihan area, according to the Abu Dhabi media office."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--effects" r="5.3"/></g><g class="atk-marker atk-marker--effects" data-id="bahrain" data-cat="effects" data-x="412.1" data-y="311.3" transform="translate(412.1 311.3)" tabindex="0" role="button" aria-label="Bahrain: Explosions were heard after authorities issued an alert about a potential threat."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--effects" r="5.3"/></g><g class="atk-marker atk-marker--effects" data-id="jordan" data-cat="effects" data-x="195.3" data-y="223.2" transform="translate(195.3 223.2)" tabindex="0" role="button" aria-label="Jordan: Jordan's army said it shot down seven ballistic missiles launched from Iran."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--effects" r="5.3"/></g><g class="atk-marker atk-marker--effects" data-id="oman" data-cat="effects" data-x="510.9" data-y="391" transform="translate(510.9 391)" tabindex="0" role="button" aria-label="Oman: Debris and projectiles fell at several sites in the country as a result of the escalation, according to state TV cited by Al Jazeera."><circle class="atk-halo" r="10"/><circle class="atk-shape atk-shape--effects" r="5.3"/></g></g></svg>
+          </div>
+          <div class="atk-info" aria-live="polite">
+            <div class="atk-info-body">
+              <p class="atk-info-cat">Interactive map</p>
+              <h3 class="atk-info-title">Explore the map</h3>
+              <p class="atk-info-text">Hover over or tap a point to see what happened. Use + and − to zoom; when zoomed in, drag the map to move around.</p>
+              <p class="atk-info-src">Compiled from the sources cited in the article.</p>
+            </div>
+          </div>
+          <div class="atk-groups" aria-label="Places marked on the map"><div class="atk-group" data-cat="strikes"><h3 class="atk-group-title">US and Israeli attacks in Iran <span class="atk-count">9</span></h3><ul class="atk-items"><li><button type="button" class="atk-item" data-id="fordow"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Fordow (Qom)</span></button></li><li><button type="button" class="atk-item" data-id="qom"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Qom</span></button></li><li><button type="button" class="atk-item" data-id="tehran"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Tehran</span></button></li><li><button type="button" class="atk-item" data-id="karaj"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Karaj</span></button></li><li><button type="button" class="atk-item" data-id="isfahan"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Isfahan</span></button></li><li><button type="button" class="atk-item" data-id="mashhad"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Mashhad</span></button></li><li><button type="button" class="atk-item" data-id="tabriz"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Tabriz</span></button></li><li><button type="button" class="atk-item" data-id="bandar-abbas"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Bandar Abbas</span></button></li><li><button type="button" class="atk-item" data-id="fars"><span class="atk-key atk-key--strikes" aria-hidden="true"></span><span>Fars province</span></button></li></ul></div><div class="atk-group" data-cat="claims"><h3 class="atk-group-title">Targets claimed by Iran <span class="atk-count">7</span></h3><ul class="atk-items"><li><button type="button" class="atk-item" data-id="tel-aviv"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Tel Aviv · Defence Ministry</span></button></li><li><button type="button" class="atk-item" data-id="palmahim"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Palmahim base</span></button></li><li><button type="button" class="atk-item" data-id="haifa"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Haifa</span></button></li><li><button type="button" class="atk-item" data-id="al-minhad"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Al Minhad air base (UAE)</span></button></li><li><button type="button" class="atk-item" data-id="al-udeid"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Al Udeid air base (Qatar)</span></button></li><li><button type="button" class="atk-item" data-id="ali-al-salem"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Ali al Salem base (Kuwait)</span></button></li><li><button type="button" class="atk-item" data-id="al-kharj"><span class="atk-key atk-key--claims" aria-hidden="true"></span><span>Al-Kharj (Saudi Arabia)</span></button></li></ul></div><div class="atk-group" data-cat="effects"><h3 class="atk-group-title">Interceptions, debris and alerts <span class="atk-count">5</span></h3><ul class="atk-items"><li><button type="button" class="atk-item" data-id="dubai"><span class="atk-key atk-key--effects" aria-hidden="true"></span><span>Dubai · Nad Al Sheba (UAE)</span></button></li><li><button type="button" class="atk-item" data-id="sweihan"><span class="atk-key atk-key--effects" aria-hidden="true"></span><span>Sweihan (UAE)</span></button></li><li><button type="button" class="atk-item" data-id="bahrain"><span class="atk-key atk-key--effects" aria-hidden="true"></span><span>Bahrain</span></button></li><li><button type="button" class="atk-item" data-id="jordan"><span class="atk-key atk-key--effects" aria-hidden="true"></span><span>Jordan</span></button></li><li><button type="button" class="atk-item" data-id="oman"><span class="atk-key atk-key--effects" aria-hidden="true"></span><span>Oman</span></button></li></ul></div></div>
+          <p class="atk-note">Map compiled for this article. Positions are approximate at city or facility level and do not show missile trajectories. Simplified borders from the World Bank urban population map. Data for 2 January 2027.</p>
+          <script type="application/json" class="atk-data">[{"id":"fordow","cat":"strikes","name":"Fordow (Qom)","detail":"Iran's Atomic Energy Organisation confirmed the strike on the enrichment facility. It said it found no risk of radioactive contamination, and the IAEA asked for information.","src":"IranWire"},{"id":"qom","cat":"strikes","name":"Qom","detail":"Explosions in the province that contains Fordow; Iran's Red Crescent reported air strikes in more than 27 of the country's 31 provinces.","src":"EFE via Swissinfo / Middle East Eye"},{"id":"tehran","cat":"strikes","name":"Tehran","detail":"Explosions in the capital and air strikes across the province. Emergency services in Tehran reported at least six children killed.","src":"EFE via Swissinfo / Middle East Eye"},{"id":"karaj","cat":"strikes","name":"Karaj","detail":"Explosions reported west of Tehran during the wave of strikes.","src":"Middle East Eye"},{"id":"isfahan","cat":"strikes","name":"Isfahan","detail":"Explosions reported in the province; officials did not confirm strikes on the Isfahan nuclear complex.","src":"IranWire / Middle East Eye"},{"id":"mashhad","cat":"strikes","name":"Mashhad","detail":"Explosions reported in the north-eastern city during the first wave of strikes.","src":"Middle East Eye / EFE via Swissinfo"},{"id":"tabriz","cat":"strikes","name":"Tabriz","detail":"Strikes on the Marzdaran residential district and a military zone on Hafez Street; three dead according to the provincial crisis authority.","src":"EFE via Swissinfo"},{"id":"bandar-abbas","cat":"strikes","name":"Bandar Abbas","detail":"Strike on a residential area with fatalities, including minors, according to EFE and Middle East Eye.","src":"EFE via Swissinfo / Middle East Eye"},{"id":"fars","cat":"strikes","name":"Fars province","detail":"Iranian officials cited by Middle East Eye reported 13 killed in the province.","src":"Middle East Eye"},{"id":"tel-aviv","cat":"claims","name":"Tel Aviv · Defence Ministry","detail":"The Revolutionary Guard claimed to have destroyed Israel's defence ministry, a military claim without independent verification. Sirens sounded in central Israel and Jerusalem.","src":"EFE via Swissinfo / Al Jazeera"},{"id":"palmahim","cat":"claims","name":"Palmahim base","detail":"The Revolutionary Guard claimed to have hit this Israeli military base, without independent verification.","src":"EFE via Swissinfo"},{"id":"haifa","cat":"claims","name":"Haifa","detail":"The Revolutionary Guard claimed to have attacked the Haifa military base, without independent verification.","src":"EFE via Swissinfo"},{"id":"al-minhad","cat":"claims","name":"Al Minhad air base (UAE)","detail":"Iran claimed to have destroyed infrastructure and fuel depots at this US base; the UAE reported missile threats and interceptions.","src":"EFE via Swissinfo / Al Jazeera"},{"id":"al-udeid","cat":"claims","name":"Al Udeid air base (Qatar)","detail":"Iran claimed to have damaged facilities and fuel depots; Qatar said it was intercepting air attacks and a drone caused material damage in Wadi Aba Saleel.","src":"EFE via Swissinfo / Al Jazeera"},{"id":"ali-al-salem","cat":"claims","name":"Ali al Salem base (Kuwait)","detail":"Iran claimed to have destroyed a Western coalition radar; Kuwait said its defences responded to missile attacks.","src":"EFE via Swissinfo / IranWire"},{"id":"al-kharj","cat":"claims","name":"Al-Kharj (Saudi Arabia)","detail":"Saudi Arabia intercepted five missiles fired towards Al-Kharj, which hosts a base with US forces. The Revolutionary Guard separately claimed to have attacked positions at the King Khalid base.","src":"Al Jazeera / IranWire / EFE via Swissinfo"},{"id":"dubai","cat":"effects","name":"Dubai · Nad Al Sheba (UAE)","detail":"Debris from an interception fell on a building: an Indian national was killed and twelve people were wounded, according to the Dubai media office.","src":"Al Jazeera"},{"id":"sweihan","cat":"effects","name":"Sweihan (UAE)","detail":"One person was injured by debris from an interception in the Sweihan area, according to the Abu Dhabi media office.","src":"Al Jazeera"},{"id":"bahrain","cat":"effects","name":"Bahrain","detail":"Explosions were heard after authorities issued an alert about a potential threat.","src":"Al Jazeera"},{"id":"jordan","cat":"effects","name":"Jordan","detail":"Jordan's army said it shot down seven ballistic missiles launched from Iran.","src":"Al Jazeera"},{"id":"oman","cat":"effects","name":"Oman","detail":"Debris and projectiles fell at several sites in the country as a result of the escalation, according to state TV cited by Al Jazeera.","src":"Al Jazeera"}]</script>
+          <script>
+(function () {
+  var root = document.getElementById('atk-map');
+  if (!root) return;
+  var points = JSON.parse(root.querySelector('.atk-data').textContent);
+  var byId = {};
+  points.forEach(function (p) { byId[p.id] = p; });
+  var catLabels = {"strikes":"US and Israeli attacks in Iran","claims":"Targets claimed by Iran","effects":"Interceptions, debris and alerts"};
+  var svg = root.querySelector('.atk-svg');
+  var info = root.querySelector('.atk-info');
+  var infoBody = root.querySelector('.atk-info-body');
+  var emptyHtml = infoBody.innerHTML;
+  var markers = Array.prototype.slice.call(root.querySelectorAll('.atk-marker'));
+  var items = Array.prototype.slice.call(root.querySelectorAll('.atk-item'));
+  var filters = Array.prototype.slice.call(root.querySelectorAll('.atk-filter'));
+  var groups = Array.prototype.slice.call(root.querySelectorAll('.atk-group'));
+  var selectedId = null;
+  var activeCat = 'all';
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function renderPoint(p) {
+    infoBody.innerHTML =
+      '<p class="atk-info-cat"><span class="atk-key atk-key--' + p.cat + '" aria-hidden="true"></span>' + esc(catLabels[p.cat]) + '</p>' +
+      '<h3 class="atk-info-title">' + esc(p.name) + '</h3>' +
+      '<p class="atk-info-text">' + esc(p.detail) + '</p>' +
+      '<p class="atk-info-src">' + esc(p.src) + '</p>';
+  }
+  function resetInfo() { infoBody.innerHTML = emptyHtml; }
+  function syncLists() {
+    markers.forEach(function (m) { m.classList.toggle('is-selected', m.getAttribute('data-id') === selectedId); });
+    items.forEach(function (it) { it.classList.toggle('is-active', it.getAttribute('data-id') === selectedId); });
+  }
+  function select(id) {
+    selectedId = id;
+    syncLists();
+    renderPoint(byId[id]);
+  }
+  markers.forEach(function (m) {
+    var id = m.getAttribute('data-id');
+    m.addEventListener('mouseenter', function () { renderPoint(byId[id]); });
+    m.addEventListener('focus', function () { renderPoint(byId[id]); });
+    m.addEventListener('mouseleave', function () { if (selectedId) renderPoint(byId[selectedId]); else resetInfo(); });
+    m.addEventListener('blur', function () { if (selectedId) renderPoint(byId[selectedId]); else resetInfo(); });
+    m.addEventListener('click', function (ev) { ev.stopPropagation(); select(id); });
+    m.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(id); }
+    });
+  });
+  items.forEach(function (it) {
+    var id = it.getAttribute('data-id');
+    it.addEventListener('mouseenter', function () { renderPoint(byId[id]); });
+    it.addEventListener('click', function () { select(id); });
+    it.addEventListener('mouseleave', function () { if (selectedId) renderPoint(byId[selectedId]); else resetInfo(); });
+  });
+  filters.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeCat = btn.getAttribute('data-cat');
+      filters.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      markers.forEach(function (m) {
+        var hide = activeCat !== 'all' && m.getAttribute('data-cat') !== activeCat;
+        m.classList.toggle('is-hidden', hide);
+      });
+      groups.forEach(function (g) {
+        g.classList.toggle('is-hidden', activeCat !== 'all' && g.getAttribute('data-cat') !== activeCat);
+      });
+      if (selectedId && activeCat !== 'all' && byId[selectedId].cat !== activeCat) {
+        selectedId = null; syncLists(); resetInfo();
+      }
+    });
+  });
+  // Zoom / pan
+  var base = { x: 0, y: 0, w: 760, h: 560 };
+  var view = { x: 0, y: 0, w: 760, h: 560 };
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function applyView() {
+    svg.setAttribute('viewBox', view.x.toFixed(1) + ' ' + view.y.toFixed(1) + ' ' + view.w.toFixed(1) + ' ' + view.h.toFixed(1));
+    svg.classList.toggle('is-zoomed', view.w < base.w - 0.5);
+  }
+  function zoomBy(f, cx, cy) {
+    var w = clamp(view.w * f, base.w / 4.5, base.w);
+    var h = w * (base.h / base.w);
+    if (cx == null) cx = view.x + view.w / 2;
+    if (cy == null) cy = view.y + view.h / 2;
+    var ratio = w / view.w;
+    view.x = clamp(cx - (cx - view.x) * ratio, 0, base.w - w);
+    view.y = clamp(cy - (cy - view.y) * ratio, 0, base.h - h);
+    view.w = w; view.h = h;
+    applyView();
+  }
+  var zoomIn = root.querySelector('[data-zoom="in"]');
+  var zoomOut = root.querySelector('[data-zoom="out"]');
+  var zoomReset = root.querySelector('[data-zoom="reset"]');
+  if (zoomIn) zoomIn.addEventListener('click', function () {
+    var m = selectedId ? root.querySelector('.atk-marker[data-id="' + selectedId + '"]') : null;
+    zoomBy(0.62, m ? Number(m.getAttribute('data-x')) : null, m ? Number(m.getAttribute('data-y')) : null);
+  });
+  if (zoomOut) zoomOut.addEventListener('click', function () { zoomBy(1 / 0.62); });
+  if (zoomReset) zoomReset.addEventListener('click', function () {
+    view = { x: 0, y: 0, w: base.w, h: base.h }; applyView();
+  });
+  var drag = null;
+  svg.addEventListener('pointerdown', function (ev) {
+    if (view.w >= base.w - 0.5 || ev.target.closest('.atk-marker')) return;
+    if (ev.pointerType !== 'mouse') return;
+    drag = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(ev.pointerId);
+  });
+  svg.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    var rect = svg.getBoundingClientRect();
+    var dx = (ev.clientX - drag.x) / rect.width * view.w;
+    var dy = (ev.clientY - drag.y) / rect.height * view.h;
+    view.x = clamp(drag.vx - dx, 0, base.w - view.w);
+    view.y = clamp(drag.vy - dy, 0, base.h - view.h);
+    applyView();
+  });
+  function endDrag(ev) {
+    if (drag && svg.hasPointerCapture && svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
+    drag = null;
+  }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+})();
+</script>
+        </section>
 
         <h2>The nuclear infrastructure the map does show</h2>
         <p>The gallery's nuclear power plant map brings together 417 operating reactors at 170 plants in 31 countries, with a combined capacity of 379,611 MW. These are power reactors generating electricity, according to IAEA PRIS (October 2026 data) and GeoNuclearData 0.17.0. Iran appears with a single plant, Bushehr (915 MW, one PWR reactor connected to the grid in 2011), on the coast of the Persian Gulf. Across the water, the United Arab Emirates totals 5,348 MW across the four reactors at Barakah.</p>
