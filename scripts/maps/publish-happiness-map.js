@@ -226,6 +226,9 @@ async function main() {
     legendKey: fsStr('Puntuación (num)'),
     legendTitle: fsStr('Índice de Felicidad (0-10)'),
     legendFormat: fsStr('number'),
+    // El grupo «Sin datos» agrupa los países y territorios que el informe no
+    // puntúa: no alimentan la rampa, por eso se declara sin leyenda.
+    legendByGroup: fsMap({ Felicidad: 'Puntuación (num)', 'Sin datos': null }),
     authorHandle: fsStr('maña-maps'), createdBy: fsStr('maña-maps'), ownerUid: fsStr('maña-maps'),
     createdAtMs: fsInt(now), updatedAtMs: fsInt(now), createdAt: serverNow, updatedAt: serverNow,
     views: fsInt(0), likes: fsInt(0)
