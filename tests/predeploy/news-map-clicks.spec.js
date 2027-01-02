@@ -150,6 +150,13 @@ test('a real click on a published article map link persists article_map_click th
   // no cubre el emisor real. Esta hace clic con tracking.js de verdad, navega a
   // la landing y comprueba que el POST keepalive a `events` lleva el payload.
   await page.addInitScript(() => {
+    // En CI no existe site/js/firebase-config.local.js (está gitignored y solo
+    // se genera en el job de deploy), así que tracking.js no tendría config y
+    // no dispararía el fallback REST. Inyectamos una config mínima de prueba.
+    window.MANA_FIREBASE_CONFIGS = {
+      pre: { apiKey: 'test-api-key', projectId: 'demo' },
+      pro: { apiKey: 'test-api-key', projectId: 'demo' },
+    };
     const realFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
