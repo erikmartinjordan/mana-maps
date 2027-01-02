@@ -1,31 +1,32 @@
 [
   {
     "date": "2027-01-02",
-    "event": "Noticia de actualidad (formato noticia, tema tech) sobre dos petroleros sancionados de la flota fantasma rusa, el Listiga y el Prisma, que permanecieron del 25 al 28 de diciembre de 2026 junto al cable submarino SHEFA-2, entre Shetland y las Feroe. Fuentes: Shetland Times 29-12-2026 y 30-12-2026 (Kyle Glen, Centre for Information Resilience; Alistair Carmichael, diputado liberal demócrata de Orcadas y Shetland), The Maritime Executive 27-12-2026 (citando The Telegraph), InfoPuertos 29-12-2026 y Escenario Mundial 01-01-2027. Cálculo propio sobre el GeoJSON de submarine-fiber-cables (TeleGeography/submarinecablemap.com, Comisión Europea 20-10-2026 y GEBCO/NOAA; 24 features, descargado 02-01-2027): 23 cables con longitud numérica (5.900-45.000 km), suma 343.486 km, mediana 14.530 km; 2Africa 45.000 km; MAREA 6.600 km; Grace Hopper 6.300 km; Amitié 6.800 km; EllaLink 5.900 km; Pan-Arctic Cable en proyecto sin longitud, con Tórshavn (Feroe), Nuuk, Reikiavik, Galway y Brest; SHEFA-2 no figura entre los 24 trazados. Ilustración pixel art propia (petrolero sobre cable submarino y señal de alerta, 1080x1080 PNG transparente). Sin pista editorial para el 02-01 (la pista es del 23-12); directiva mensual 2026-12 (mes anterior, vigente) aplicada; informe mensual 2026-12 existente: modo diario. Rotación: últimas dos piezas diarias analisis (01-01) y comparativa (30-12), se elige noticia; últimos temas ia (01-01) y economia (30-12), se elige tech; mapa submarine-fiber-cables no usado en los últimos 14 días (último 04-12-2026).",
+    "event": "Noticia de actualidad (formato noticia, tema otro: geopolítica y energía) sobre la nueva oleada de ataques de EE. UU. e Israel contra Irán de la madrugada del 2 de enero de 2027 y la respuesta iraní con misiles y drones contra objetivos en Israel, Emiratos Árabes Unidos, Catar, Kuwait y Arabia Saudí. Fuentes: EFE vía Swissinfo 02-01-2027 («Media Luna Roja dice que ataques de EEUU alcanzan 27 provincias iraníes y dejan 10 muertos»; «Irán dice que destruyó la sede de Defensa israelí y atacó bases de EEUU en cuatro países»), IranWire 02-01-2027 («Iran Confirms Strike on Fordow as IAEA Asks for Safety Information»; «IRGC Launches Missiles and Drones in Response to US and Israeli Strikes, One Killed in Dubai»), Middle East Eye 02-01-2027 («At least six children killed in renewed US-Israeli attacks on Iran, official says»), Al Jazeera 02-01-2027 («Alerts issued as Iran attacks Gulf nations in response to US-Israel strikes»). Hechos: EE. UU. e Israel reanudaron ataques conjuntos con misiles, aviones y drones; explosiones en Teherán, Mashad, Qom, Isfahán y Karaj; la Organización de Energía Atómica de Irán confirmó el ataque a Fordow (Qom) y dijo que su Centro de Seguridad Nuclear no detecta riesgo de contaminación radiactiva; el OIEA pidió información y no había recibido respuesta según IranWire citando a Reuters; Israel afirmó que la operación busca debilitar el programa nuclear iraní e impedir su reconstrucción. Media Luna Roja iraní: más de 27 de las 31 provincias atacadas y al menos 10 muertos en el primer balance de EFE (tres menores); servicios de emergencia de Teherán: al menos seis niños fallecidos según Middle East Eye. Respuesta: operación Fath al Mobin de la Guardia Revolucionaria con misiles balísticos y drones; afirma haber alcanzado el Ministerio de Defensa israelí, Palmahim y Haifa, y posiciones de EE. UU. en EAU, Catar, Kuwait y Arabia Saudí (sin verificación independiente); Arabia Saudí interceptó cinco misiles hacia Al-Kharj; Catar respondió a «ataques aéreos hostiles»; Jordania derribó siete; Baréin, Kuwait y Omán reportaron alertas o restos; en Dubái murió un ciudadano indio y 12 heridos por escombros en Nad Al Sheba (oficina de medios de Dubái vía Al Jazeera). Economía: la Guardia Revolucionaria prohibió desde las 17:00 hora de Teherán (13:30 GMT) el atraque de petroleros en terminales del golfo Pérsico y del mar de Omán; QatarEnergy suspendió operaciones en Ras Laffan y Mesaieed; Saudia canceló vuelos a Kuwait, Abu Dabi, Dubái, Doha y Baréin hasta las 08:00 GMT del domingo; Royal Jordanian canceló vuelos a Siria e Irak; Irán cerró su espacio aéreo. Cálculo propio sobre el GeoJSON de nuclear-reactors-world (IAEA PRIS consulta octubre 2026 + GeoNuclearData 0.17.0 ODbL, 170 features, descargado 02-01-2027): 417 reactores operativos, 170 centrales, 31 países, 379.611 MW; Irán: Bushehr, 1 reactor PWR de 915 MW conectado en 2011, única central del país; EAU: Barakah, 4 reactores PWR, 5.348 MW (2020-2024); EE. UU. 54 plantas, 94 reactores, 96.952 MW; Francia 18 plantas, 57 reactores, 63.000 MW. El mapa solo recoge centrales de potencia: no figuran Fordow, Natanz, Isfahán ni Khondab; entre los países del Golfo solo figuran Irán y EAU. Ilustración pixel art propia (torre de refrigeración amarilla, cúpula con símbolo radiactivo y triángulo de alerta, 1080x1080 PNG transparente). Sin pista editorial para el 02-01; directiva mensual 2026-12 aplicada; informe mensual 2026-12 existente: modo diario. Sustituye a la pieza previa de hoy (petroleros-rusos-rondan-cable-shetland / russian-tankers-loiter-shetland-cable) por petición editorial. Rotación: piezas diarias vigentes previas analisis (01-01) y comparativa (30-12), se elige noticia; temas previos ia y economia, se elige otro por petición editorial; mapa nuclear-reactors-world no usado en los últimos 14 días.",
     "type": "news",
     "format": "noticia",
-    "topic": "tech",
-    "mapSlug": "submarine-fiber-cables",
+    "topic": "otro",
+    "mapSlug": "nuclear-reactors-world",
     "sourceUrls": [
-      "https://shetlandtimes.co.uk/news/suspicious-behaviour-russian-shadow-fleet-lingers-near-s-453667",
-      "https://shetlandtimes.co.uk/news/carmichael-urges-security-ramp-up-after-russian-shadow-tan-453763",
-      "https://news.maritime-executive.com/article/two-russia-linked-shadow-fleet-tankers-spotted-loitering-near-subsea-cable",
-      "https://infopuertos.com/cable-submarino-shefa-2-petroleros-feroe/",
-      "https://www.escenariomundial.com/2027/01/01/reino-unido-detecto-dos-petroleros-rusos-sancionados-operando-durante-48-horas-sobre-un-cable-submarino-clave-cerca-de-las-islas-feroe/",
-      "https://maña.com/gallery/submarine-fiber-cables/"
+      "https://www.swissinfo.ch/spa/media-luna-roja-dice-que-ataques-de-eeuu-alcanzan-27-provincias-iran%C3%ADes-y-dejan-10-muertos/92623123",
+      "https://www.swissinfo.ch/spa/ir%C3%A1n-dice-que-destruy%C3%B3-la-sede-de-defensa-israel%C3%AD-y-atac%C3%B3-bases-de-eeuu-en-cuatro-pa%C3%ADses/92623093",
+      "https://iranwire.com/en/news/162319-iran-confirms-strike-on-fordow-as-iaea-asks-for-safety-information/",
+      "https://iranwire.com/en/news/162314-irgc-launches-missiles-and-drones-in-response-to-us-and-israeli-strikes-one-killed-in-dubai/",
+      "https://www.middleeasteye.net/news/children-among-fatalities-renewed-us-israeli-strikes-iran-including-one-year-old-infant",
+      "https://www.aljazeera.com/news/2027/1/2/alerts-issued-as-iran-attacks-gulf-nations-in-response-to-us-israel-strikes",
+      "https://maña.com/gallery/nuclear-reactors-world/"
     ],
     "translations": {
       "es": {
-        "slug": "petroleros-rusos-rondan-cable-shetland",
-        "url": "/news/petroleros-rusos-rondan-cable-shetland/",
-        "title": "Dos petroleros rusos rondan el cable submarino de Shetland",
-        "description": "Dos petroleros sancionados rusos pasaron cuatro días junto al cable SHEFA-2, que da internet a Shetland. El mapa de cables submarinos contextualiza la red."
+        "slug": "iran-responde-misiles-ofensiva-eeuu-israel",
+        "url": "/news/iran-responde-misiles-ofensiva-eeuu-israel/",
+        "title": "Irán responde con misiles a la ofensiva de EE. UU. e Israel",
+        "description": "EE. UU. e Israel bombardean Irán y golpean Fordow; Teherán responde con misiles en el Golfo. El mapa de reactores nucleares sitúa la infraestructura."
       },
       "en": {
-        "slug": "russian-tankers-loiter-shetland-cable",
-        "url": "/en/news/russian-tankers-loiter-shetland-cable/",
-        "title": "Two Russian tankers loiter by Shetland's subsea internet cable",
-        "description": "Two sanctioned Russian tankers spent four days near the SHEFA-2 cable linking Shetland and the Faroes. A subsea cable map helps put the wider network in context."
+        "slug": "iran-answers-us-israel-strikes-missiles-gulf",
+        "url": "/en/news/iran-answers-us-israel-strikes-missiles-gulf/",
+        "title": "Iran answers US-Israel strikes with missiles across the Gulf",
+        "description": "The US and Israel strike Iran and hit Fordow; Tehran fires missiles across the Gulf. A nuclear reactor map puts the region's infrastructure in context."
       }
     }
   },
